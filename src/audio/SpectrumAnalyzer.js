@@ -10,7 +10,6 @@ export class SpectrumAnalyzer {
     this.kick = 0;
     this.snare = 0;
     this.hat = 0;
-    this.beat = 0;
     this.energy = 0;
     this.tension = 0;
     this.inputDb = -96;
@@ -23,6 +22,19 @@ export class SpectrumAnalyzer {
       swayX: new Spring(45, 7),
       swayY: new Spring(55, 8)
     };
+    this.springList = Object.values(this.springs);
+
+    // Evita escribir el estado de audio en el DOM 60 veces por segundo.
+    this.statusTimer = 0;
+    this.statusText = '';
+    this.statusColor = '';
+  }
+
+  setStatus(text, color) {
+    if (text === this.statusText && color === this.statusColor) return;
+    this.statusText = text;
+    this.statusColor = color;
+    this.capture.onStatus?.(text, color);
   }
 
   hzToBin(hz, sampleRate, binCount) {
@@ -72,11 +84,18 @@ export class SpectrumAnalyzer {
       const rms = Math.sqrt(sumSq / (td.length / 4));
       this.inputDb = rms > 0.00005 ? Math.round(20 * Math.log10(rms)) : -96;
 
+      this.statusTimer += dt;
       if (rms < 0.0005) {
         // Stream conectado pero sin sonido (pausado o ventana sin audio)
-        this.capture.onStatus?.(`${this.capture.sourceLabel} (SILENCIO)`, '#ffaa00');
+        if (this.statusTimer > 0.25) {
+          this.statusTimer = 0;
+          this.setStatus(`${this.capture.sourceLabel} (SILENCIO)`, '#ffaa00');
+        }
       } else {
-        this.capture.onStatus?.(`${this.capture.sourceLabel} (${this.inputDb} dB)`, '#00ffcc');
+        if (this.statusTimer > 0.25) {
+          this.statusTimer = 0;
+          this.setStatus(`${this.capture.sourceLabel} (${this.inputDb} dB)`, '#00ffcc');
+        }
         this.capture.analyser.getByteFrequencyData(fd);
 
         raw.sub = this.readBandHz(fd, 20, 60, sr) * 0.95;
@@ -119,7 +138,6 @@ export class SpectrumAnalyzer {
     this.avg.air += ((raw.highMid + raw.air) * 0.5 - this.avg.air) * dt * 2.0;
 
     if (this.kick > 0.5 && prevKick <= 0.5) {
-      this.beat = 1;
       this.trig = true;
       this.trigOut = true;
       this.springs.zoom.impulse(this.kick * 16 * params.zoom);
@@ -127,7 +145,6 @@ export class SpectrumAnalyzer {
       this.springs.swayX.impulse((Math.random() - 0.5) * 8 * params.shake);
       this.springs.swayY.impulse((Math.random() - 0.5) * 6 * params.shake);
     }
-    this.beat *= Math.exp(-dt * 6);
 
     for (const k in this.bands) {
       this.bands[k] = this.ease(this.bands[k], raw[k], params);
@@ -148,6 +165,6 @@ export class SpectrumAnalyzer {
       this.tension = Math.max(0, this.tension - dt * (0.45 + this.kick * 1.8));
     }
 
-    Object.values(this.springs).forEach(s => s.update(dt));
+    for (const s of this.springList) s.update(dt);
   }
 }

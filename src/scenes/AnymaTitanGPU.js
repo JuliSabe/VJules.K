@@ -28,6 +28,7 @@ export class AnymaTitanGPU extends BaseScene {
 
     this.pillarCount = 24;
     this.dummy = new THREE.Object3D();
+    this.tmpCol = new THREE.Color();
   }
 
   createTitanMaterial() {
@@ -173,6 +174,12 @@ export class AnymaTitanGPU extends BaseScene {
       metalness: 0.92,
       roughness: 0.22
     });
+    // Metal más claro para cuello y articulaciones visibles contra el fondo.
+    this.neckMat = new THREE.MeshStandardMaterial({
+      color: 0x394252,
+      metalness: 0.88,
+      roughness: 0.28
+    });
     this.glowMat = new THREE.MeshBasicMaterial({
       color: 0xffffff,
       blending: THREE.AdditiveBlending
@@ -244,27 +251,44 @@ export class AnymaTitanGPU extends BaseScene {
 
     // Cuello y Cabeza Esculpida con Visor Anyma
     this.headGroup = new THREE.Group();
-    this.headGroup.position.set(0, 4.8, 0.3);
+    this.headGroup.position.set(0, 4.0, 0.3);
     this.torso.add(this.headGroup);
 
-    const neck = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.35, 1.6, 14), this.jointMat);
-    neck.position.set(0, 0.4, -0.1);
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(1.25, 1.6, 2.2, 18), this.neckMat);
+    neck.position.set(0, 0.3, -0.1);
     this.headGroup.add(neck);
 
-    const cranium = new THREE.Mesh(new THREE.SphereGeometry(1.75, 24, 24), this.armorMat);
-    cranium.scale.set(0.88, 1.18, 1.02);
-    cranium.position.set(0, 2.1, 0.1);
+    // Collarín, trapecios y anillo de energía: unen la cabeza con el tórax.
+    const collar = new THREE.Mesh(new THREE.CylinderGeometry(2.0, 2.5, 0.85, 20), this.neckMat);
+    collar.position.set(0, 3.85, -0.08);
+    this.torso.add(collar);
+
+    [-1, 1].forEach(s => {
+      const trap = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.75, 1.7), this.armorMat);
+      trap.position.set(s * 2.15, 4.0, 0.15);
+      trap.rotation.set(0.05, -s * 0.18, -s * 0.12);
+      this.torso.add(trap);
+    });
+
+    const collarGlow = new THREE.Mesh(new THREE.TorusGeometry(1.78, 0.1, 8, 32), this.glowMat);
+    collarGlow.rotation.x = Math.PI / 2;
+    collarGlow.position.set(0, 4.32, -0.02);
+    this.torso.add(collarGlow);
+
+    const cranium = new THREE.Mesh(new THREE.SphereGeometry(1.75, 28, 28), this.armorMat);
+    cranium.scale.set(0.94, 1.08, 1.02);
+    cranium.position.set(0, 1.95, 0.1);
     this.headGroup.add(cranium);
 
-    const jaw = new THREE.Mesh(new THREE.CylinderGeometry(1.22, 0.75, 1.45, 12), this.armorMat);
-    jaw.scale.set(0.86, 1.0, 1.05);
-    jaw.position.set(0, 1.15, 0.35);
+    const jaw = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 0.78, 1.35, 14), this.armorMat);
+    jaw.scale.set(0.9, 1.0, 1.05);
+    jaw.position.set(0, 1.05, 0.35);
     this.headGroup.add(jaw);
 
     // Visor óptico envolvente
     const visorGeo = new THREE.CylinderGeometry(1.58, 1.58, 0.38, 24, 1, true, -Math.PI * 0.36, Math.PI * 0.72);
     this.visor = new THREE.Mesh(visorGeo, this.glowMat);
-    this.visor.position.set(0, 2.15, 0.38);
+    this.visor.position.set(0, 1.98, 0.4);
     this.headGroup.add(this.visor);
 
     // Brazos izquierdo y derecho
@@ -328,11 +352,11 @@ export class AnymaTitanGPU extends BaseScene {
           float ringLine = smoothstep(0.07, 0.0, abs(fract(ringCoord) - 0.5)) * exp(-r * 0.28);
 
           // Onda de choque expansiva en el instante del golpe
-          float waveR = age * 16.0;
-          float shockwave = exp(-pow((r - waveR) * 1.1, 2.0)) * exp(-age * 1.8) * 1.6;
+          float waveR = age * 10.0;
+          float shockwave = exp(-pow((r - waveR) * 1.4, 2.0)) * exp(-age * 2.2) * 0.9;
 
-          float fade = exp(-age * 1.35) * amp;
-          return (radialLine * 1.25 + ringLine * 0.85 + shockwave) * fade;
+          float fade = exp(-age * 1.7) * amp;
+          return (radialLine * 1.0 + ringLine * 0.6 + shockwave) * fade;
         }
 
         void main() {
@@ -351,7 +375,7 @@ export class AnymaTitanGPU extends BaseScene {
           vec3 col = mix(uC1, uC2, clamp(cracks * 0.6 + uTension * 0.4, 0.0, 1.0));
           col = mix(col, uC3, clamp(cracks * 0.85, 0.0, 1.0));
 
-          float intensity = cracks * 1.45 + border + touchGlow;
+          float intensity = cracks * 1.15 + border + touchGlow * 0.7;
           gl_FragColor = vec4(col * intensity, clamp(intensity, 0.0, 1.0));
         }
       `
@@ -359,16 +383,16 @@ export class AnymaTitanGPU extends BaseScene {
     const screenPlane = new THREE.Mesh(new THREE.PlaneGeometry(42, 26), this.screenMat);
     screenPlane.position.set(0, 1.2, 11.5);
 
-    // 5. 45.000 Esquirlas de vidrio / chispas disparadas en GPU desde el punto de impacto
-    const SHARDS = 45000;
+    // 5. 12.000 esquirlas finas de vidrio: polvo del impacto, no fuegos artificiales.
+    const SHARDS = 12000;
     const pos = new Float32Array(SHARDS * 3);
     const seed = new Float32Array(SHARDS * 3);
     for (let i = 0; i < SHARDS; i++) {
       const a = Math.random() * Math.PI * 2;
-      const spd = 0.2 + Math.pow(Math.random(), 0.6) * 1.4;
+      const spd = 0.12 + Math.pow(Math.random(), 0.8) * 0.7;
       pos[i * 3] = Math.cos(a) * spd;
       pos[i * 3 + 1] = Math.sin(a) * spd;
-      pos[i * 3 + 2] = (Math.random() - 0.35) * 1.5;
+      pos[i * 3 + 2] = (Math.random() - 0.45) * 0.9;
 
       seed[i * 3] = Math.random(); // tamaño / masa
       seed[i * 3 + 1] = Math.random(); // mezcla de color
@@ -402,17 +426,17 @@ export class AnymaTitanGPU extends BaseScene {
           float age = hit.w;
           float amp = hit.z;
 
-          // Trayectoria balística desde el impacto con gravedad sutil
+          // Trayectoria balística corta: esquirlas de vidrio, no explosión de pirotecnia
           vec3 origin = vec3(hit.xy, 11.4);
-          vec3 vel = position * (14.0 + amp * 12.0) * (0.4 + aSeed.x * 0.9);
-          vec3 p = origin + vel * age + vec3(0.0, -4.2 * age * age, 0.0);
+          vec3 vel = position * (6.0 + amp * 5.5) * (0.35 + aSeed.x * 0.65);
+          vec3 p = origin + vel * age + vec3(0.0, -2.4 * age * age, 0.0);
 
           vec4 mv = modelViewMatrix * vec4(p, 1.0);
-          float life = clamp(1.0 - age / 1.8, 0.0, 1.0) * step(0.01, amp);
+          float life = clamp(1.0 - age / 0.95, 0.0, 1.0) * step(0.01, amp);
 
-          float rawSize = (95.0 * aSeed.x + 35.0) * uSize * uPixelRatio * life / max(-mv.z, 1.0);
-          gl_PointSize = clamp(rawSize, 0.0, 22.0);
-          vAlpha = life * amp;
+          float rawSize = (34.0 * aSeed.x + 14.0) * uSize * uPixelRatio * life / max(-mv.z, 1.0);
+          gl_PointSize = clamp(rawSize, 0.0, 10.0);
+          vAlpha = life * amp * 0.85;
           vMix = aSeed.y;
           gl_Position = projectionMatrix * mv;
         }
@@ -426,9 +450,9 @@ export class AnymaTitanGPU extends BaseScene {
           vec2 c = abs(gl_PointCoord - 0.5);
           float diamond = c.x + c.y;
           if (diamond > 0.5) discard;
-          float glow = pow(1.0 - diamond * 2.0, 1.4);
+          float glow = pow(1.0 - diamond * 2.0, 1.6);
           vec3 col = mix(uC2, uC3, vMix);
-          gl_FragColor = vec4(col * glow * vAlpha * 1.4, 1.0);
+          gl_FragColor = vec4(col * glow * vAlpha * 1.05, glow * vAlpha * 0.85);
         }
       `
     });
@@ -442,25 +466,26 @@ export class AnymaTitanGPU extends BaseScene {
   triggerPunch(strength) {
     const isLeft = this.nextHand === 0;
     this.nextHand = 1 - this.nextHand;
-    this.punchCooldown = 0.24;
+    // Un golpe cada ~1.2-1.8 s como máximo: el titán respira entre impactos.
+    this.punchCooldown = 1.15 + Math.random() * 0.65;
 
-    const impulseForce = 9.5 + strength * 6.5;
+    const impulseForce = 6.0 + strength * 4.2;
     if (isLeft) {
       this.leftPunch.impulse(impulseForce);
-      this.torsoTwist.impulse(5.5);
+      this.torsoTwist.impulse(3.2);
     } else {
       this.rightPunch.impulse(impulseForce);
-      this.torsoTwist.impulse(-5.5);
+      this.torsoTwist.impulse(-3.2);
     }
-    this.headNod.impulse(4.2);
+    this.headNod.impulse(2.4);
 
     // Registrar impacto en la pantalla de vidrio en la coordenada donde golpea el puño
     const slot = this.hitSlot;
     this.hitSlot = 1 - this.hitSlot;
     this.hits[slot] = {
-      x: (isLeft ? -2.3 : 2.3) + (Math.random() - 0.5) * 1.8,
-      y: 1.1 + (Math.random() - 0.5) * 1.6,
-      amp: Math.min(1.4, 0.75 + strength * 0.65),
+      x: (isLeft ? -2.0 : 2.0) + (Math.random() - 0.5) * 1.2,
+      y: 1.0 + (Math.random() - 0.5) * 1.0,
+      amp: Math.min(1.0, 0.5 + strength * 0.4),
       age: 0
     };
   }
@@ -468,27 +493,29 @@ export class AnymaTitanGPU extends BaseScene {
   poseArm(arm, punchVal, tensionVal, time, bands, sens) {
     const s = arm.side; // -1 izq, +1 der
     const p = Math.max(0, Math.min(1.35, punchVal));
-    const idleWave = Math.sin(time * 2.2 + (s > 0 ? 1.5 : 0)) * 0.08;
+    const idleWave = Math.sin(time * 1.9 + (s > 0 ? 1.5 : 0)) * 0.075;
+    const breath = Math.sin(time * 1.15 + (s > 0 ? 1.1 : 0)) * 0.05;
+    const accent = bands.highMid * 0.04 * sens;
 
     // Durante buildup (tension), levanta las manos y las apoya abiertas contra el vidrio
     const buildupPose = tensionVal * (1 - Math.min(1, p * 2));
 
-    // Hombro: de guardia baja -> hacia adelante al impactar el vidrio
-    arm.shoulder.rotation.x = -0.35 - p * 1.18 - buildupPose * 0.95 + idleWave;
-    arm.shoulder.rotation.z = s * (0.28 - p * 0.22 - buildupPose * 0.14);
-    arm.shoulder.rotation.y = -s * (0.15 + p * 0.28 + buildupPose * 0.22);
+    // Hombro: guardia baja -> empuje suave contra el vidrio; respiración y acento
+    arm.shoulder.rotation.x = -0.32 - p * 0.98 - buildupPose * 0.9 + idleWave + breath;
+    arm.shoulder.rotation.z = s * (0.24 - p * 0.14 - buildupPose * 0.1) + Math.sin(time * 0.65 + s) * 0.02;
+    arm.shoulder.rotation.y = -s * (0.13 + p * 0.22 + buildupPose * 0.18);
 
-    // Codo: flexionado en guardia -> extendido al golpear
-    arm.elbow.rotation.x = -1.45 + p * 1.25 + buildupPose * 0.65 - bands.mid * 0.2 * sens;
+    // Codo: flexionado en guardia -> extendido al golpear, con micro-corrección
+    arm.elbow.rotation.x = -1.5 + p * 1.0 + buildupPose * 0.55 - bands.mid * 0.14 * sens + Math.sin(time * 1.05 + s * 2) * 0.04;
 
     // Muñeca: palma hacia el frente en buildup, nudillos al frente en golpe
-    arm.wrist.rotation.x = -0.25 - buildupPose * 0.55 + p * 0.25;
+    arm.wrist.rotation.x = -0.22 - buildupPose * 0.5 + p * 0.2 + Math.sin(time * 0.9 + s) * 0.03;
 
     // Dedos: abiertos en tensión (mano en pantalla), cerrados en puño al golpear
-    const curl = Math.max(0.08, 1.35 * (1 - buildupPose * 0.85) + p * 0.35);
+    const curl = Math.max(0.1, 1.3 * (1 - buildupPose * 0.8) + p * 0.32);
     arm.fingers.forEach(f => {
-      f.pivot.rotation.x = curl;
-      f.pivot.rotation.z = (f.index - 1.5) * 0.12 * buildupPose;
+      f.pivot.rotation.x = curl + Math.sin(time * 1.3 + f.index * 0.7) * 0.025;
+      f.pivot.rotation.z = (f.index - 1.5) * 0.12 * buildupPose + accent * 0.15;
     });
   }
 
@@ -497,7 +524,9 @@ export class AnymaTitanGPU extends BaseScene {
     const sens = state.params.sensitivity;
 
     this.punchCooldown = Math.max(0, this.punchCooldown - dt);
-    if (analyzer.trig && this.punchCooldown <= 0 && kick > 0.52) {
+    // Golpes sólo en acentos fuertes y fuera del buildup: durante la tensión
+    // el titán apoya las palmas en el vidrio en vez de golpear.
+    if (analyzer.trig && this.punchCooldown <= 0 && kick > 0.72 && tension < 0.55 && analyzer.energy > 0.35) {
       this.triggerPunch(kick * state.params.punch);
     }
 
@@ -510,25 +539,29 @@ export class AnymaTitanGPU extends BaseScene {
     // Envejecer impactos en el vidrio
     this.hits.forEach(h => (h.age += dt));
 
-    // Movimiento del cuerpo del titán: se acerca en buildup y retrocede con el impacto
-    const forwardReach = tension * 3.8 + Math.max(lPunch, rPunch) * 1.8;
+    // Movimiento del cuerpo: peso, respiración y un avance contenido hacia el vidrio.
+    const maxPunch = Math.max(lPunch, rPunch);
+    const forwardReach = tension * 2.8 + maxPunch * 1.1;
     this.titanRoot.position.set(
-      Math.sin(time * 0.8) * 0.45,
-      -2.6 + Math.sin(time * 1.9) * 0.25 + bands.sub * 0.45 * sens,
+      Math.sin(time * 0.55) * 0.32 + Math.sin(time * 1.3) * 0.06,
+      -2.6 + Math.sin(time * 1.6) * 0.12 + bands.sub * 0.32 * sens,
       -5.5 + forwardReach
     );
+    this.titanRoot.rotation.y = Math.sin(time * 0.33) * 0.025;
 
-    this.torso.rotation.y = twist * 0.14 + Math.sin(time * 0.9) * 0.08;
-    this.torso.rotation.x = 0.06 + tension * 0.14 + Math.max(lPunch, rPunch) * 0.12;
+    this.torso.rotation.y = twist * 0.11 + Math.sin(time * 0.7) * 0.06;
+    this.torso.rotation.x = 0.04 + tension * 0.1 + maxPunch * 0.08;
+    this.torso.rotation.z = Math.sin(time * 0.5) * 0.012 + twist * 0.025;
 
-    // Cabeza y Visor
-    this.headGroup.rotation.x = 0.08 + nod * 0.08 - tension * 0.12;
-    this.headGroup.rotation.y = -twist * 0.12 + Math.sin(time * 1.1) * 0.1;
+    // Cabeza y Visor: escanea lento, asiente con el golpe y se inclina en tensión.
+    this.headGroup.rotation.x = 0.05 + nod * 0.06 - tension * 0.08;
+    this.headGroup.rotation.y = -twist * 0.1 + Math.sin(time * 0.45) * 0.14;
+    this.headGroup.rotation.z = Math.sin(time * 0.6) * 0.02;
 
     // Reactor y Visor laten con las frecuencias
-    const coreScale = 0.9 + bands.sub * 0.45 * sens + snare * 0.25;
+    const coreScale = 0.9 + bands.sub * 0.32 * sens + snare * 0.15;
     this.coreReactor.scale.set(0.85 * coreScale, 1.35 * coreScale, 0.55 * coreScale);
-    this.glowMat.color.copy(state.colors[2]).lerp(state.colors[3], Math.min(1, kick * 0.8 + tension * 0.5));
+    this.glowMat.color.copy(state.colors[2]).lerp(state.colors[3], Math.min(1, kick * 0.6 + tension * 0.35));
 
     // Posar ambos brazos
     this.poseArm(this.leftArm, lPunch, tension, time, bands, sens);
@@ -536,7 +569,6 @@ export class AnymaTitanGPU extends BaseScene {
 
     // Actualizar Monolitos laterales con las 6 bandas
     const bandArr = [bands.sub, bands.bass, bands.lowMid, bands.mid, bands.highMid, bands.air];
-    const tmpCol = new THREE.Color();
     for (let i = 0; i < this.pillarCount; i++) {
       const side = i % 2 === 0 ? -1 : 1;
       const row = Math.floor(i / 2);
@@ -552,8 +584,8 @@ export class AnymaTitanGPU extends BaseScene {
       this.dummy.updateMatrix();
       this.pillars.setMatrixAt(i, this.dummy.matrix);
 
-      tmpCol.copy(state.colors[1]).lerp(state.colors[3], Math.min(1, bVal * 0.85));
-      this.pillars.setColorAt(i, tmpCol);
+      this.tmpCol.copy(state.colors[1]).lerp(state.colors[3], Math.min(1, bVal * 0.85));
+      this.pillars.setColorAt(i, this.tmpCol);
     }
     this.pillars.instanceMatrix.needsUpdate = true;
     if (this.pillars.instanceColor) this.pillars.instanceColor.needsUpdate = true;

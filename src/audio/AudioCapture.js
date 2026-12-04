@@ -11,14 +11,44 @@ export class AudioCapture {
     this.onStatus = onStatus;
   }
 
+  releaseSource() {
+    if (this.srcNode) {
+      try {
+        this.srcNode.disconnect();
+      } catch {
+        // El nodo ya podía estar desconectado.
+      }
+      this.srcNode = null;
+    }
+    if (this.keepAlive) {
+      // Crítico: sin esto, el micrófono/captura anterior sigue activo.
+      this.keepAlive.getTracks().forEach(track => track.stop());
+      this.keepAlive = null;
+    }
+    this.analyser = null;
+    this.ready = false;
+  }
+
+  stop() {
+    this.releaseSource();
+    this.freqData = null;
+    this.timeData = null;
+    this.sourceLabel = '';
+    this.onStatus?.('DEMO 124 BPM', '#667');
+  }
+
   async initStream(stream, label) {
     const tracks = stream.getAudioTracks();
-    if (!tracks.length) throw new Error('Sin pista de audio');
+    if (!tracks.length) {
+      stream.getTracks().forEach(t => t.stop());
+      throw new Error('Sin pista de audio');
+    }
+
+    this.releaseSource();
     this.keepAlive = stream;
     this.audioCtx = this.audioCtx || new (window.AudioContext || window.webkitAudioContext)();
     await this.audioCtx.resume();
 
-    if (this.srcNode) this.srcNode.disconnect();
     this.srcNode = this.audioCtx.createMediaStreamSource(new MediaStream(tracks));
     this.analyser = this.audioCtx.createAnalyser();
     this.analyser.fftSize = 4096;

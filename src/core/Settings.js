@@ -1,0 +1,180 @@
+import { State, PALETTES, SCENE_PALETTES } from './State.js';
+import {
+  STORAGE_KEY,
+  PARAM_DEFS,
+  FX_DEFS,
+  PRESETS,
+  defaultParams
+} from '../config/settings.js';
+import {
+  DEFAULT_TEXT,
+  TEXT_FONTS,
+  TEXT_MOTIONS,
+  TEXT_POSITIONS
+} from '../config/text.js';
+
+const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+const FONT_VALUES = new Set(TEXT_FONTS.map(font => font.value));
+const MOTION_IDS = new Set(TEXT_MOTIONS.map(motion => motion.id));
+const POSITION_IDS = new Set(TEXT_POSITIONS.map(position => position.id));
+
+function storageAvailable() {
+  if (typeof window === 'undefined') return false;
+  try {
+    return !!window.localStorage;
+  } catch {
+    return false;
+  }
+}
+
+function qualityValues() {
+  return (FX_DEFS.find(d => d.key === 'quality')?.options || []).map(o => +o.value);
+}
+
+function fpsValues() {
+  return (FX_DEFS.find(d => d.key === 'fpsCap')?.options || []).map(o => +o.value);
+}
+
+/** Aplica un preset básico. Devuelve false si el id no existe. */
+export function applyPreset(id) {
+  const preset = PRESETS[id];
+  if (!preset) return false;
+
+  for (const [key, value] of Object.entries(preset.params || {})) {
+    const def = PARAM_DEFS.find(d => d.key === key);
+    if (def) State.params[key] = clamp(+value, def.min, def.max);
+  }
+  if (preset.bloom != null) State.bloomBase = clamp(+preset.bloom, 0, 3);
+  if (preset.ab != null) State.abAmount = clamp(+preset.ab, 0, 3);
+  if (preset.quality != null && qualityValues().includes(+preset.quality)) {
+    State.quality = +preset.quality;
+  }
+  if (preset.fpsCap != null && fpsValues().includes(+preset.fpsCap)) {
+    State.fpsCap = +preset.fpsCap;
+  }
+
+  State.preset = id;
+  saveSettings();
+  return true;
+}
+
+/** Vuelve a los valores de fábrica (params, FX y paleta automática). */
+export function resetSettings() {
+  Object.assign(State.params, defaultParams());
+  for (const def of FX_DEFS) {
+    if (def.type !== 'select') State[def.key] = def.def;
+  }
+  State.quality = FX_DEFS.find(d => d.key === 'quality')?.def ?? 1;
+  State.fpsCap = FX_DEFS.find(d => d.key === 'fpsCap')?.def ?? 60;
+  State.preset = 'custom';
+  State.auto = false;
+  State.autoScenes = false;
+  State.autoPalette = null;
+  State.paletteMode = 'auto';
+  State.setPalette(SCENE_PALETTES[State.curScene] || 'oceano');
+
+  // El contenido se conserva; el estilo vuelve a fábrica.
+  State.textFont = DEFAULT_TEXT.font;
+  State.textColorMode = DEFAULT_TEXT.colorMode;
+  State.textColor = DEFAULT_TEXT.color;
+  State.textSize = DEFAULT_TEXT.size;
+  State.textMotion = DEFAULT_TEXT.motion;
+  State.textMotionAmount = DEFAULT_TEXT.motionAmount;
+  State.textPosition = DEFAULT_TEXT.position;
+  State.textX = DEFAULT_TEXT.x;
+  State.textY = DEFAULT_TEXT.y;
+
+  saveSettings();
+}
+
+export function saveSettings() {
+  if (State.isOutput || !storageAvailable()) return;
+  try {
+    const data = {
+      v: 1,
+      params: { ...State.params },
+      bloomBase: State.bloomBase,
+      abAmount: State.abAmount,
+      quality: State.quality,
+      fpsCap: State.fpsCap,
+      paletteMode: State.paletteMode,
+      preset: State.preset,
+      text: {
+        content: State.textContent,
+        font: State.textFont,
+        colorMode: State.textColorMode,
+        color: State.textColor,
+        size: State.textSize,
+        motion: State.textMotion,
+        motionAmount: State.textMotionAmount,
+        position: State.textPosition,
+        x: State.textX,
+        y: State.textY
+      }
+    };
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+  } catch {
+    // Sin almacenamiento (modo privado, cuota llena): seguimos sin persistir.
+  }
+}
+
+let saveTimer = 0;
+export function saveSettingsSoon() {
+  if (typeof setTimeout !== 'function') return;
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(saveSettings, 400);
+}
+
+/**
+ * Carga ajustes guardados. Se llama antes de crear el Engine para que la
+ * calidad y los parámetros ya estén listos en el primer frame.
+ */
+export function loadSettings() {
+  if (State.isOutput || !storageAvailable()) return false;
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (!raw) return false;
+    const data = JSON.parse(raw);
+    if (!data || data.v !== 1) return false;
+
+    for (const def of PARAM_DEFS) {
+      const value = data.params?.[def.key];
+      if (typeof value === 'number' && Number.isFinite(value)) {
+        State.params[def.key] = clamp(value, def.min, def.max);
+      }
+    }
+
+    if (typeof data.bloomBase === 'number') State.bloomBase = clamp(data.bloomBase, 0, 3);
+    if (typeof data.abAmount === 'number') State.abAmount = clamp(data.abAmount, 0, 3);
+
+    if (qualityValues().includes(+data.quality)) State.quality = +data.quality;
+    if (fpsValues().includes(+data.fpsCap)) State.fpsCap = +data.fpsCap;
+
+    if (data.paletteMode === 'auto' || PALETTES[data.paletteMode]) {
+      State.paletteMode = data.paletteMode;
+      if (data.paletteMode !== 'auto') State.setPalette(data.paletteMode);
+    }
+
+    if (data.preset === 'custom' || PRESETS[data.preset]) State.preset = data.preset;
+
+    const text = data.text;
+    if (text && typeof text === 'object') {
+      if (typeof text.content === 'string') State.textContent = text.content.slice(0, 80);
+      if (FONT_VALUES.has(text.font)) State.textFont = text.font;
+      if (text.colorMode === 'auto' || text.colorMode === 'manual') State.textColorMode = text.colorMode;
+      if (typeof text.color === 'string' && /^#[0-9a-f]{6}$/i.test(text.color)) State.textColor = text.color;
+      if (typeof text.size === 'number' && Number.isFinite(text.size)) State.textSize = clamp(text.size, 1.5, 10);
+      if (MOTION_IDS.has(text.motion)) State.textMotion = text.motion;
+      if (typeof text.motionAmount === 'number' && Number.isFinite(text.motionAmount)) {
+        State.textMotionAmount = clamp(text.motionAmount, 0, 2.5);
+      }
+      if (text.position === 'custom' || POSITION_IDS.has(text.position)) State.textPosition = text.position;
+      if (typeof text.x === 'number' && Number.isFinite(text.x)) State.textX = clamp(text.x, 0, 1);
+      if (typeof text.y === 'number' && Number.isFinite(text.y)) State.textY = clamp(text.y, 0, 1);
+    }
+
+    return true;
+  } catch {
+    return false;
+  }
+}

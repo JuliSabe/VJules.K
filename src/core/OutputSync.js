@@ -1,4 +1,5 @@
 import { State } from './State.js';
+import { TEXT_MOTIONS } from '../config/text.js';
 
 export class OutputSync {
   constructor(engine, analyzer, onRemoteSceneChange) {
@@ -9,9 +10,20 @@ export class OutputSync {
     this.ovVer = 1;
     this.ovSent = 0;
     this.lastSig = '';
+    this.lastOvCheck = -Infinity;
 
     this.vjText = document.getElementById('vj-text');
     this.vjImage = document.getElementById('vj-image');
+    this.strobe = document.getElementById('strobe-overlay');
+    this.canvas = document.getElementById('canvas-container');
+  }
+
+  get targetOrigin() {
+    return location.protocol === 'file:' ? '*' : location.origin;
+  }
+
+  isTrustedMessage(event) {
+    return location.protocol === 'file:' || event.origin === location.origin;
   }
 
   init() {
@@ -22,12 +34,15 @@ export class OutputSync {
       this.vjText.style.pointerEvents = this.vjImage.style.pointerEvents = 'none';
 
       addEventListener('dblclick', () => document.documentElement.requestFullscreen?.());
-      addEventListener('message', e => this.receiveState(e.data));
-      window.opener?.postMessage({ hello: 1 }, '*');
+      addEventListener('message', e => {
+        if (this.isTrustedMessage(e)) this.receiveState(e.data);
+      });
+      window.opener?.postMessage({ hello: 1 }, this.targetOrigin);
       return;
     }
 
     addEventListener('message', e => {
+      if (!this.isTrustedMessage(e)) return;
       if (e.data?.hello) this.ovSent = -1;
     });
   }
@@ -43,12 +58,14 @@ export class OutputSync {
       return;
     }
     this.ovSent = -1;
+    this.lastOvCheck = -Infinity;
     State.showPreview = false;
-    document.getElementById('canvas-container').style.visibility = 'hidden';
+    this.canvas.style.visibility = 'hidden';
     onStateChange?.(true);
   }
 
   overlayState() {
+    const src = this.vjImage.getAttribute('src') || '';
     return {
       t: this.vjText.innerText,
       f: this.vjText.style.fontFamily,
@@ -57,7 +74,7 @@ export class OutputSync {
       tl: this.vjText.offsetLeft / innerWidth,
       tt: this.vjText.offsetTop / innerHeight,
       td: this.vjText.style.display || 'inline-block',
-      i: this.vjImage.getAttribute('src') || '',
+      i: src,
       id: this.vjImage.style.display,
       is: parseFloat(this.vjImage.style.maxWidth) || 260,
       il: this.vjImage.offsetLeft / innerWidth,
@@ -68,7 +85,7 @@ export class OutputSync {
   }
 
   applyOverlay(o) {
-    const k = innerWidth / o.W;
+    const k = innerWidth / (o.W || innerWidth);
     this.vjText.innerText = o.t;
     this.vjText.style.fontFamily = o.f;
     this.vjText.style.color = o.c;
@@ -91,26 +108,36 @@ export class OutputSync {
     if (!o.tp) this.vjText.style.transform = this.vjImage.style.transform = 'scale(1)';
   }
 
+  handleClosed(onClosed) {
+    this.outWin = null;
+    State.showPreview = true;
+    this.canvas.style.visibility = 'visible';
+    onClosed?.();
+  }
+
   sendState(onClosed) {
     if (!this.outWin) return;
     if (this.outWin.closed) {
-      this.outWin = null;
-      State.showPreview = true;
-      document.getElementById('canvas-container').style.visibility = 'visible';
-      onClosed?.();
+      this.handleClosed(onClosed);
       return;
     }
 
-    const sig = [
-      this.vjText.innerText, this.vjText.style.fontFamily, this.vjText.style.color,
-      this.vjText.style.fontSize, this.vjText.offsetLeft, this.vjText.offsetTop,
-      this.vjText.style.display, (this.vjImage.getAttribute('src') || '').length,
-      this.vjImage.style.display, this.vjImage.style.maxWidth, State.textPulse, innerWidth
-    ].join('|');
+    // Leer layout (innerText/offsetLeft) a 60 Hz fuerza reflows. Lo hacemos ~12 Hz.
+    const now = performance.now();
+    if (this.ovSent === -1 || now - this.lastOvCheck > 80) {
+      this.lastOvCheck = now;
+      const src = this.vjImage.getAttribute('src') || '';
+      const sig = [
+        this.vjText.innerText, this.vjText.style.fontFamily, this.vjText.style.color,
+        this.vjText.style.fontSize, this.vjText.offsetLeft, this.vjText.offsetTop,
+        this.vjText.style.display, src.length, src.slice(-48),
+        this.vjImage.style.display, this.vjImage.style.maxWidth, State.textPulse, innerWidth
+      ].join('|');
 
-    if (sig !== this.lastSig) {
-      this.lastSig = sig;
-      this.ovVer++;
+      if (sig !== this.lastSig) {
+        this.lastSig = sig;
+        this.ovVer++;
+      }
     }
 
     const a = this.analyzer;
@@ -120,14 +147,17 @@ export class OutputSync {
       sp: [a.springs.zoom.pos, a.springs.punch.pos, a.springs.swayX.pos, a.springs.swayY.pos],
       t: a.trigOut,
       p: State.params,
+      ft: State.flowTime,
       c: State.curScene,
       pal: State.palTgt.map(c => '#' + c.getHexString()),
       bl: State.bloomBase,
       ab: State.abAmount,
-      st: document.getElementById('strobe-overlay').style.opacity,
+      st: this.strobe.style.opacity,
       inv: State.inverted,
       q: State.quality,
-      fps: State.fpsCap
+      fps: State.fpsCap,
+      tm: State.textMotion,
+      tma: State.textMotionAmount
     };
     a.trigOut = false;
 
@@ -135,33 +165,51 @@ export class OutputSync {
       msg.ov = this.overlayState();
       this.ovSent = this.ovVer;
     }
-    this.outWin.postMessage(msg, '*');
+
+    try {
+      this.outWin.postMessage(msg, this.targetOrigin);
+    } catch {
+      this.handleClosed(onClosed);
+    }
   }
 
   receiveState(d) {
     if (!d?.b) return;
     Object.assign(this.analyzer.bands, d.b);
-    [this.analyzer.kick, this.analyzer.snare, this.analyzer.hat, this.analyzer.energy, this.analyzer.tension] = d.k;
-    [
-      this.analyzer.springs.zoom.pos,
-      this.analyzer.springs.punch.pos,
-      this.analyzer.springs.swayX.pos,
-      this.analyzer.springs.swayY.pos
-    ] = d.sp;
+    if (Array.isArray(d.k) && d.k.length >= 5) {
+      [this.analyzer.kick, this.analyzer.snare, this.analyzer.hat, this.analyzer.energy, this.analyzer.tension] = d.k;
+    }
+    if (Array.isArray(d.sp) && d.sp.length >= 4) {
+      [
+        this.analyzer.springs.zoom.pos,
+        this.analyzer.springs.punch.pos,
+        this.analyzer.springs.swayX.pos,
+        this.analyzer.springs.swayY.pos
+      ] = d.sp;
+    }
     if (d.t) this.analyzer.trig = true;
 
-    Object.assign(State.params, d.p);
-    if (d.c !== State.curScene) this.onRemoteSceneChange(d.c);
-    d.pal.forEach((h, i) => State.palTgt[i].set(h));
-    State.bloomBase = d.bl;
-    State.abAmount = d.ab;
-    document.getElementById('strobe-overlay').style.opacity = d.st;
+    if (d.p && typeof d.p === 'object') Object.assign(State.params, d.p);
+    if (typeof d.ft === 'number' && Number.isFinite(d.ft)) State.flowTime = d.ft;
+    if (Number.isInteger(d.c) && d.c >= 0 && d.c < this.engine.scenes.length && d.c !== State.curScene) {
+      this.onRemoteSceneChange(d.c);
+    }
+    if (Array.isArray(d.pal)) d.pal.forEach((h, i) => State.palTgt[i]?.set(h));
+    if (typeof d.bl === 'number' && Number.isFinite(d.bl)) State.bloomBase = d.bl;
+    if (typeof d.ab === 'number' && Number.isFinite(d.ab)) State.abAmount = d.ab;
+    if (typeof d.st === 'string') this.strobe.style.opacity = d.st;
     document.body.style.filter = d.inv ? 'invert(1)' : 'none';
-    if (d.q !== State.quality) {
+    if (typeof d.q === 'number' && d.q > 0 && d.q !== State.quality) {
       State.quality = d.q;
       this.engine.applyQuality();
     }
-    State.fpsCap = d.fps;
+    if (typeof d.fps === 'number') State.fpsCap = d.fps;
+    if (typeof d.tm === 'string' && TEXT_MOTIONS.some(motion => motion.id === d.tm)) {
+      State.textMotion = d.tm;
+    }
+    if (typeof d.tma === 'number' && Number.isFinite(d.tma)) {
+      State.textMotionAmount = Math.min(2.5, Math.max(0, d.tma));
+    }
     if (d.ov) this.applyOverlay(d.ov);
   }
 }

@@ -7,6 +7,7 @@ export class BaseScene {
     this.group.visible = false;
     this.camBase = new THREE.Vector3(0, 0, 25);
     this.camLook = new THREE.Vector3(0, 0, 0);
+    this._inited = false;
   }
 
   init() {}

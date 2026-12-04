@@ -53,24 +53,21 @@ vec3 snoiseVec3(vec3 x){
   );
 }
 
-// Curl Noise 3D: flujo fluido sin divergencia para remolinos orgánicos
+// Curl Noise 3D: flujo fluido sin divergencia para remolinos orgánicos.
+// Usa diferencias hacia adelante (4 muestras de potencial = 12 snoise3) en vez
+// de centrales (6 muestras = 18 snoise3). Mismo look general, 33% menos costo
+// por vértice, que es donde más duele en las escenas de 25k-65k partículas.
 vec3 curlNoise(vec3 p){
   const float e = 0.1;
-  vec3 dx = vec3(e, 0.0, 0.0);
-  vec3 dy = vec3(0.0, e, 0.0);
-  vec3 dz = vec3(0.0, 0.0, e);
+  vec3 p0 = snoiseVec3(p);
+  vec3 px = snoiseVec3(p + vec3(e, 0.0, 0.0));
+  vec3 py = snoiseVec3(p + vec3(0.0, e, 0.0));
+  vec3 pz = snoiseVec3(p + vec3(0.0, 0.0, e));
 
-  vec3 p_x0 = snoiseVec3(p - dx);
-  vec3 p_x1 = snoiseVec3(p + dx);
-  vec3 p_y0 = snoiseVec3(p - dy);
-  vec3 p_y1 = snoiseVec3(p + dy);
-  vec3 p_z0 = snoiseVec3(p - dz);
-  vec3 p_z1 = snoiseVec3(p + dz);
+  float x = (py.z - p0.z) - (pz.y - p0.y);
+  float y = (pz.x - p0.x) - (px.z - p0.z);
+  float z = (px.y - p0.y) - (py.x - p0.x);
 
-  float x = p_y1.z - p_y0.z - p_z1.y + p_z0.y;
-  float y = p_z1.x - p_z0.x - p_x1.z + p_x0.z;
-  float z = p_x1.y - p_x0.y - p_y1.x + p_y0.x;
-
-  return normalize(vec3(x, y, z) / (2.0 * e) + 1e-5);
+  return normalize(vec3(x, y, z) / e + 1e-5);
 }
 `;

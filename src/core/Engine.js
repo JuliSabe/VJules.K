@@ -76,21 +76,74 @@ export class Engine {
     this.composer.addPass(this.bloomPass);
     this.composer.addPass(this.finalPass);
 
-    this.scenes.forEach(s => {
-      s.init();
-      this.scene.add(s.group);
-    });
+    // Las escenas se agregan ya, pero se inicializan de forma perezosa:
+    // la activa al arrancar y el resto en tiempos libres para no bloquear el inicio.
+    this.scenes.forEach(s => this.scene.add(s.group));
 
     this.setScene(0);
     State.palCur.forEach((c, i) => c.copy(State.palTgt[i]));
-    addEventListener('resize', () => this.applyQuality());
+    this.applyQuality();
+    this.prewarmScenes();
+
+    // Evita reasignar render targets en cada evento de resize (arrastre de ventana).
+    this._resizeTimer = null;
+    addEventListener('resize', () => {
+      clearTimeout(this._resizeTimer);
+      this._resizeTimer = setTimeout(() => this.applyQuality(), 120);
+    });
+
+    // Si el contexto WebGL se pierde, permitimos que el navegador lo restaure.
+    this.contextLost = false;
+    this.renderer.domElement.addEventListener('webglcontextlost', e => {
+      e.preventDefault();
+      this.contextLost = true;
+    });
+    this.renderer.domElement.addEventListener('webglcontextrestored', () => {
+      this.contextLost = false;
+      this.applyQuality();
+    });
+  }
+
+  ensureScene(index) {
+    const scene = this.scenes[index];
+    if (!scene) return null;
+    if (!scene._inited) {
+      scene.init();
+      scene._inited = true;
+    }
+    return scene;
+  }
+
+  // Inicializa una escena por vez cuando el navegador está libre. Si el usuario
+  // cambia antes, setScene la inicializa al instante.
+  prewarmScenes() {
+    const pending = this.scenes
+      .map((scene, index) => (scene._inited ? -1 : index))
+      .filter(index => index >= 0);
+    if (!pending.length) return;
+
+    const idle = typeof requestIdleCallback === 'function'
+      ? cb => requestIdleCallback(cb, { timeout: 2500 })
+      : cb => setTimeout(cb, 250);
+
+    const step = () => {
+      const index = pending.shift();
+      if (index === undefined) return;
+      this.ensureScene(index);
+      if (pending.length) idle(step);
+    };
+    idle(step);
   }
 
   setScene(idx) {
-    State.curScene = idx;
-    this.scenes.forEach((s, i) => (s.group.visible = i === idx));
+    const i = Math.trunc(idx);
+    if (!Number.isInteger(i) || i < 0 || i >= this.scenes.length) return;
+    this.ensureScene(i);
+    State.curScene = i;
+    this.scenes.forEach((s, n) => (s.group.visible = n === i));
     if (!State.isOutput && State.paletteMode === 'auto') {
-      State.setPalette(SCENE_PALETTES[idx] || 'oceano');
+      const key = State.auto && State.autoPalette ? State.autoPalette : SCENE_PALETTES[i];
+      State.setPalette(key);
     }
   }
 
@@ -105,8 +158,9 @@ export class Engine {
   }
 
   render(dt, time, analyzer) {
-    State.updateColors(dt);
+    if (this.contextLost) return;
     const active = this.scenes[State.curScene];
+    if (!active) return;
     const pixelRatio = this.renderer.getPixelRatio();
     active.update({ dt, time, analyzer, state: State, pixelRatio });
     analyzer.trig = false;

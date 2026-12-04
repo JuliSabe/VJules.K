@@ -15,12 +15,28 @@ import { SynthOceanGPU } from './scenes/SynthOceanGPU.js';
 import { StarVoyageGPU } from './scenes/StarVoyageGPU.js';
 import { Hud } from './ui/Hud.js';
 import { AnymaTitanGPU } from './scenes/AnymaTitanGPU.js';
+import { loadSettings, saveSettings } from './core/Settings.js';
+import { applyTextMotion } from './ui/TextOverlay.js';
 
-const capture = new AudioCapture((text, color) => {
-  const st = document.getElementById('audio-status');
-  if (st) { st.innerText = text; st.style.color = color; }
-});
+// Cargar ajustes antes de crear el Engine para que calidad/params estén listos.
+loadSettings();
 
+const strobe = document.getElementById('strobe-overlay');
+let audioStatusText = '';
+let audioStatusColor = '';
+
+const setAudioStatus = (text, color) => {
+  if (text === audioStatusText && color === audioStatusColor) return;
+  audioStatusText = text;
+  audioStatusColor = color;
+  const el = document.getElementById('audio-status');
+  if (el) {
+    el.innerText = text;
+    el.style.color = color;
+  }
+};
+
+const capture = new AudioCapture(setAudioStatus);
 const analyzer = new SpectrumAnalyzer(capture);
 
 const scenes = [
@@ -37,23 +53,24 @@ const scenes = [
 const engine = new Engine(document.getElementById('canvas-container'), scenes);
 engine.setScene(5); // Arranca en Synth Ocean GPU
 
-const outputSync = new OutputSync(engine, analyzer, idx => hud.selectScene(idx));
+let hud;
+const outputSync = new OutputSync(engine, analyzer, idx => hud?.selectScene(idx));
 
 const midi = new MidiController({
-  onSceneChange: idx => hud.selectScene(idx),
-  onParamChange: (key, val) => hud.syncSingleParam(key, val),
-  onFlash: on => (document.getElementById('strobe-overlay').style.opacity = on ? 0.95 : 0),
+  onSceneChange: idx => hud?.selectScene(idx),
+  onParamChange: (key, val) => hud?.syncSingleParam(key, val),
+  onFlash: on => (strobe.style.opacity = on ? 0.6 : 0),
   onStatus: msg => {
     const el = document.getElementById('midi-status');
     if (el) el.innerText = msg;
   }
 });
 
-const hud = new Hud({ capture, engine, outputSync, midi });
+hud = new Hud({ capture, engine, outputSync, midi });
 const autoDirector = new AutoDirector(
   analyzer,
-  idx => hud.selectScene(idx),
-  () => hud.syncSliders()
+  idx => hud?.selectScene(idx),
+  () => hud?.syncSliders()
 );
 
 hud.init();
@@ -67,44 +84,82 @@ if (!State.isOutput) {
     last = now;
 
     analyzer.update(dt, State.params);
+    // Los colores se actualizan con el audio, no con el render, para que el
+    // texto automático siga la escena aunque la vista previa esté oculta.
+    State.updateColors(dt);
+    // El tiempo del show avanza con el audio, no con el render: así la salida
+    // sigue animándose aunque la ventana de control oculte la vista previa.
+    State.flowTime += dt * State.params.speed *
+      (1 + (analyzer.kick * 2.0 + analyzer.energy * 0.7) * State.params.motion);
     autoDirector.update(dt, scenes.length);
+    hud.updateTextColor(analyzer);
     hud.updateMeters(analyzer);
     outputSync.sendState(() => {
       document.getElementById('btn-out').innerText = '📺 Abrir ventana de salida (proyector)';
       document.getElementById('btn-prev').style.display = 'none';
     });
   };
+
+  // El worker mantiene el análisis vivo cuando la pestaña de control no dibuja.
+  let audioWorker = null;
   try {
-    const worker = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),16)'])));
-    worker.onmessage = audioTick;
+    const workerUrl = URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),16)']));
+    audioWorker = new Worker(workerUrl);
+    URL.revokeObjectURL(workerUrl);
+    audioWorker.onmessage = audioTick;
+    audioWorker.onerror = () => {
+      audioWorker?.terminate();
+      audioWorker = null;
+      setInterval(audioTick, 16);
+    };
   } catch {
     setInterval(audioTick, 16);
   }
 }
 
-let lastFrame = 0, prevRender = performance.now(), flowTime = 0;
+let prevRender = performance.now();
+let nextFrame = performance.now();
+let fpsFrames = 0;
+let fpsLast = performance.now();
 const vjText = document.getElementById('vj-text');
 const vjImage = document.getElementById('vj-image');
 
 function animate() {
   requestAnimationFrame(animate);
   const now = performance.now();
-  if (State.fpsCap && now - lastFrame < 1000 / State.fpsCap - 1.5) return;
-  lastFrame = now;
+
+  if (State.fpsCap) {
+    const interval = 1000 / State.fpsCap;
+    // 1 ms de tolerancia para no perder frames por jitter del rAF.
+    if (now + 1 < nextFrame) return;
+    nextFrame += interval;
+    // Si veníamos de un salto grande, no intentamos recuperar frames de golpe.
+    if (now - nextFrame > interval) nextFrame = now + interval;
+  }
 
   if (!State.isOutput && outputSync.outWin && !State.showPreview) return;
 
   const dt = Math.min(0.1, (now - prevRender) / 1000);
   prevRender = now;
 
-  flowTime += dt * State.params.speed * (1 + (analyzer.kick * 2.0 + analyzer.energy * 0.7) * State.params.motion);
-  engine.render(dt, flowTime, analyzer);
+  // La salida no tiene audioTick: actualiza sus colores en cada frame.
+  if (State.isOutput) State.updateColors(dt);
+  engine.render(dt, State.flowTime, analyzer);
+  applyTextMotion(vjText, vjImage, analyzer, State);
 
-  if (State.textPulse) {
-    const scale = `scale(${1 + analyzer.springs.punch.pos * 0.015})`;
-    vjText.style.transform = scale;
-    if (vjImage.style.display !== 'none') vjImage.style.transform = scale;
+  fpsFrames++;
+  if (now - fpsLast >= 500) {
+    const el = document.getElementById('fps-meter');
+    if (el) el.innerText = Math.round(fpsFrames * 1000 / (now - fpsLast)) + ' FPS';
+    fpsFrames = 0;
+    fpsLast = now;
   }
 }
 
 animate();
+
+addEventListener('beforeunload', () => {
+  saveSettings();
+  capture.stop();
+  outputSync.outWin?.close?.();
+});

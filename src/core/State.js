@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { defaultParams } from '../config/settings.js';
+import { DEFAULT_TEXT } from '../config/text.js';
 
 export const PALETTES = {
   neon: ['#050818', '#00ffcc', '#ff2a8a', '#d8f6ff'],
@@ -13,10 +15,10 @@ export const PALETTES = {
   anyma: ['#04060d', '#6e8499', '#00e5ff', '#ffffff'],
 };
 
-export const SCENE_PALETTES = ['neon', 'cyber', 'oceano', 'atardecer', 'fuego', 'synthwave', 'cyber', "Anyma"];
+export const SCENE_PALETTES = ['neon', 'cyber', 'oceano', 'atardecer', 'fuego', 'synthwave', 'cyber', 'anyma'];
 
 export const State = {
-  isOutput: location.hash === '#output',
+  isOutput: typeof location !== 'undefined' && location.hash === '#output',
   curScene: 0,
   quality: 1,
   fpsCap: 60,
@@ -28,25 +30,26 @@ export const State = {
   auto: false,
   autoScenes: false,
   paletteMode: 'auto',
+  // Paleta elegida por AutoDirector. No pisa la selección manual del usuario.
+  autoPalette: null,
+  // Preset activo ('custom' cuando se movió algo a mano).
+  preset: 'custom',
+  // Tiempo compartido entre control y salida para que ambas ventanas tengan la misma fase.
+  flowTime: 0,
 
-  params: {
-    sensitivity: 1.35,
-    speed: 1.0,
-    attack: 0.85,
-    release: 0.18,
-    punch: 1.1,
-    kthr: 0.07,
-    decay: 7.0,
-    motion: 1.0,
-    shake: 1.0,
-    zoom: 1.0,
-    psize: 1.0,
-    turb: 1.0,
-    hue: 0,
-    sat: 1.0,
-    hueSpd: 0,
-    autoEvery: 16
-  },
+  // Overlay de texto: contenido, estilo, movimiento y posición.
+  textContent: DEFAULT_TEXT.content,
+  textFont: DEFAULT_TEXT.font,
+  textColorMode: DEFAULT_TEXT.colorMode,
+  textColor: DEFAULT_TEXT.color,
+  textSize: DEFAULT_TEXT.size,
+  textMotion: DEFAULT_TEXT.motion,
+  textMotionAmount: DEFAULT_TEXT.motionAmount,
+  textPosition: DEFAULT_TEXT.position,
+  textX: DEFAULT_TEXT.x,
+  textY: DEFAULT_TEXT.y,
+
+  params: defaultParams(),
 
   palCur: [0, 1, 2, 3].map(() => new THREE.Color()),
   palTgt: [0, 1, 2, 3].map(() => new THREE.Color()),
@@ -60,7 +63,7 @@ export const State = {
 
   updateColors(dt) {
     this.hueAuto = (this.hueAuto + dt * this.params.hueSpd) % 1;
-    const hsl = {};
+    const hsl = this._hsl || (this._hsl = {});
     for (let i = 0; i < 4; i++) {
       this.palCur[i].lerp(this.palTgt[i], Math.min(1, dt * 3.5));
       this.colors[i].copy(this.palCur[i]);

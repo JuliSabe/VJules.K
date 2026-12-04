@@ -1,16 +1,12 @@
 ﻿import { State } from '../core/State.js';
+import { PARAM_DEFS, FX_DEFS, ALL_BY_KEY } from '../config/settings.js';
+
+const DEFAULT_CC = Object.fromEntries(
+  [...PARAM_DEFS, ...FX_DEFS].filter(def => def.cc).map(def => [def.cc, def.key])
+);
 
 const DEFAULT_MAP = {
-  cc: {
-    1: 'sensitivity',
-    2: 'speed',
-    3: 'punch',
-    4: 'turb',
-    5: 'psize',
-    6: 'hue',
-    7: 'bloom',
-    8: 'ab'
-  },
+  cc: DEFAULT_CC,
   note: {
     36: 'scene:0',
     37: 'scene:1',
@@ -35,16 +31,30 @@ export class MidiController {
   }
 
   loadMap() {
+    const base = structuredClone(DEFAULT_MAP);
     try {
       const saved = JSON.parse(localStorage.getItem('pulsevj_midi_map'));
-      return saved || structuredClone(DEFAULT_MAP);
+      if (!saved || typeof saved !== 'object') return base;
+      const legacy = { bloom: 'bloomBase', ab: 'abAmount' };
+      for (const type of ['cc', 'note']) {
+        if (saved[type] && typeof saved[type] === 'object') {
+          for (const [control, target] of Object.entries(saved[type])) {
+            base[type][control] = legacy[target] || target;
+          }
+        }
+      }
     } catch {
-      return structuredClone(DEFAULT_MAP);
+      // Mapa corrupto: usamos los valores por defecto.
     }
+    return base;
   }
 
   saveMap() {
-    localStorage.setItem('pulsevj_midi_map', JSON.stringify(this.map));
+    try {
+      localStorage.setItem('pulsevj_midi_map', JSON.stringify(this.map));
+    } catch {
+      // Sin almacenamiento disponible: el mapa vive sólo en esta sesión.
+    }
   }
 
   armLearn(targetId) {
@@ -94,8 +104,16 @@ export class MidiController {
       }
       const action = this.map.note[data1];
       if (!action) return;
-      if (action.startsWith('scene:')) this.onSceneChange(+action.split(':')[1]);
-      if (action === 'flash') this.onFlash(true);
+      if (action.startsWith('scene:')) {
+        this.onSceneChange(+action.split(':')[1]);
+        return;
+      }
+      if (action === 'flash') {
+        this.onFlash(true);
+        return;
+      }
+      // Un pad también puede controlar un parámetro (MIDI Learn sobre un slider).
+      this.applyCC(action, data2 / 127);
     }
 
     if (cmd === 0x80 || (cmd === 0x90 && data2 === 0)) {
@@ -105,31 +123,29 @@ export class MidiController {
   }
 
   applyCC(target, norm) {
-    if (target === 'bloom') {
-      State.bloomBase = +(norm * 3).toFixed(2);
-      this.onParamChange('bloom', State.bloomBase);
+    // Compatibilidad con mapas viejos que guardaban bloom/ab.
+    if (target === 'bloom') target = 'bloomBase';
+    if (target === 'ab') target = 'abAmount';
+
+    if (target.startsWith('scene:')) {
+      const idx = +target.slice(6);
+      if (Number.isInteger(idx)) this.onSceneChange(idx);
       return;
     }
-    if (target === 'ab') {
-      State.abAmount = +(norm * 3).toFixed(2);
-      this.onParamChange('ab', State.abAmount);
+    if (target === 'flash') {
+      this.onFlash(norm > 0.5);
       return;
     }
-    const ranges = {
-      sensitivity: [0.5, 3],
-      speed: [0.1, 3],
-      punch: [0, 3],
-      turb: [0, 3],
-      psize: [0.3, 2.5],
-      hue: [0, 360],
-      sat: [0, 1.5],
-      zoom: [0, 2],
-      shake: [0, 2]
-    };
-    const r = ranges[target];
-    if (!r) return;
-    const val = +(r[0] + norm * (r[1] - r[0])).toFixed(2);
-    State.params[target] = val;
+
+    const def = ALL_BY_KEY.get(target);
+    if (!def || def.type === 'select') return;
+
+    const val = +(def.min + norm * (def.max - def.min)).toFixed(2);
+    if (Object.prototype.hasOwnProperty.call(State.params, target)) {
+      State.params[target] = val;
+    } else {
+      State[target] = val;
+    }
     this.onParamChange(target, val);
   }
 }

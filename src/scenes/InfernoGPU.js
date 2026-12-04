@@ -17,6 +17,7 @@ export class InfernoGPU extends BaseScene {
         uMid: { value: 0 },
         uKick: { value: 0 },
         uTurb: { value: 1 },
+        uOct: { value: 5 },
         uC0: { value: new THREE.Color() },
         uC1: { value: new THREE.Color() },
         uC2: { value: new THREE.Color() },
@@ -28,13 +29,17 @@ export class InfernoGPU extends BaseScene {
       vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
       fragmentShader: /* glsl */ `
         uniform float uTime, uSub, uMid, uKick, uTurb;
+        uniform int uOct;
         uniform vec3 uC0, uC1, uC2, uC3;
         varying vec2 vUv;
         ${GLSL_NOISE_3D}
 
         float fbm(vec3 p) {
           float v = 0.0, a = 0.5;
+          // LOD: a 75%/50% de resolución usamos 4/3 octavas en vez de 5.
+          // El fuego gana bastante GPU sin perder la forma general.
           for (int i = 0; i < 5; i++) {
+            if (i >= uOct) break;
             v += a * (snoise3(p) * 0.5 + 0.5);
             p = p * 2.04 + vec3(1.7, 9.2, 3.1);
             a *= 0.5;
@@ -150,6 +155,7 @@ export class InfernoGPU extends BaseScene {
     fu.uMid.value = bands.mid * sens;
     fu.uKick.value = kick * state.params.punch;
     fu.uTurb.value = state.params.turb;
+    fu.uOct.value = state.quality < 0.6 ? 3 : state.quality < 1 ? 4 : 5;
     fu.uC0.value.copy(state.colors[0]);
     fu.uC1.value.copy(state.colors[1]);
     fu.uC2.value.copy(state.colors[2]);

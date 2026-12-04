@@ -28,7 +28,9 @@ export class AutoDirector {
     };
 
     const nextPal = PALETTE_KEYS[(Math.random() * PALETTE_KEYS.length) | 0];
-    State.paletteMode = nextPal;
+    // Guardamos la elección automática aparte para no desactivar la paleta
+    // por escena cuando el usuario apaga el modo AUTO.
+    State.autoPalette = nextPal;
     State.setPalette(nextPal);
 
     if (State.autoScenes && sceneCount > 1) {
@@ -53,8 +55,10 @@ export class AutoDirector {
 
     const timeExpired = this.timer >= State.params.autoEvery && this.analyzer.kick > 0.58;
     const dropImpact = this.armedDrop && this.timer >= 6 && this.analyzer.kick > 0.65;
+    // Si no hay kicks (intros, ambientes), igual cambiamos para no quedar trabados.
+    const hardExpired = this.timer >= State.params.autoEvery * 2.5;
 
-    if (timeExpired || dropImpact) {
+    if (timeExpired || dropImpact || hardExpired) {
       this.timer = 0;
       this.armedDrop = false;
       this.pickTargets(sceneCount);
