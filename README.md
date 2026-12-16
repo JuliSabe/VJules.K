@@ -86,6 +86,38 @@ Hay fuentes de techno, neón, glitch, acid y retro: Orbitron, Audiowide, Bebas N
 
 El **logo PNG** se puede cargar desde la misma pestaña y se sincroniza con la salida. El logo no se guarda entre sesiones (se vuelve a cargar con el selector de archivo); el texto, la fuente, el color, el tamaño, el movimiento y la posición sí se persisten.
 
+## Modelos 3D y assets open source
+
+La escena **10. NASA Fleet GPU** integra modelos GLB reales cargados con `GLTFLoader` de Three.js (MIT) en un hangar orbital holográfico reactivo al audio. Los modelos se normalizan automáticamente (centrado y escala), se iluminan con la paleta activa y laten con el kick y la tensión.
+
+### Modelos incluidos
+
+Todos provienen de [NASA 3D Resources](https://github.com/nasa/NASA-3D-Resources) (material sin copyright / dominio público):
+
+| Modelo | Archivo |
+|---|---|
+| Astronauta | `src/assets/models/astronaut.glb` |
+| Saturn V | `src/assets/models/saturn_v.glb` |
+| Módulo Lunar Apolo | `src/assets/models/apollo_lunar_module.glb` |
+| Telescopio Hubble | `src/assets/models/hubble.glb` |
+| Sonda Voyager | `src/assets/models/voyager_probe.glb` |
+
+En la pestaña **Escenas** podés elegir cuál se muestra. También podés cargar tu propio **.glb** (recomendado) desde el HUD: se aplica en la vista previa y se envía a la ventana de salida. En `npm run build:single` los modelos se incrustan en el HTML final.
+
+### Fuentes y bibliotecas recomendadas
+
+| Recurso | Licencia | Uso |
+|---|---|---|
+| [Poly Haven](https://polyhaven.com/) | CC0 | Modelos, texturas PBR y HDRIs |
+| [Kenney](https://kenney.nl/assets) | CC0 | Kits de modelos low-poly y UI |
+| [Quaternius](https://quaternius.com/) | CC0 | Personajes, naves y packs animados |
+| [ambientCG](https://ambientcg.com/) | CC0 | Texturas PBR y materiales |
+| [NASA 3D Resources](https://github.com/nasa/NASA-3D-Resources) | Dominio público | Naves, sondas, trajes y planetas |
+| [Solar System Scope](https://www.solarsystemscope.com/textures/) | CC-BY 4.0 | Texturas de planetas (requiere atribución) |
+| `three/examples/jsm/loaders` | MIT | GLTFLoader, DRACOLoader, KTX2Loader |
+| [troika-three-text](https://github.com/protectwise/troika) | MIT | Texto 3D con SDF |
+| [three-mesh-bvh](https://github.com/gkjohnson/three-mesh-bvh) | MIT | Raycasting y colisiones aceleradas |
+
 ## Captura de audio
 
 - **💻 Audio Windows**: captura el audio del sistema. En el diálogo de Chrome/Edge elegí **Pantalla completa** y activá **Compartir audio del sistema**.
@@ -107,7 +139,8 @@ La salida recibe análisis de audio, paleta, parámetros, escena, texto (con su 
 | Tecla | Acción |
 |---|---|
 | `H` | Ocultar/mostrar HUD |
-| `1`–`8` | Cambiar de escena |
+| `1`–`9` | Cambiar de escena |
+| `0` | Ir a la escena 10 (NASA Fleet) |
 | `A` | Activar/desactivar modo AUTO |
 | `Espacio` | Flash (mantener) |
 | `F` | Pantalla completa |
@@ -115,7 +148,7 @@ La salida recibe análisis de audio, paleta, parámetros, escena, texto (con su 
 ## MIDI
 
 - **CC 1–10** mapeados por defecto: sensibilidad, velocidad, golpe, turbulencia, tamaño, matiz, bloom, aberración, movimiento y saturación.
-- **Pads 36–44**: escenas 1–8 y flash (el pad 43).
+- **Pads 36–45**: escenas 1–9 y flash (el pad 43).
 - **MIDI Learn**: activá `🎯 MIDI Learn`, tocá un control del HUD y después mové una perilla o pad. Un pad también puede quedar asignado a un parámetro.
 - El mapa se guarda en `localStorage` (`pulsevj_midi_map`).
 
@@ -124,10 +157,11 @@ La salida recibe análisis de audio, paleta, parámetros, escena, texto (con su 
 ```
 src/
   audio/      Captura, análisis espectral y resortes físicos
-  config/     Registro de parámetros, presets, MIDI y catálogo de texto
+  assets/     Modelos GLB incluidos (NASA 3D Resources)
+  config/     Registro de parámetros, presets, MIDI, texto y catálogo de modelos
   core/       Engine (Three.js), State, Settings, OutputSync, AutoDirector
   input/      Controlador MIDI
-  scenes/     Ocho escenas GPU sobre BaseScene
+  scenes/     Diez escenas GPU sobre BaseScene
   shaders/    Ruido y curl noise compartidos
   ui/         HUD y movimiento compartido del overlay de texto
 test/         Tests de configuración, estado, texto y física

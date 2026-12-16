@@ -15,6 +15,8 @@ import { SynthOceanGPU } from './scenes/SynthOceanGPU.js';
 import { StarVoyageGPU } from './scenes/StarVoyageGPU.js';
 import { Hud } from './ui/Hud.js';
 import { AnymaTitanGPU } from './scenes/AnymaTitanGPU.js';
+import { DuneWormGPU } from './scenes/DuneWormGPU.js';
+import { NasaFleetGPU } from './scenes/NasaFleetGPU.js';
 import { loadSettings, saveSettings } from './core/Settings.js';
 import { applyTextMotion } from './ui/TextOverlay.js';
 
@@ -47,7 +49,9 @@ const scenes = [
   new InfernoGPU(),
   new SynthOceanGPU(),
   new StarVoyageGPU(),
-  new AnymaTitanGPU()
+  new AnymaTitanGPU(),
+  new DuneWormGPU(),
+  new NasaFleetGPU()
 ];
 
 const engine = new Engine(document.getElementById('canvas-container'), scenes);

@@ -9,6 +9,7 @@ export class OutputSync {
     this.outWin = null;
     this.ovVer = 1;
     this.ovSent = 0;
+    this.customSent = 0;
     this.lastSig = '';
     this.lastOvCheck = -Infinity;
 
@@ -157,13 +158,18 @@ export class OutputSync {
       q: State.quality,
       fps: State.fpsCap,
       tm: State.textMotion,
-      tma: State.textMotionAmount
+      tma: State.textMotionAmount,
+      mi: State.modelIndex
     };
     a.trigOut = false;
 
     if (this.ovVer !== this.ovSent) {
       msg.ov = this.overlayState();
       this.ovSent = this.ovVer;
+    }
+    if (State.customModel && State.modelVersion !== this.customSent) {
+      msg.cm = { n: State.customModelName, b: State.customModel, v: State.modelVersion };
+      this.customSent = State.modelVersion;
     }
 
     try {
@@ -209,6 +215,14 @@ export class OutputSync {
     }
     if (typeof d.tma === 'number' && Number.isFinite(d.tma)) {
       State.textMotionAmount = Math.min(2.5, Math.max(0, d.tma));
+    }
+    if (Number.isInteger(d.mi)) State.modelIndex = d.mi;
+    if (d.cm && d.cm.b) {
+      State.customModel = d.cm.b;
+      State.customModelName = d.cm.n || '';
+      State.modelVersion = d.cm.v || State.modelVersion;
+      const fleet = this.engine.scenes.find(s => typeof s.setCustomModel === 'function');
+      fleet?.setCustomModel(State.customModel, State.customModelName);
     }
     if (d.ov) this.applyOverlay(d.ov);
   }

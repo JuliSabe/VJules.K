@@ -9,6 +9,8 @@ export default defineConfig(({ mode }) => ({
   preview: { port: 4173 },
   build: {
     target: 'es2022',
-    sourcemap: false
+    sourcemap: false,
+    // En el build de un solo archivo incrustamos también los modelos GLB.
+    assetsInlineLimit: mode === 'single' ? 100000000 : 4096
   }
 }));

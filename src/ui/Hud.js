@@ -1,6 +1,7 @@
 import { State, PALETTES } from '../core/State.js';
 import { PARAM_DEFS, FX_DEFS, PRESETS, QUICK_KEYS, ALL_BY_KEY } from '../config/settings.js';
 import { TEXT_FONTS, TEXT_MOTIONS, TEXT_POSITIONS } from '../config/text.js';
+import { MODELS, MODEL_LICENSE } from '../config/models.js';
 import {
   applyPreset,
   resetSettings,
@@ -158,7 +159,14 @@ export class Hud {
           ${this.engine.scenes.map((s, i) => `<button class="${i === State.curScene ? 'active' : ''}" data-scene="${i}" data-learn="scene:${i}">${i + 1}. ${s.name}</button>`).join('')}
         </div>
         <button id="btn-autosc">🎬 Auto escenas: ${State.autoScenes ? 'ON' : 'OFF'}</button>
-        <div class="shortcuts">[1-8] Cambiar de escena · [H] Ocultar HUD · [A] Auto · [ESPACIO] Flash · [F] Fullscreen</div>
+        <div class="section-label">Modelos 3D · Escena 10</div>
+        <div class="btn-grid" id="model-btns">
+          ${MODELS.map((m, i) => `<button data-model="${i}" class="${State.modelIndex === i ? 'active' : ''}">${m.label}</button>`).join('')}
+          <button data-model="-1" id="btn-model-custom" class="${State.modelIndex === -1 ? 'active' : ''}">Modelo propio</button>
+        </div>
+        <div class="control-row"><span>GLB propio:</span><input type="file" id="model-loader" accept=".glb,.gltf,model/gltf-binary,model/gltf+json" style="font-size:.75rem"></div>
+        <div class="hint" id="model-status">${MODEL_LICENSE} · Cargá un .glb desde el HUD para usarlo en la escena 10.</div>
+        <div class="shortcuts">[1-9,0] Cambiar de escena · [H] Ocultar HUD · [A] Auto · [ESPACIO] Flash · [F] Fullscreen</div>
       </div>
 
       <div id="tab-adv" class="tab-content">
@@ -199,7 +207,7 @@ export class Hud {
             <button id="btn-midi">🎹 Conectar MIDI</button>
             <button id="btn-midi-learn">🎯 MIDI Learn: OFF</button>
           </div>
-          <div id="midi-status" class="hint">CC 1-10 mapeados por defecto · Pads 36-44 escenas/flash</div>
+          <div id="midi-status" class="hint">CC 1-10 mapeados por defecto · Pads 36-45 escenas/flash</div>
         </details>
       </div>
 
@@ -254,6 +262,41 @@ export class Hud {
 
     this.hud.querySelectorAll('#scene-btns button').forEach(btn => {
       btn.addEventListener('click', () => this.selectScene(+btn.dataset.scene));
+    });
+
+    this.hud.querySelectorAll('[data-model]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const idx = +btn.dataset.model;
+        if (idx === -1 && !State.customModel) {
+          document.getElementById('model-loader')?.click();
+          return;
+        }
+        State.modelIndex = idx;
+        this.syncModelButtons();
+        saveSettingsSoon();
+      });
+    });
+
+    document.getElementById('model-loader').addEventListener('change', e => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        State.customModel = reader.result;
+        State.customModelName = file.name;
+        State.modelIndex = -1;
+        State.modelVersion++;
+        const fleet = this.engine.scenes.find(s => typeof s.setCustomModel === 'function');
+        fleet?.setCustomModel(State.customModel, file.name);
+        this.syncModelButtons();
+        const status = document.getElementById('model-status');
+        if (status) status.innerText = `Modelo cargado: ${file.name} · se ve en la escena 10.`;
+      };
+      reader.onerror = () => {
+        const status = document.getElementById('model-status');
+        if (status) status.innerText = 'No se pudo leer el archivo.';
+      };
+      reader.readAsArrayBuffer(file);
     });
 
     // Un solo listener para sliders rápidos y avanzados.
@@ -454,7 +497,7 @@ export class Hud {
       if (e.key.toLowerCase() === 'f') {
         document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
       }
-      const n = +e.key - 1;
+      const n = e.key === '0' ? 9 : +e.key - 1;
       if (n >= 0 && n < this.engine.scenes.length) this.selectScene(n);
     });
     addEventListener('keyup', e => { if (e.code === 'Space') strobe.style.opacity = 0; });
@@ -502,6 +545,19 @@ export class Hud {
     this.syncTextControls();
     this.applyTextVisuals();
     this.syncAutoButtons();
+    this.syncModelButtons();
+  }
+
+  syncModelButtons() {
+    this.hud.querySelectorAll('[data-model]').forEach(btn => {
+      btn.classList.toggle('active', +btn.dataset.model === State.modelIndex);
+    });
+    const customBtn = document.getElementById('btn-model-custom');
+    if (customBtn) {
+      customBtn.innerText = State.customModelName
+        ? `Modelo propio: ${State.customModelName.slice(0, 18)}`
+        : 'Modelo propio';
+    }
   }
 
   syncPaletteSelect() {

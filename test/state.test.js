@@ -4,7 +4,7 @@ import { PALETTES, SCENE_PALETTES, State } from '../src/core/State.js';
 import { PARAM_DEFS } from '../src/config/settings.js';
 
 test('cada escena tiene una paleta válida', () => {
-  assert.equal(SCENE_PALETTES.length, 8);
+  assert.equal(SCENE_PALETTES.length, 10);
   for (const key of SCENE_PALETTES) {
     assert.ok(PALETTES[key], `paleta faltante: ${key}`);
   }

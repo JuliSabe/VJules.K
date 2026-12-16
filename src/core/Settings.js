@@ -99,6 +99,7 @@ export function saveSettings() {
       fpsCap: State.fpsCap,
       paletteMode: State.paletteMode,
       preset: State.preset,
+      modelIndex: State.modelIndex >= 0 ? State.modelIndex : 0,
       text: {
         content: State.textContent,
         font: State.textFont,
@@ -156,6 +157,10 @@ export function loadSettings() {
     }
 
     if (data.preset === 'custom' || PRESETS[data.preset]) State.preset = data.preset;
+
+    if (Number.isInteger(data.modelIndex) && data.modelIndex >= 0) {
+      State.modelIndex = Math.min(data.modelIndex, 9);
+    }
 
     const text = data.text;
     if (text && typeof text === 'object') {

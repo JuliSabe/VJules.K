@@ -13,9 +13,11 @@ export const PALETTES = {
   synthwave: ['#02041a', '#0aa6c8', '#ff2f9a', '#fff1c8'],
   mono: ['#050505', '#aaaaaa', '#ffffff', '#ffffff'],
   anyma: ['#04060d', '#6e8499', '#00e5ff', '#ffffff'],
+  arrakis: ['#050914', '#c07a3c', '#ffd9a0', '#8fd4e6'],
+  orbital: ['#030816', '#3b6ea8', '#7df9ff', '#ffd166'],
 };
 
-export const SCENE_PALETTES = ['neon', 'cyber', 'oceano', 'atardecer', 'fuego', 'synthwave', 'cyber', 'anyma'];
+export const SCENE_PALETTES = ['neon', 'cyber', 'oceano', 'atardecer', 'fuego', 'synthwave', 'cyber', 'anyma', 'arrakis', 'orbital'];
 
 export const State = {
   isOutput: typeof location !== 'undefined' && location.hash === '#output',
@@ -36,6 +38,12 @@ export const State = {
   preset: 'custom',
   // Tiempo compartido entre control y salida para que ambas ventanas tengan la misma fase.
   flowTime: 0,
+
+  // Escena NASA Fleet: modelo incluido activo (-1 = modelo propio cargado por el usuario).
+  modelIndex: 0,
+  customModel: null,
+  customModelName: '',
+  modelVersion: 0,
 
   // Overlay de texto: contenido, estilo, movimiento y posición.
   textContent: DEFAULT_TEXT.content,

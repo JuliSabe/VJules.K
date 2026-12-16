@@ -16,7 +16,8 @@ const DEFAULT_MAP = {
     41: 'scene:5',
     42: 'scene:6',
     43: 'flash',
-    44: 'scene:7'
+    44: 'scene:7',
+    45: 'scene:8'
   }
 };
 
