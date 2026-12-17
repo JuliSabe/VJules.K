@@ -1,9 +1,10 @@
 // Proyectos, snapshots y autosave de PulseVJ.
 // serializeProject/applyProject son funciones puras sobre State + hooks para
 // poder testearse sin DOM; el resto maneja localStorage y archivos.
-import { State, PALETTES, houseFlag } from './State.js';
+import { State, PALETTES, houseFlag, patioLevel } from './State.js';
 import { baseControls, sanitizeRoutes } from './Modulators.js';
-import { sanitizePlaylist } from './Playlist.js';
+import { sanitizePlaylist, SCENE_COUNT } from './Playlist.js';
+import { reliefConfig } from '../config/relief.js';
 import { QUANTIZE_BEATS } from './SceneScheduler.js';
 import {
   PARAM_DEFS,
@@ -58,6 +59,9 @@ export function serializeProject(extra = {}) {
     createdAt: extra.createdAt || new Date().toISOString(),
     scene: State.curScene,
     houseFlag: { ...State.houseFlag },
+    patioLevel: State.patioLevel,
+    vasoDance: State.vasoDance,
+    relief: { ...State.relief },
     bpm: State.bpm,
     params: controls.params,
     paletteMode: State.paletteMode,
@@ -142,6 +146,9 @@ export function applyProject(data, hooks = {}) {
   }
 
   State.houseFlag = houseFlag(data.houseFlag);
+  State.patioLevel = patioLevel(data.patioLevel);
+  State.vasoDance = data.vasoDance === true;
+  State.relief = reliefConfig(data.relief);
   const text = data.text;
   if (text && typeof text === 'object') {
     if (typeof text.content === 'string') State.textContent = text.content.slice(0, 80);
@@ -181,7 +188,7 @@ export function applyProject(data, hooks = {}) {
   }
 
   const scene = Math.trunc(data.scene);
-  if (Number.isInteger(scene) && scene >= 0 && scene < 11) {
+  if (Number.isInteger(scene) && scene >= 0 && scene < SCENE_COUNT) {
     if (hooks.onScene) hooks.onScene(scene, { cut: data.transition === 'cut' });
     else State.curScene = scene;
   }

@@ -1,4 +1,5 @@
-import { State, houseFlag } from './State.js';
+import { State, PALETTES, houseFlag, patioLevel } from './State.js';
+import { reliefConfig } from '../config/relief.js';
 import { TEXT_MOTIONS } from '../config/text.js';
 import { FX_RACK, TRANSITION_MODES, defaultFxRack } from '../config/settings.js';
 
@@ -10,7 +11,6 @@ export class OutputSync {
     this.outWin = null;
     this.ovVer = 1;
     this.ovSent = 0;
-    this.customSent = 0;
     this.lastSig = '';
     this.lastOvCheck = -Infinity;
     this.lastSend = 0;
@@ -50,7 +50,6 @@ export class OutputSync {
       if (!this.isTrustedMessage(e)) return;
       if (e.data?.hello && e.source === this.outWin) {
         this.ovSent = -1;
-        this.customSent = 0;
       }
     });
   }
@@ -66,7 +65,6 @@ export class OutputSync {
       return;
     }
     this.ovSent = -1;
-    this.customSent = 0;
     this.lastOvCheck = -Infinity;
     State.showPreview = false;
     this.canvas.style.visibility = 'hidden';
@@ -165,6 +163,7 @@ export class OutputSync {
       ft: State.flowTime,
       c: State.curScene,
       pal: State.palTgt.map(c => '#' + c.getHexString()),
+      palKey: State.paletteKey,
       bl: State.bloomBase,
       ab: State.abAmount,
       st: this.strobe.style.opacity,
@@ -173,8 +172,15 @@ export class OutputSync {
       fps: State.fpsCap,
       tm: State.textMotion,
       tma: State.textMotionAmount,
-      mi: State.modelIndex,
+      dance: State.vasoDance,
+      relief: State.relief,
+      reliefAngle: State.reliefAngle,
+      reliefOrbit: State.reliefOrbit,
+      reliefScan: State.reliefScan,
+      reliefMist: State.reliefMist,
+      reliefFlow: State.reliefFlow,
       flag: State.houseFlag,
+      patio: State.patioLevel,
       bpm: State.bpm,
       bp: State.beatPhase,
       brp: State.barPhase,
@@ -189,10 +195,6 @@ export class OutputSync {
     if (this.ovVer !== this.ovSent) {
       msg.ov = this.overlayState();
       this.ovSent = this.ovVer;
-    }
-    if (State.customModel && State.modelVersion !== this.customSent) {
-      msg.cm = { n: State.customModelName, b: State.customModel, v: State.modelVersion };
-      this.customSent = State.modelVersion;
     }
 
     try {
@@ -243,6 +245,7 @@ export class OutputSync {
       this.onRemoteSceneChange(d.c);
     }
     if (Array.isArray(d.pal)) d.pal.forEach((h, i) => State.palTgt[i]?.set(h));
+    if (typeof d.palKey === 'string' && PALETTES[d.palKey]) State.paletteKey = d.palKey;
     if (d.fx && typeof d.fx === 'object') {
       const fx = defaultFxRack();
       for (const def of FX_RACK) {
@@ -265,8 +268,15 @@ export class OutputSync {
     if (typeof d.tma === 'number' && Number.isFinite(d.tma)) {
       State.textMotionAmount = Math.min(2.5, Math.max(0, d.tma));
     }
-    if (Number.isInteger(d.mi)) State.modelIndex = d.mi;
+    State.vasoDance = d.dance === true;
+    if (d.relief && !this.sameRelief(d.relief)) State.relief = reliefConfig(d.relief);
+    if (Number.isFinite(d.reliefAngle)) State.reliefAngle = d.reliefAngle;
+    if (Number.isFinite(d.reliefOrbit)) State.reliefOrbit = d.reliefOrbit;
+    if (Number.isFinite(d.reliefScan)) State.reliefScan = d.reliefScan;
+    if (Number.isFinite(d.reliefMist)) State.reliefMist = d.reliefMist;
+    if (Number.isFinite(d.reliefFlow)) State.reliefFlow = d.reliefFlow;
     if (d.flag) State.houseFlag = houseFlag(d.flag);
+    State.patioLevel = patioLevel(d.patio);
     if (typeof d.bpm === 'number' && d.bpm > 0) {
       State.bpm = d.bpm;
       if (typeof d.bs === 'string') State.bpmSource = d.bs;
@@ -278,13 +288,11 @@ export class OutputSync {
       State.blackout = d.blk;
       this.blackoutEl?.classList.toggle('on', d.blk);
     }
-    if (d.cm && d.cm.b) {
-      State.customModel = d.cm.b;
-      State.customModelName = d.cm.n || '';
-      State.modelVersion = d.cm.v || State.modelVersion;
-      const fleet = this.engine.scenes.find(s => typeof s.setCustomModel === 'function');
-      fleet?.setCustomModel(State.customModel, State.customModelName);
-    }
     if (d.ov) this.applyOverlay(d.ov);
+  }
+
+  sameRelief(config) {
+    for (const key in State.relief) if (State.relief[key] !== config[key]) return false;
+    return true;
   }
 }

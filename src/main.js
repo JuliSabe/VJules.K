@@ -18,8 +18,10 @@ import { StarVoyageGPU } from './scenes/StarVoyageGPU.js';
 import { Hud } from './ui/Hud.js';
 import { AnymaTitanGPU } from './scenes/AnymaTitanGPU.js';
 import { DuneWormGPU } from './scenes/DuneWormGPU.js';
-import { NasaFleetGPU } from './scenes/NasaFleetGPU.js';
+import { VasoGPU } from './scenes/VasoGPU.js';
 import { NightHouseGPU } from './scenes/NightHouseGPU.js';
+import { PatioCumbieroGPU } from './scenes/PatioCumbieroGPU.js';
+import { MaradonaRelief } from './scenes/MaradonaRelief.js';
 import { loadSettings, saveSettings } from './core/Settings.js';
 import { applyTextMotion } from './ui/TextOverlay.js';
 import { Modulators } from './core/Modulators.js';
@@ -49,6 +51,7 @@ const setAudioStatus = (text, color) => {
 const capture = new AudioCapture(setAudioStatus);
 const analyzer = new SpectrumAnalyzer(capture);
 
+const relief = new MaradonaRelief();
 const scenes = [
   new CoreCrystalGPU(),
   new NeonHighwayGPU(),
@@ -59,8 +62,10 @@ const scenes = [
   new StarVoyageGPU(),
   new AnymaTitanGPU(),
   new DuneWormGPU(),
-  new NasaFleetGPU(),
-  new NightHouseGPU()
+  new VasoGPU(),
+  new NightHouseGPU(),
+  new PatioCumbieroGPU(),
+  relief
 ];
 
 const engine = new Engine(document.getElementById('canvas-container'), scenes);
@@ -106,7 +111,8 @@ const autoDirector = new AutoDirector(
   analyzer,
   // AutoDirector ya decide el momento (compás o drop): aplicamos sin esperar otra cola.
   idx => hud?.selectScene(idx, { immediate: true }),
-  () => hud?.syncSliders()
+  () => hud?.syncSliders(),
+  idx => scenes[idx]?.paletteVariants || null
 );
 
 hud.init();
@@ -120,6 +126,7 @@ if (!State.isOutput) {
     last = now;
 
     analyzer.update(dt, State.params);
+    relief.advanceLight(dt, State, analyzer);
     // Tempo y fase de beat (tap/MIDI/kicks; en demo sigue el reloj de 124 BPM).
     tempo.update(dt, analyzer, {
       audioActive: capture.ready && !!capture.analyser,

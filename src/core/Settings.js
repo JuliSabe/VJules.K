@@ -1,4 +1,5 @@
-import { State, PALETTES, SCENE_PALETTES, houseFlag } from './State.js';
+import { State, PALETTES, SCENE_PALETTES, houseFlag, patioLevel } from './State.js';
+import { reliefConfig } from '../config/relief.js';
 import { QUANTIZE_BEATS } from './SceneScheduler.js';
 import { baseControls, sanitizeRoutes } from './Modulators.js';
 import { sanitizePlaylist } from './Playlist.js';
@@ -102,6 +103,9 @@ export function resetSettings() {
 
   // El contenido se conserva; el estilo vuelve a fábrica.
   State.houseFlag = houseFlag({ text: State.houseFlag.text });
+  State.patioLevel = 1;
+  State.vasoDance = false;
+  State.relief = reliefConfig();
   State.textFont = DEFAULT_TEXT.font;
   State.textColorMode = DEFAULT_TEXT.colorMode;
   State.textColor = DEFAULT_TEXT.color;
@@ -132,8 +136,10 @@ export function saveSettings() {
       projectName: State.projectName,
       modulators: State.modulators,
       playlist: State.playlist,
-      modelIndex: State.modelIndex >= 0 ? State.modelIndex : 0,
+      vasoDance: State.vasoDance,
+      relief: State.relief,
       houseFlag: State.houseFlag,
+      patioLevel: State.patioLevel,
       text: {
         content: State.textContent,
         font: State.textFont,
@@ -214,11 +220,11 @@ export function loadSettings() {
       State.playlist = sanitizePlaylist(data.playlist);
     }
 
-    if (Number.isInteger(data.modelIndex) && data.modelIndex >= 0) {
-      State.modelIndex = Math.min(data.modelIndex, 9);
-    }
+    State.vasoDance = data.vasoDance === true;
+    State.relief = reliefConfig(data.relief);
 
     State.houseFlag = houseFlag(data.houseFlag);
+    State.patioLevel = patioLevel(data.patioLevel);
     const text = data.text;
     if (text && typeof text === 'object') {
       if (typeof text.content === 'string') State.textContent = text.content.slice(0, 80);

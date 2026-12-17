@@ -1,8 +1,10 @@
 import * as THREE from 'three';
 import { defaultParams, defaultFxRack } from '../config/settings.js';
 import { DEFAULT_TEXT } from '../config/text.js';
+import { RELIEF_PALETTES, reliefConfig } from '../config/relief.js';
 
 export const PALETTES = {
+  ...RELIEF_PALETTES,
   neon: ['#050818', '#00ffcc', '#ff2a8a', '#d8f6ff'],
   cyber: ['#0a0020', '#7a2cff', '#00f0ff', '#ff3df0'],
   fuego: ['#1a0200', '#ff3a05', '#ffb020', '#fff2d0'],
@@ -15,10 +17,17 @@ export const PALETTES = {
   anyma: ['#04060d', '#6e8499', '#00e5ff', '#ffffff'],
   arrakis: ['#050914', '#c07a3c', '#ffd9a0', '#8fd4e6'],
   orbital: ['#030816', '#3b6ea8', '#7df9ff', '#ffd166'],
+  campeon: ['#090306', '#b6275b', '#ff92a8', '#ffd56b'],
   fuegos: ['#040616', '#27356e', '#ffb347', '#ff5fa2'],
+  patio: ['#081519', '#356064', '#d69358', '#ffe4ae'],
 };
 
-export const SCENE_PALETTES = ['neon', 'cyber', 'oceano', 'atardecer', 'fuego', 'synthwave', 'cyber', 'anyma', 'arrakis', 'orbital', 'fuegos'];
+export const SCENE_PALETTES = ['neon', 'cyber', 'oceano', 'atardecer', 'fuego', 'synthwave', 'cyber', 'anyma', 'arrakis', 'campeon', 'fuegos', 'patio', 'noche-celeste'];
+
+export const PATIO_LEVELS = ['Llegada', 'Balanceo', 'Baile', 'Fiesta'];
+export function patioLevel(value) {
+  return Number.isInteger(value) && value >= 1 && value <= PATIO_LEVELS.length ? value : 1;
+}
 
 export function houseFlag(value) {
   return {
@@ -29,7 +38,14 @@ export function houseFlag(value) {
 }
 
 export const State = {
+  relief: reliefConfig(),
+  reliefAngle: 2.55,
+  reliefOrbit: 0,
+  reliefScan: 0,
+  reliefMist: 0,
+  reliefFlow: 0,
   houseFlag: houseFlag(),
+  patioLevel: 1,
   isOutput: typeof location !== 'undefined' && location.hash === '#output',
   curScene: 0,
   quality: 1,
@@ -42,6 +58,9 @@ export const State = {
   auto: false,
   autoScenes: false,
   paletteMode: 'auto',
+  // Última paleta pedida (por escena, manual o AUTO). Las escenas con
+  // variantes propias, como MaradonaRelief, la leen para elegir su acabado.
+  paletteKey: 'neon',
   // Paleta elegida por AutoDirector. No pisa la selección manual del usuario.
   autoPalette: null,
   // Preset activo ('custom' cuando se movió algo a mano).
@@ -81,11 +100,7 @@ export const State = {
   playlist: { items: [], loop: true },
   projectName: 'PulseVJ Show',
 
-  // Escena NASA Fleet: modelo incluido activo (-1 = modelo propio cargado por el usuario).
-  modelIndex: 0,
-  customModel: null,
-  customModelName: '',
-  modelVersion: 0,
+  vasoDance: false,
 
   // Overlay de texto: contenido, estilo, movimiento y posición.
   textContent: DEFAULT_TEXT.content,
@@ -107,7 +122,8 @@ export const State = {
   hueAuto: 0,
 
   setPalette(key) {
-    const p = PALETTES[key] || PALETTES.oceano;
+    this.paletteKey = PALETTES[key] ? key : 'oceano';
+    const p = PALETTES[this.paletteKey];
     p.forEach((hex, i) => this.palTgt[i].set(hex));
   },
 

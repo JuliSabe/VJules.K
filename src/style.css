@@ -94,7 +94,7 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 13px;
 #scene-btns button { position: relative; display: flex; align-items: center; gap: 9px; padding: 8px; text-align: left; }
 #scene-btns kbd { min-width: 21px; text-align: center; padding: 3px; color: #b4c3de; background: #101625; }
 #scene-btns .active kbd { color: var(--accent); }
-#btn-mix-auto { color: var(--accent); background: #102928; border-color: #27554e; }
+#btn-mix-auto { grid-column: 1 / -1; color: var(--accent); background: #102928; border-color: #27554e; }
 #scene-btns :hover kbd { color: white; }
 #scene-btns button.pending { color: #ffb347; border-color: #ffb347; background: rgba(255, 179, 71, .12); }
 #scene-btns button.pending::after { content: '⏳ ' attr(data-countdown); position: absolute; top: -7px; right: -4px; font-size: .55rem; line-height: 1; background: #0a0d18; color: #ffb347; border: 1px solid #ffb347; border-radius: 7px; padding: 2px 4px; pointer-events: none; }

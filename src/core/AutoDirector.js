@@ -3,10 +3,12 @@ import { State, PALETTES } from './State.js';
 const PALETTE_KEYS = Object.keys(PALETTES);
 
 export class AutoDirector {
-  constructor(analyzer, onSceneChange, onSyncUI) {
+  constructor(analyzer, onSceneChange, onSyncUI, variantsFor = null) {
     this.analyzer = analyzer;
     this.onSceneChange = onSceneChange;
     this.onSyncUI = onSyncUI;
+    // Devuelve las variantes de paleta de una escena (o null si usa las generales).
+    this.variantsFor = variantsFor;
     // Tiempo desde el último cambio, medido en beats para cambiar en compases.
     this.timer = 0;
     this.prevBarPhase = 0;
@@ -29,19 +31,23 @@ export class AutoDirector {
       release: R(0.1, 0.32)
     };
 
-    const nextPal = PALETTE_KEYS[(Math.random() * PALETTE_KEYS.length) | 0];
-    // Guardamos la elección automática aparte para no desactivar la paleta
-    // por escena cuando el usuario apaga el modo AUTO.
-    State.autoPalette = nextPal;
-    State.setPalette(nextPal);
-
+    let nextScene = State.curScene;
     if (State.autoScenes && sceneCount > 1) {
-      let nextScene;
       do {
         nextScene = (Math.random() * sceneCount) | 0;
       } while (nextScene === State.curScene);
       this.onSceneChange(nextScene);
     }
+
+    // Si la escena declara variantes propias (MaradonaRelief), AUTO elige una
+    // de ellas: nunca le impone una paleta que rompa su material.
+    const variants = this.variantsFor?.(nextScene);
+    const pool = Array.isArray(variants) && variants.length ? variants : PALETTE_KEYS;
+    const nextPal = pool[(Math.random() * pool.length) | 0];
+    // Guardamos la elección automática aparte para no desactivar la paleta
+    // por escena cuando el usuario apaga el modo AUTO.
+    State.autoPalette = nextPal;
+    State.setPalette(nextPal);
   }
 
   update(dt, sceneCount) {

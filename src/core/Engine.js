@@ -276,7 +276,7 @@ export class Engine {
     const maxPixels = 2560 * 1440;
     const pixels = innerWidth * innerHeight * pr * pr;
     if (pixels > maxPixels) pr *= Math.sqrt(maxPixels / pixels);
-    pr = Math.max(0.35, pr);
+    pr = Math.min(2, Math.max(0.35, pr));
     this.renderer.setPixelRatio(pr);
     if (this.composer.setPixelRatio) this.composer.setPixelRatio(pr);
     this.renderer.setSize(innerWidth, innerHeight);
@@ -393,13 +393,14 @@ export class Engine {
 
   updateCamera(scene, analyzer) {
     const { swayX, swayY, zoom } = analyzer.springs;
+    const motion = scene.cameraMotion ?? 1;
     this.camera.position.set(
-      scene.camBase.x + swayX.pos,
-      scene.camBase.y + swayY.pos,
+      scene.camBase.x + swayX.pos * motion,
+      scene.camBase.y + swayY.pos * motion,
       scene.camBase.z
     );
     this.camera.lookAt(scene.camLook);
-    this.camera.fov = Math.max(35, Math.min(85, 60 - zoom.pos));
+    this.camera.fov = Math.max(35, Math.min(85, 60 - zoom.pos * motion));
     this.camera.updateProjectionMatrix();
   }
 
@@ -450,13 +451,19 @@ export class Engine {
     this.mixPass.uniforms.uMode.value = MIX_MODE_INDEX[State.transitionMode] ?? 0;
 
     // Bloom controlado para mantener contraste y saturación limpia
-    this.bloomPass.strength = State.bloomBase + analyzer.kick * 0.35 + analyzer.tension * 0.18;
+    const blend = useB ? State.crossfade : 0;
+    const pulse = analyzer.kick * 0.35 + analyzer.tension * 0.18;
+    this.bloomPass.strength = State.bloomBase + THREE.MathUtils.lerp(
+      active.bloomPulse ?? pulse, sceneB?.bloomPulse ?? pulse, blend);
     this.bloomPass.enabled = !(State.autoQuality && this.adaptive.bloomOff);
 
     this.updateRack(time);
+    this.strobePass.uniforms.uAmt.value *= THREE.MathUtils.lerp(
+      active.strobe ?? 1, sceneB?.strobe ?? 1, blend);
 
     this.rgbSplitPass.uniforms.uAb.value = 0.18 + analyzer.kick * 1.15 + analyzer.hat * 0.35;
-    this.rgbSplitPass.uniforms.uAmt.value = State.abAmount;
+    this.rgbSplitPass.uniforms.uAmt.value = State.abAmount * THREE.MathUtils.lerp(
+      active.rgbSplit ?? 1, sceneB?.rgbSplit ?? 1, blend);
     this.finalPass.uniforms.uT.value = time;
 
     this.composer.render();

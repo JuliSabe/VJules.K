@@ -32,7 +32,7 @@ El panel abre en **Escenas**. Arriba tenés **Salida**, **Ajustes** y los indica
 
 | Pestaña | Qué controla |
 |---|---|
-| **Escenas** | Las 11 escenas, tempo, transiciones, mezclador A/B, modo automático y modelos 3D. |
+| **Escenas** | Las 13 escenas, controles de MaradonaRelief, modo de Vaso Campeón, niveles de Patio Cumbiero, tempo, transiciones, mezclador A/B y modo automático. |
 | **Estilo** | Presets, paleta, movimiento, color, respuesta al audio y cámara. |
 | **FX** | Rack de efectos, bloom, aberración, inversión de colores y moduladores. |
 | **Texto** | Contenido, visibilidad, rebote, estilo, posición, movimiento y logo. |
@@ -86,23 +86,9 @@ Hay fuentes de techno, neón, glitch, acid y retro: Orbitron, Audiowide, Bebas N
 
 El **logo PNG** se puede cargar desde la misma pestaña y se sincroniza con la salida. El logo no se guarda entre sesiones (se vuelve a cargar con el selector de archivo); el texto, la fuente, el color, el tamaño, el movimiento y la posición sí se persisten.
 
-## Modelos 3D y assets open source
+## Escenas 10 y 11
 
-La escena **10. NASA Fleet GPU** integra modelos GLB reales cargados con `GLTFLoader` de Three.js (MIT) en un hangar orbital holográfico reactivo al audio. Los modelos se normalizan automáticamente (centrado y escala), se iluminan con la paleta activa y laten con el kick y la tensión.
-
-### Modelos incluidos
-
-Todos provienen de [NASA 3D Resources](https://github.com/nasa/NASA-3D-Resources) (material sin copyright / dominio público):
-
-| Modelo | Archivo |
-|---|---|
-| Astronauta | `src/assets/models/astronaut.glb` |
-| Saturn V | `src/assets/models/saturn_v.glb` |
-| Módulo Lunar Apolo | `src/assets/models/apollo_lunar_module.glb` |
-| Telescopio Hubble | `src/assets/models/hubble.glb` |
-| Sonda Voyager | `src/assets/models/voyager_probe.glb` |
-
-En la pestaña **Escenas** podés elegir cuál se muestra. También podés cargar tu propio **.glb** (recomendado) desde el HUD: se aplica en la vista previa y se envía a la ventana de salida. En `npm run build:single` los modelos se incrustan en el HTML final.
+**10 · Vaso Campeón** (`0`) camina al tempo y salta en acentos de la música, dejando pasar al menos siete tiempos y medio entre saltos. En **Escenas → Vaso Campeón**, elegí **Caminar** o **Bailar**. La tecla `D` alterna los modos con la escena en A o B. El baile sigue ocho poses cada dos tiempos. El modo se guarda con el proyecto y se envía al proyector. La ilustración conserva su propia paleta.
 
 La escena **11. Casa Nocturna GPU** usa el modelo procedural `src/models/CornerHouse3D.js` (casa de esquina con vereda, tapial, garage y rejas). Es una noche de fiesta: cielo estrellado con luna y nebulosa, ventanas cálidas que laten con el audio, farol de calle con cono de luz, luciérnagas, asfalto húmedo con reflejos y **fuegos artificiales** que se disparan con kicks/snares (y también en automático cuando no hay música).
 
@@ -130,6 +116,29 @@ Si no hay audio activo, el motor genera un patrón de demostración para que las
 
 En **Escenas → Bandera · Casa Nocturna**, activá **Colgar en el tapial** para mostrar la tela sobre la pared de ladrillo. Podés elegir el color y escribir hasta 48 caracteres. El mensaje es independiente del texto general, se guarda con el proyecto y se sincroniza con el proyector.
 
+## 13 · MaradonaRelief
+
+Presioná `E` y abrí **Escenas → MaradonaRelief · Luz y material**. Tiene tres variantes: `noche-celeste` (grafito y luz hielo), `oro-azteca` (arcilla oscura y ámbar) y `blanco-marfil` (piedra clara y contraluz marfil). Viven en la paleta global y en el selector **Estilo → Paleta**, así el modo **AUTO** puede elegirlas o alternarlas cuando pasa a MaradonaRelief; las paletas generales se traducen a la variante más afín (frías a celeste, cálidas a oro, neutras a marfil) para no romper el material. En el panel del relieve, **Automática · según paleta o AUTO** (por defecto) deja que manden la escena y el modo automático; elegir una variante allí fija ese acabado. Ajustá también profundidad, giro de luz (0 detiene la órbita), luz de borde y vetas doradas. Los graves expanden el relieve hasta un 3,2 %, los medios modulan la luz y el paralaje y los picos de energía encienden el kintsugi. Con música también aceleran el giro de luz y de las órbitas, el paralaje de cámara, el barrido topográfico, la deriva de la bruma y el avance, giro y turbulencia del polvo; en calma vuelven a su deriva lenta. Los ajustes se guardan con el proyecto y las fases animadas se envían al proyector.
+
+El retrato y su mapa de profundidad vienen incluidos en el HTML offline. Para cambiarlos, usá dos URL de imágenes alineadas (proporción 10:13, fondo negro en profundidad, blanco más cerca). Confirmá cada campo al salir. Sin alguno de los mapas se muestra un busto procedural. Un GLB estático autocontenido tiene prioridad; se usa su geometría con el material de la escena. Si falla, se vuelve a los mapas. Los recursos externos requieren acceso desde el navegador y permiso CORS. **Restaurar retrato incluido** restablece las tres fuentes.
+
+### Atmósfera y movimiento de MaradonaRelief
+
+En el mismo panel, **Atmósfera** (0,75) regula la bruma y los haces de contraluz. **Anillos del eclipse** (0,8) controla tres órbitas que giran y laten con graves, agudos y caídas. **Polvo en suspensión** (0,8) ajusta la densidad y el brillo de 1280 partículas: sus partículas de silueta salen disparadas en cada golpe y el resto acelera su ascenso, giro y centelleo con los agudos. **Onda topográfica** (0,55) modula el barrido que recorre el relieve, cuya velocidad crece con graves, medios y agudos. Podés apagar cada capa llevándola a cero.
+
+**Energía global** (1) modifica el contraste y el brillo del conjunto. En los picos de energía, la cámara se acerca suavemente y se intensifican las vetas y la onda.
+
+## Torus Knot y Patio Cumbiero
+
+**4 · Torus Knot** combina un nudo trenzado, un ojo animado, un calendario lunar y tres cometas que pulsan al tempo.
+
+**12 · Patio Cumbiero** (`W`) tiene cuatro niveles acumulativos. Elegilos en **Escenas → Patio Cumbiero** o usá `+` y `-` cuando esté en A o B. Podés cambiar de nivel en cualquier dirección sin cortar la escena. Los proyectos y snapshots guardan el nivel elegido.
+
+1. **Llegada**: río, palmeras, luna y una guirnalda cálida.
+2. **Balanceo**: segunda guirnalda y luciérnagas.
+3. **Baile**: luces alternadas en la costa y reflejos al contratiempo.
+4. **Fiesta**: farolitos flotantes y haces suaves sobre el agua.
+
 ## Escenas 8 y 9
 
 - **8 · Anyma Titan**: en tempo automático, el titán alterna puños con los ataques de graves. Con tap, MIDI o tempo de proyecto sigue el reloj musical. El brazo se prepara al final del tiempo anterior y el vidrio se rompe en el cuadro del impacto. Durante la subida abre las manos.
@@ -149,8 +158,12 @@ La salida recibe análisis de audio, paleta, parámetros, escena, mezclador A/B,
 |---|---|
 | `H` | Ocultar/mostrar HUD |
 | `1`–`9` | Encolar escena 1–9 (sigue la cuantización) |
-| `0` | Encolar escena 10 (NASA Fleet) |
+| `0` | Encolar escena 10 (Vaso Campeón) |
+| `D` | Alternar entre caminar y bailar en la escena 10 |
 | `Q` | Encolar escena 11 (Casa Nocturna) |
+| `W` | Encolar escena 12 (Patio Cumbiero, nota MIDI 60) |
+| `E` | Encolar escena 13 (MaradonaRelief) |
+| `+` / `-` | Subir o bajar el nivel de Patio Cumbiero |
 | `Shift` + escena | Cambio inmediato sin esperar la cuantización |
 | `T` | Tap tempo (marcá el pulso 3 veces o más) |
 | `B` | Blackout (pantalla negra en control y salida) |
@@ -237,7 +250,7 @@ src/
   input/      Controlador MIDI (notas, CC, relativos, NRPN, bancos, feedback y reloj)
   lib/        DRACOLoader aligerado y decoder WASM para glTF
   models/     Modelos procedurales (casa de esquina, Anyma Titan y Dune Worm)
-  scenes/     Once escenas GPU sobre BaseScene
+  scenes/     Trece escenas GPU sobre BaseScene
   shaders/    Ruido y curl noise compartidos
   ui/         HUD y movimiento compartido del overlay de texto
 test/         Tests de configuración, estado, texto, física, tempo, scheduler, mezclador, moduladores, proyectos y MIDI

@@ -36,7 +36,8 @@ const DEFAULT_MAP = {
     56: 'snapshot:save:1',
     57: 'snapshot:save:2',
     58: 'snapshot:save:3',
-    59: 'snapshot:save:4'
+    59: 'snapshot:save:4',
+    60: 'scene:11'
   },
   relative: {},
   cc14: {},

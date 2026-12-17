@@ -38,6 +38,29 @@ test('la bandera de Casa Nocturna se guarda aparte del texto y se oculta en proy
   }
 });
 
+test('Patio Cumbiero conserva escena, nivel y playlist y acepta proyectos anteriores', () => {
+  const previous = serializeProject();
+  try {
+    State.curScene = 11;
+    State.patioLevel = 4;
+    const data = serializeProject({ playlist: { items: [{ scene: 11, bars: 8 }] } });
+    State.curScene = 0;
+    State.patioLevel = 1;
+    applyProject(data);
+    assert.equal(State.curScene, 11);
+    assert.equal(State.patioLevel, 4);
+    assert.deepEqual(State.playlist.items, [{ scene: 11, bars: 8 }]);
+    applyProject({ ...data, patioLevel: 8 });
+    assert.equal(State.patioLevel, 1);
+    State.patioLevel = 3;
+    delete data.patioLevel;
+    applyProject(data);
+    assert.equal(State.patioLevel, 1);
+  } finally {
+    applyProject(previous);
+  }
+});
+
 function withStorage(fn) {
   const store = new Map();
   const prev = globalThis.localStorage;

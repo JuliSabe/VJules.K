@@ -1,4 +1,5 @@
-import { State, PALETTES } from '../core/State.js';
+import { State, PALETTES, PATIO_LEVELS } from '../core/State.js';
+import { RELIEF_SLIDERS, RELIEF_SOURCES, RELIEF_VARIANT_LABELS, reliefConfig } from '../config/relief.js';
 import {
   PARAM_DEFS,
   FX_RACK,
@@ -8,7 +9,6 @@ import {
   TRANSITION_MODES
 } from '../config/settings.js';
 import { TEXT_FONTS, TEXT_MOTIONS, TEXT_POSITIONS } from '../config/text.js';
-import { MODELS, MODEL_LICENSE } from '../config/models.js';
 import { QUANTIZE_OPTIONS } from '../core/SceneScheduler.js';
 import {
   MOD_SOURCES,
@@ -227,7 +227,7 @@ export class Hud {
 
   renderHTML() {
     const palOptions = ['<option value="auto">Original por escena</option>']
-      .concat(Object.keys(PALETTES).map(k => `<option value="${k}">${k[0].toUpperCase() + k.slice(1)}</option>`))
+      .concat(Object.keys(PALETTES).map(k => `<option value="${k}">${RELIEF_VARIANT_LABELS[k] || k[0].toUpperCase() + k.slice(1)}</option>`))
       .join('');
 
     const fontOptions = TEXT_FONTS
@@ -315,8 +315,30 @@ export class Hud {
         <div class="section-label">Escenas <span>Shift + clic: sin espera</span></div>
         <div class="btn-grid" id="scene-btns">
           ${this.engine.scenes.map((s, i) => `<button class="${i === State.curScene ? 'active' : ''}" data-scene="${i}" data-learn="scene:${i}">
-            <kbd>${'1234567890Q'[i]}</kbd>${s.name.replace(/ GPU$/, '')}</button>`).join('')}
+            <kbd>${'1234567890QWE'[i]}</kbd>${s.name.replace(/ GPU$/, '')}</button>`).join('')}
           <button id="btn-mix-auto" title="Transición a la escena siguiente"><kbd>X</kbd>Siguiente →</button>
+        </div>
+        <details class="adv-group"><summary>MaradonaRelief · Luz y material</summary>
+          <label class="control-row">Paleta
+            <select data-relief="palette">
+              <option value="auto">Automática · según paleta o AUTO</option>
+              ${Object.entries(RELIEF_VARIANT_LABELS).map(([key, label]) => `<option value="${key}">${label}</option>`).join('')}
+            </select>
+          </label>
+          ${RELIEF_SLIDERS.map(d=>`<label class="control-row"><span>${d.label}: <b id="relief-${d.key}"></b></span>
+            <input type="range" data-relief="${d.key}" min="${d.min}" max="${d.max}" step="0.01"></label>`).join('')}
+          ${Object.entries(RELIEF_SOURCES).map(([key,label])=>`<label class="control-row">${label}<input type="text" data-relief="${key}" maxlength="2048" placeholder="URL opcional"></label>`).join('')}
+          <button id="relief-restore">Restaurar retrato incluido</button>
+          <div class="hint">Dejá el retrato o la profundidad en blanco para usar el busto procedural. El GLB tiene prioridad.</div>
+        </details>
+        <div class="section-label">Vaso Campeón <span>Modo · D</span></div>
+        <div class="btn-grid">
+          <button data-vaso="walk">Caminar</button>
+          <button data-vaso="dance">Bailar</button>
+        </div>
+        <div class="section-label">Patio Cumbiero <span>Nivel · − / +</span></div>
+        <div class="btn-grid" id="patio-levels">
+          ${PATIO_LEVELS.map((label,i)=>`<button data-patio="${i+1}">${i+1} · ${label}</button>`).join('')}
         </div>
         <div class="section-label">Transición</div>
         <div class="mix-pair">
@@ -350,14 +372,6 @@ export class Hud {
           <label class="control-row"><span><input type="checkbox" id="flag-visible"> Colgar en el tapial</span></label>
           <label class="control-row">Texto de la bandera<input type="text" id="flag-text" maxlength="48" placeholder="Hasta 48 caracteres"></label>
           <label class="control-row">Color de la tela<input type="color" id="flag-color"></label>
-        </details>
-        <details class="adv-group"><summary>Modelos 3D · NASA Fleet</summary>
-          <div class="btn-grid" id="model-btns">
-            ${MODELS.map((m, i) => `<button data-model="${i}">${m.label}</button>`).join('')}
-            <button data-model="-1" id="btn-model-custom">Modelo propio</button>
-          </div>
-          <label class="control-row">GLB propio<input type="file" id="model-loader" accept=".glb,.gltf,model/gltf-binary,model/gltf+json"></label>
-          <div class="hint" id="model-status">${MODEL_LICENSE}</div>
         </details>
       </div>
 
@@ -427,7 +441,7 @@ export class Hud {
             <button id="btn-midi-pickup"></button>
             <button id="btn-midi-bank"></button>
           </div>
-          <div id="midi-status" class="hint">CC 1-11/20-25 mapeados · Pads 36-47 escenas/flash · 48-51 playlist/transición · 52-55 snapshot · 56-59 guardar snapshot · clock sincroniza BPM</div>
+          <div id="midi-status" class="hint">CC 1-11/20-25 mapeados · Pads 36-47 escenas/flash · 48-51 playlist/transición · 52-55 snapshot · 56-59 guardar snapshot · 60 Patio Cumbiero · clock sincroniza BPM</div>
         </details>
         <details class="adv-group"><summary>Atajos de teclado</summary>
           <div class="hint">1–9, 0, Q: escenas · Shift: sin espera · X: siguiente · T: tempo · A: automático · H: panel · F: pantalla completa · Espacio: flash · B: blackout · Esc: reset · Alt + 1–4: cargar snapshot · Alt + Shift + 1–4: guardar</div>
@@ -767,39 +781,22 @@ export class Hud {
       this.updateMidiUI();
     });
 
-    this.hud.querySelectorAll('[data-model]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const idx = +btn.dataset.model;
-        if (idx === -1 && !State.customModel) {
-          document.getElementById('model-loader')?.click();
-          return;
-        }
-        State.modelIndex = idx;
-        this.syncModelButtons();
+    this.hud.querySelectorAll('[data-relief]').forEach(el => {
+      const key = el.dataset.relief;
+      el.addEventListener(el.type === 'range' ? 'input' : 'change', () => {
+        State.relief[key] = el.type === 'range' ? +el.value : el.value.trim();
+        if (el.type === 'range') document.getElementById(`relief-${key}`).textContent = el.value;
         saveSettingsSoon();
       });
     });
-
-    document.getElementById('model-loader').addEventListener('change', e => {
-      const file = e.target.files[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = () => {
-        State.customModel = reader.result;
-        State.customModelName = file.name;
-        State.modelIndex = -1;
-        State.modelVersion++;
-        const fleet = this.engine.scenes.find(s => typeof s.setCustomModel === 'function');
-        fleet?.setCustomModel(State.customModel, file.name);
-        this.syncModelButtons();
-        const status = document.getElementById('model-status');
-        if (status) status.innerText = `Modelo cargado: ${file.name} · se ve en la escena 10.`;
-      };
-      reader.onerror = () => {
-        const status = document.getElementById('model-status');
-        if (status) status.innerText = 'No se pudo leer el archivo.';
-      };
-      reader.readAsArrayBuffer(file);
+    document.getElementById('relief-restore').addEventListener('click', () => {
+      const defaults = reliefConfig();
+      for (const key in RELIEF_SOURCES) State.relief[key] = defaults[key];
+      this.syncRelief();
+      saveSettingsSoon();
+    });
+    this.hud.querySelectorAll('[data-vaso]').forEach(btn => {
+      btn.addEventListener('click', () => this.setDance(btn.dataset.vaso === 'dance'));
     });
 
     // Un solo listener para sliders rápidos, avanzados, rack FX y crossfader.
@@ -948,6 +945,9 @@ export class Hud {
       saveSettingsSoon();
     });
 
+    for (const button of this.hud.querySelectorAll('[data-patio]')) {
+      button.addEventListener('click', () => this.setPatioLevel(+button.dataset.patio));
+    }
     for (const key of ['visible', 'text', 'color']) {
       document.getElementById(`flag-${key}`).addEventListener('input', e => {
         State.houseFlag[key] = key === 'visible' ? e.target.checked : e.target.value;
@@ -1030,7 +1030,14 @@ export class Hud {
         return;
       }
 
+      if ((e.key === '+' || e.key === '-') && (State.sceneA === 11 || State.sceneB === 11)) {
+        this.setPatioLevel(State.patioLevel + (e.key === '+' ? 1 : -1));
+        return;
+      }
       switch (e.code) {
+        case 'KeyD':
+          if (State.sceneA === 9 || State.sceneB === 9) this.setDance(!State.vasoDance);
+          return;
         case 'KeyH':
           togglePanel();
           return;
@@ -1062,6 +1069,8 @@ export class Hud {
       if (/^Digit[1-9]$/.test(e.code)) n = +e.code.slice(5) - 1;
       else if (e.code === 'Digit0') n = 9;
       else if (e.code === 'KeyQ') n = 10;
+      else if (e.code === 'KeyW') n = 11;
+      else if (e.code === 'KeyE') n = 12;
       if (n >= 0 && n < this.engine.scenes.length) this.selectScene(n, { immediate: e.shiftKey });
     });
     addEventListener('keyup', e => { if (e.code === 'Space') strobe.style.opacity = 0; });
@@ -1248,7 +1257,23 @@ export class Hud {
     this.updatePendingUI();
   }
 
+  setPatioLevel(level) {
+    State.patioLevel = Math.min(PATIO_LEVELS.length, Math.max(1, level));
+    this.syncSceneButtons();
+    saveSettingsSoon();
+  }
+
   syncSceneButtons() {
+    this.hud.querySelectorAll('[data-vaso]').forEach(btn => {
+      const active = (btn.dataset.vaso === 'dance') === State.vasoDance;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-pressed', String(active));
+    });
+    this.hud.querySelectorAll('[data-patio]').forEach(b => {
+      const active = +b.dataset.patio === State.patioLevel;
+      b.classList.toggle('active', active);
+      b.setAttribute('aria-pressed', String(active));
+    });
     this.hud.querySelectorAll('[data-scene]').forEach((b, i) => {
       b.classList.toggle('active', i === State.curScene);
       b.setAttribute('aria-pressed', String(i === State.curScene));
@@ -1311,7 +1336,16 @@ export class Hud {
     document.getElementById('btn-hide-txt').textContent = this.vjText.style.display === 'none' ? 'Mostrar texto' : 'Ocultar texto';
   }
 
+  syncRelief() {
+    this.hud.querySelectorAll('[data-relief]').forEach(el => {
+      const key = el.dataset.relief;
+      el.value = State.relief[key];
+      if (el.type === 'range') document.getElementById(`relief-${key}`).textContent = el.value;
+    });
+  }
+
   syncAll() {
+    this.syncRelief();
     this.syncSceneButtons();
     this.syncTextVisibility();
     document.getElementById('btn-inv').classList.toggle('active', State.inverted);
@@ -1326,7 +1360,6 @@ export class Hud {
     this.syncTextControls();
     this.applyTextVisuals();
     this.syncAutoButtons();
-    this.syncModelButtons();
     this.syncTransportControls();
     this.renderModsList();
     this.syncPlaylistUI();
@@ -1350,16 +1383,10 @@ export class Hud {
     this.refreshTransport();
   }
 
-  syncModelButtons() {
-    this.hud.querySelectorAll('[data-model]').forEach(btn => {
-      btn.classList.toggle('active', +btn.dataset.model === State.modelIndex);
-    });
-    const customBtn = document.getElementById('btn-model-custom');
-    if (customBtn) {
-      customBtn.innerText = State.customModelName
-        ? `Modelo propio: ${State.customModelName.slice(0, 18)}`
-        : 'Modelo propio';
-    }
+  setDance(enabled) {
+    State.vasoDance = enabled;
+    this.syncSceneButtons();
+    saveSettingsSoon();
   }
 
   syncPaletteSelect() {
