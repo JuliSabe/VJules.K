@@ -128,6 +128,8 @@ La escena **11. Casa Nocturna GPU** usa el modelo procedural `src/models/CornerH
 
 Si no hay audio activo, el motor genera un patrón de demostración para que las escenas sigan en movimiento.
 
+En **Escenas → Bandera · Casa Nocturna**, activá **Colgar en el tapial** para mostrar la tela sobre la pared de ladrillo. Podés elegir el color y escribir hasta 48 caracteres. El mensaje es independiente del texto general, se guarda con el proyecto y se sincroniza con el proyector.
+
 ## Escenas 8 y 9
 
 - **8 · Anyma Titan**: en tempo automático, el titán alterna puños con los ataques de graves. Con tap, MIDI o tempo de proyecto sigue el reloj musical. El brazo se prepara al final del tiempo anterior y el vidrio se rompe en el cuadro del impacto. Durante la subida abre las manos.

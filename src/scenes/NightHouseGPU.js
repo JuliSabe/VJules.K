@@ -1,11 +1,12 @@
 import * as THREE from 'three';
 import { BaseScene } from './BaseScene.js';
 import { GLSL_NOISE_3D } from '../shaders/common.glsl.js';
-import { createCornerHouse } from '../models/CornerHouse3D.js';
+import { createCornerHouse, extendBlock } from '../models/CornerHouse3D.js';
+import { HouseFlag } from '../models/HouseFlag.js';
 
 const SPARK_MAX = 3200;
 const FLASH_LIGHTS = 4;
-const HOUSE_FOOTPRINT = 15.5;
+const HOUSE_FOOTPRINT = 17.8;
 
 /**
  * Escena 11: la casa de esquina (CornerHouse3D) en una noche de fiesta.
@@ -64,7 +65,7 @@ export class NightHouseGPU extends BaseScene {
         ${GLSL_NOISE_3D}
 
         void main() {
-          float h = vUv.y;
+          float h = max(0.,(vUv.y-.292)*1.64);
           vec3 horizon = uC1 * 0.42 + uC0 * 0.85 + vec3(0.012, 0.018, 0.042);
           vec3 zenith = uC0 * 0.55 + vec3(0.002, 0.004, 0.014);
           vec3 col = mix(horizon, zenith, smoothstep(0.0, 0.55, h));
@@ -73,11 +74,11 @@ export class NightHouseGPU extends BaseScene {
           float n = snoise3(vec3(vUv.x * 3.2, vUv.y * 4.2, uTime * 0.012));
           float n2 = snoise3(vec3(vUv.x * 7.0 + 4.0, vUv.y * 6.0, uTime * 0.02));
           float neb = smoothstep(0.25, 0.85, n * 0.6 + n2 * 0.4)
-            * smoothstep(0.14, 0.55, h) * smoothstep(1.0, 0.62, h);
+            * smoothstep(0.04, 0.55, h) * (1.-smoothstep(.62,1.,h));
           col += mix(uC1, uC2, 0.45) * neb * (0.20 + uKick * 0.16 + uSub * 0.12);
 
           // Resplandor de ciudad en el horizonte
-          float city = exp(-pow((h - 0.03) * 13.0, 2.0));
+          float city = exp(-pow(abs(h - 0.03) * 13.0, 2.0));
           col += mix(uC2, uC3, 0.4) * city * (0.18 + uKick * 0.10);
 
           gl_FragColor = vec4(col, 1.0);
@@ -247,15 +248,15 @@ export class NightHouseGPU extends BaseScene {
           vec3 col = base * (0.6 + grain * 0.35 + patches * 0.35);
 
           // Luz cálida que cae de la casa hacia la calle
-          float houseGlow = exp(-dot(p, p) * 0.007);
-          col += mix(uC2, uC3, 0.35) * houseGlow * (0.12 + uKick * 0.16 + uSub * 0.08);
+          float houseGlow = exp(-abs(p.x-6.+grain*.5)*1.65-abs(p.y-7.)*.16);
+          col += mix(uC2, uC3, 0.15) * houseGlow * (.23+uKick*.08)*grain;
 
           // Charcos y reflejos que ondulan con el ritmo
-          float puddle = smoothstep(0.5, 0.72, snoise3(vec3(p * 0.17, 9.1)));
+          float puddle = smoothstep(.18,.67,snoise3(vec3(p * 0.17, 9.1)));
           float sheen = smoothstep(0.6, 0.95, snoise3(vec3(p.x * 0.85, p.y * 0.16, uTime * 0.12)));
           float ripple = sin(length(p) * 2.1 - uTime * (0.7 + uKick * 2.4)) * 0.5 + 0.5;
           col += mix(uC2, uC3, 0.5) * puddle
-            * (0.08 + sheen * 0.42 + ripple * 0.08)
+            * (0.018 + sheen * 0.22 + ripple * 0.04)
             * (0.45 + uSub * 0.5 + uKick * 0.55);
 
           // Se funde con el cielo en la lejanía
@@ -291,7 +292,7 @@ export class NightHouseGPU extends BaseScene {
       mats.asphalt.metalness = 0.3;
     }
     if (mats.sidewalk) mats.sidewalk.color.multiplyScalar(0.72);
-    if (mats.grass) mats.grass.color.set(0x2b4a1f);
+    if (mats.grass) mats.grass.color.set(0xc7e2be);
     if (mats.foliage) mats.foliage.color.set(0x24451c);
     if (mats.bark) mats.bark.color.set(0x3d3128);
     if (mats.iron) mats.iron.color.set(0x0d0f12);
@@ -309,17 +310,36 @@ export class NightHouseGPU extends BaseScene {
     const scale = HOUSE_FOOTPRINT / Math.max(size.x, size.z);
 
     house.position.x -= center.x;
-    house.position.y -= box.min.y;
+    house.position.y = 0;
     house.position.z -= center.z;
 
     const pivot = new THREE.Group();
     pivot.add(house);
     pivot.scale.setScalar(scale);
-    pivot.rotation.y = -0.34;
-    pivot.position.y = 0.03;
+    pivot.rotation.y = -0.58;
+    pivot.position.y = 0;
     this.group.add(pivot);
     this.housePivot = pivot;
     this.house = house;
+    extendBlock(house);
+    this.flag=new HouseFlag();
+    house.add(this.flag);
+    // Guirnalda cálida en la galería y el jardín, detrás de la reja.
+    const bulbs = new THREE.InstancedMesh(new THREE.SphereGeometry(.043,8,6),
+      new THREE.MeshBasicMaterial(),36);
+    const matrix = new THREE.Matrix4();
+    const cord=[];
+    for(let i=0;i<36;i++){
+      const u=i/35;
+      const x=-3.54+2.98*Math.min(1,u*2);
+      const z=-.79-1.86*Math.min(1,u*2)-4.1*Math.max(0,u*2-1);
+      const y=2.86-.54*Math.sin(Math.PI*u*2)**2;
+      bulbs.setMatrixAt(i,matrix.makeTranslation(x,y,z));
+      bulbs.setColorAt(i,new THREE.Color([0xffb04a,0xffe9bd,0xff543d][i%3]));
+      cord.push(new THREE.Vector3(x,y+.051,z));
+    }
+    this.garland=bulbs.material;
+    house.add(bulbs,new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(cord),48,.012,4),mats.iron));
 
     // Farol de calle sobre el poste de esquina que trae el modelo
     const pole = house.getObjectByName('poste_esquina');
@@ -401,10 +421,10 @@ export class NightHouseGPU extends BaseScene {
 
     // Luz cálida que sale de las ventanas hacia la fachada
     this.windowLight = new THREE.PointLight(0xffb060, 20, 20, 2);
-    this.windowLight.position.set(2.4, 2.6, 3.4);
+    this.windowLight.position.set(-3.68,2.52,-2.58);
     this.windowLight2 = new THREE.PointLight(0xff9b4a, 13, 18, 2);
-    this.windowLight2.position.set(-2.6, 4.2, 0.8);
-    this.group.add(this.windowLight, this.windowLight2);
+    this.windowLight2.position.set(-6.1,3.62,3.36);
+    this.house.add(this.windowLight, this.windowLight2);
 
     // Destellos de los fuegos artificiales
     this.flashLights = [];
@@ -537,6 +557,18 @@ export class NightHouseGPU extends BaseScene {
     this.sparkPoints = new THREE.Points(this.sparkGeo, this.sparkMat);
     this.sparkPoints.frustumCulled = false;
     this.group.add(this.sparkPoints);
+
+    // Estelas de las brasas: un segmento por partícula, con cola transparente.
+    const trailGeo = new THREE.BufferGeometry();
+    this.trailPos = new THREE.BufferAttribute(new Float32Array(SPARK_MAX*6),3).setUsage(THREE.DynamicDrawUsage);
+    this.trailColor = new THREE.BufferAttribute(new Float32Array(SPARK_MAX*8),4).setUsage(THREE.DynamicDrawUsage);
+    trailGeo.setAttribute('position',this.trailPos);
+    trailGeo.setAttribute('color',this.trailColor);
+    const trails = new THREE.LineSegments(trailGeo,new THREE.LineBasicMaterial({
+      vertexColors:true,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending
+    }));
+    trails.frustumCulled=false;
+    this.group.add(trails);
   }
 
   spawnSpark(x, y, z, vx, vy, vz, color, size, life, drag, gravity) {
@@ -572,9 +604,9 @@ export class NightHouseGPU extends BaseScene {
     else color.copy(c2).lerp(c3, 0.5);
     color.offsetHSL((Math.random() - 0.5) * 0.06, 0.04, 0.06);
 
-    const x = (Math.random() - 0.5) * 26;
-    const z = -9 + Math.random() * 7;
-    const vy = 11 + Math.random() * 2.6 + (big ? 1.0 : 0);
+    const x = (Math.random() - 0.5) * 29;
+    const z = -12 + Math.random() * 6;
+    const vy = 13.2 + Math.random() * 2.1 + (big ? .6 : 0);
     this.rockets.push({
       x,
       y: 0.15,
@@ -605,16 +637,16 @@ export class NightHouseGPU extends BaseScene {
       const dx = s * Math.cos(a);
       const dy = u;
       const dz = s * Math.sin(a);
-      const speed = (big ? 6.6 : 5.2) * (0.45 + Math.random() * 0.62);
+      const speed = (big ? 7.2 : 5.9) * (0.75 + Math.random() * 0.32);
       const pick = Math.random();
       const col = pick < 0.68 ? cA : pick < 0.9 ? cB : white;
       this.spawnSpark(
         r.x, r.y, r.z,
         dx * speed, dy * speed + 0.7, dz * speed,
         col,
-        0.55 + Math.random() * 0.5,
+        0.76 + Math.random() * 0.56,
         1.0 + Math.random() * 1.1,
-        1.5 + Math.random() * 0.4,
+        1.14 + Math.random() * 0.4,
         3.8 + Math.random() * 0.9
       );
     }
@@ -644,7 +676,7 @@ export class NightHouseGPU extends BaseScene {
     if (light) {
       light.position.set(r.x, r.y, r.z);
       light.color.copy(cA);
-      light.intensity = big ? 1500 : 900;
+      light.intensity = big ? 620 : 310;
     }
   }
 
@@ -657,6 +689,7 @@ export class NightHouseGPU extends BaseScene {
       if (l <= 0) continue;
       const nl = l - dt;
       if (nl <= 0) {
+        this.trailColor.setW(i*2,0);
         life[i] = 0;
         this.sparkAlpha[i] = 0;
         this.sparkSize[i] = 0;
@@ -681,7 +714,12 @@ export class NightHouseGPU extends BaseScene {
       const k = nl / this.sparkMax[i];
       this.sparkAlpha[i] = k * (0.55 + 0.45 * k);
       this.sparkSize[i] = this.sparkBase[i] * (0.35 + 0.65 * k);
+      const tail=Math.min(.18,this.sparkMax[i]-nl);
+      this.trailPos.setXYZ(i*2,pos[i3],pos[i3+1],pos[i3+2]);
+      this.trailPos.setXYZ(i*2+1,pos[i3]-tail*vel[i3],pos[i3+1]-tail*vel[i3+1],pos[i3+2]-tail*vel[i3+2]);
+      this.trailColor.setXYZW(i*2,this.sparkCol[i3],this.sparkCol[i3+1],this.sparkCol[i3+2],k*.87);
     }
+    this.trailPos.needsUpdate=this.trailColor.needsUpdate=true;
     this.sparkGeo.attributes.position.needsUpdate = true;
     this.sparkGeo.attributes.aColor.needsUpdate = true;
     this.sparkGeo.attributes.aSize.needsUpdate = true;
@@ -763,6 +801,12 @@ export class NightHouseGPU extends BaseScene {
     this.sparkMat.uniforms.uPixelRatio.value = this.pixelRatio || 1;
   }
 
+  dispose() {
+    this.flag?.texture.dispose();
+    for (const mat of Object.values(this.house?.userData.materials ?? {})) mat.map?.dispose();
+    super.dispose();
+  }
+
   init() {
     this.buildSky();
     this.buildMoon();
@@ -773,20 +817,23 @@ export class NightHouseGPU extends BaseScene {
     this.buildFireworks();
   }
 
-  update({ dt, time, analyzer, state, pixelRatio = 1 }) {
+  update({ dt, time, analyzer, state, pixelRatio = 1, aspect = 1.78 }) {
     const { bands, kick, tension } = analyzer;
     const sens = state.params.sensitivity;
     const punch = state.params.punch;
     const colors = state.colors;
     this.pixelRatio = pixelRatio;
+    this.flag.update(state.houseFlag,time,kick);
+    this.garland.color.setScalar(1.45+kick*punch+bands.air*sens);
 
     // Cámara: leve respiración y acercamiento con los graves
+    const narrow = THREE.MathUtils.clamp((1.12-aspect)/.72,0,1);
     this.camBase.set(
-      0.6 + Math.sin(time * 0.11) * 0.9,
-      4.8 + Math.sin(time * 0.17) * 0.2,
-      14.6 - bands.sub * 0.8 * sens - analyzer.energy * 0.35
+      Math.sin(time * 0.11) * 2.25 - narrow*2.5,
+      3.18 + Math.sin(time * 0.17) * .52,
+      15.9 + Math.cos(time*.14)*.86 - Math.min(.6,bands.sub*.35*sens) + narrow*10
     );
-    this.camLook.set(0, 3.1 + Math.sin(time * 0.09) * 0.12, 0);
+    this.camLook.set(-.7-narrow*.65, 3.62 + Math.sin(time * 0.09) * .23, 0);
 
     // Ventanas y luces de la casa
     if (this.windowMat) {
@@ -796,11 +843,11 @@ export class NightHouseGPU extends BaseScene {
     }
     if (this.windowLight) {
       this.windowLight.color.copy(colors[2]);
-      this.windowLight.intensity = 20 + bands.mid * 34 * sens + kick * 44 * punch + tension * 26;
+      this.windowLight.intensity = 3.1 + bands.mid * 2 * sens + kick * 2 * punch + tension * 3;
     }
     if (this.windowLight2) {
       this.windowLight2.color.copy(colors[2]).lerp(colors[3], 0.3);
-      this.windowLight2.intensity = 13 + bands.lowMid * 22 * sens + kick * 26 * punch;
+      this.windowLight2.intensity = 12 + bands.lowMid * 3 * sens + kick * 3 * punch;
     }
     if (this.lampLight) {
       const flicker = 0.9 + 0.1 * Math.sin(time * 11.0 + Math.sin(time * 4.3) * 2.5);

@@ -432,7 +432,7 @@ export class Engine {
     this._lastFrame = nowMs;
 
     const pixelRatio = this.renderer.getPixelRatio();
-    const ctx = { dt, time, analyzer, state: State, pixelRatio };
+    const ctx = { dt, time, analyzer, state: State, pixelRatio, aspect: this.camera.aspect };
     active.update(ctx);
     const bIdx = State.sceneB;
     const sceneB = bIdx >= 0 && bIdx !== State.sceneA ? this.scenes[bIdx] : null;

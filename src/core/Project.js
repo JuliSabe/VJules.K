@@ -1,7 +1,7 @@
 // Proyectos, snapshots y autosave de PulseVJ.
 // serializeProject/applyProject son funciones puras sobre State + hooks para
 // poder testearse sin DOM; el resto maneja localStorage y archivos.
-import { State, PALETTES } from './State.js';
+import { State, PALETTES, houseFlag } from './State.js';
 import { baseControls, sanitizeRoutes } from './Modulators.js';
 import { sanitizePlaylist } from './Playlist.js';
 import { QUANTIZE_BEATS } from './SceneScheduler.js';
@@ -57,6 +57,7 @@ export function serializeProject(extra = {}) {
     name: typeof extra.name === 'string' ? extra.name : (State.projectName || 'PulseVJ Show'),
     createdAt: extra.createdAt || new Date().toISOString(),
     scene: State.curScene,
+    houseFlag: { ...State.houseFlag },
     bpm: State.bpm,
     params: controls.params,
     paletteMode: State.paletteMode,
@@ -140,6 +141,7 @@ export function applyProject(data, hooks = {}) {
     State.fx = fx;
   }
 
+  State.houseFlag = houseFlag(data.houseFlag);
   const text = data.text;
   if (text && typeof text === 'object') {
     if (typeof text.content === 'string') State.textContent = text.content.slice(0, 80);

@@ -346,6 +346,11 @@ export class Hud {
           <div class="btn-grid"><button id="btn-auto"></button><button id="btn-autosc"></button></div>
           ${this.sliderHTML(ALL_BY_KEY.get('autoEvery'), 'param')}
         </details>
+        <details class="adv-group"><summary>Bandera · Casa Nocturna</summary>
+          <label class="control-row"><span><input type="checkbox" id="flag-visible"> Colgar en el tapial</span></label>
+          <label class="control-row">Texto de la bandera<input type="text" id="flag-text" maxlength="48" placeholder="Hasta 48 caracteres"></label>
+          <label class="control-row">Color de la tela<input type="color" id="flag-color"></label>
+        </details>
         <details class="adv-group"><summary>Modelos 3D · NASA Fleet</summary>
           <div class="btn-grid" id="model-btns">
             ${MODELS.map((m, i) => `<button data-model="${i}">${m.label}</button>`).join('')}
@@ -943,6 +948,12 @@ export class Hud {
       saveSettingsSoon();
     });
 
+    for (const key of ['visible', 'text', 'color']) {
+      document.getElementById(`flag-${key}`).addEventListener('input', e => {
+        State.houseFlag[key] = key === 'visible' ? e.target.checked : e.target.value;
+        saveSettingsSoon();
+      });
+    }
     document.getElementById('text-input').addEventListener('input', e => {
       State.textContent = e.target.value.toUpperCase();
       this.vjText.innerText = State.textContent;
@@ -1488,6 +1499,9 @@ export class Hud {
   }
 
   syncTextControls() {
+    document.getElementById('flag-visible').checked = State.houseFlag.visible;
+    document.getElementById('flag-text').value = State.houseFlag.text;
+    document.getElementById('flag-color').value = State.houseFlag.color;
     const textInput = document.getElementById('text-input');
     if (textInput) textInput.value = State.textContent;
 

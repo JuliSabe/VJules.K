@@ -1,4 +1,4 @@
-import { State } from './State.js';
+import { State, houseFlag } from './State.js';
 import { TEXT_MOTIONS } from '../config/text.js';
 import { FX_RACK, TRANSITION_MODES, defaultFxRack } from '../config/settings.js';
 
@@ -174,6 +174,7 @@ export class OutputSync {
       tm: State.textMotion,
       tma: State.textMotionAmount,
       mi: State.modelIndex,
+      flag: State.houseFlag,
       bpm: State.bpm,
       bp: State.beatPhase,
       brp: State.barPhase,
@@ -265,6 +266,7 @@ export class OutputSync {
       State.textMotionAmount = Math.min(2.5, Math.max(0, d.tma));
     }
     if (Number.isInteger(d.mi)) State.modelIndex = d.mi;
+    if (d.flag) State.houseFlag = houseFlag(d.flag);
     if (typeof d.bpm === 'number' && d.bpm > 0) {
       State.bpm = d.bpm;
       if (typeof d.bs === 'string') State.bpmSource = d.bs;

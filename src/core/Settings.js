@@ -1,4 +1,4 @@
-import { State, PALETTES, SCENE_PALETTES } from './State.js';
+import { State, PALETTES, SCENE_PALETTES, houseFlag } from './State.js';
 import { QUANTIZE_BEATS } from './SceneScheduler.js';
 import { baseControls, sanitizeRoutes } from './Modulators.js';
 import { sanitizePlaylist } from './Playlist.js';
@@ -101,6 +101,7 @@ export function resetSettings() {
   State.setPalette(SCENE_PALETTES[State.curScene] || 'oceano');
 
   // El contenido se conserva; el estilo vuelve a fábrica.
+  State.houseFlag = houseFlag({ text: State.houseFlag.text });
   State.textFont = DEFAULT_TEXT.font;
   State.textColorMode = DEFAULT_TEXT.colorMode;
   State.textColor = DEFAULT_TEXT.color;
@@ -132,6 +133,7 @@ export function saveSettings() {
       modulators: State.modulators,
       playlist: State.playlist,
       modelIndex: State.modelIndex >= 0 ? State.modelIndex : 0,
+      houseFlag: State.houseFlag,
       text: {
         content: State.textContent,
         font: State.textFont,
@@ -216,6 +218,7 @@ export function loadSettings() {
       State.modelIndex = Math.min(data.modelIndex, 9);
     }
 
+    State.houseFlag = houseFlag(data.houseFlag);
     const text = data.text;
     if (text && typeof text === 'object') {
       if (typeof text.content === 'string') State.textContent = text.content.slice(0, 80);

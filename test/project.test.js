@@ -17,6 +17,27 @@ import { Playlist, sanitizePlaylist } from '../src/core/Playlist.js';
 import { Modulators } from '../src/core/Modulators.js';
 import { defaultFxRack } from '../src/config/settings.js';
 
+test('la bandera de Casa Nocturna se guarda aparte del texto y se oculta en proyectos anteriores', () => {
+  const previous = State.houseFlag;
+  try {
+    State.houseFlag = { visible:true, text:'¡Feliz cumple!', color:'#115590' };
+    const data=serializeProject();
+    State.houseFlag.text='Otro mensaje';
+    applyProject(data);
+    assert.deepEqual(State.houseFlag,{visible:true,text:'¡Feliz cumple!',color:'#115590'});
+    assert.equal(State.textContent,data.text.content);
+    applyProject({...data,houseFlag:{visible:1,text:'A'.repeat(100),color:'invalid'}});
+    assert.equal(State.houseFlag.visible,false);
+    assert.equal(State.houseFlag.text.length,48);
+    assert.equal(State.houseFlag.color,'#194884');
+    delete data.houseFlag;
+    applyProject(data);
+    assert.deepEqual(State.houseFlag,previous);
+  } finally {
+    State.houseFlag=previous;
+  }
+});
+
 function withStorage(fn) {
   const store = new Map();
   const prev = globalThis.localStorage;

@@ -20,7 +20,16 @@ export const PALETTES = {
 
 export const SCENE_PALETTES = ['neon', 'cyber', 'oceano', 'atardecer', 'fuego', 'synthwave', 'cyber', 'anyma', 'arrakis', 'orbital', 'fuegos'];
 
+export function houseFlag(value) {
+  return {
+    visible: value?.visible === true,
+    text: typeof value?.text === 'string' ? value.text.slice(0, 48) : '',
+    color: typeof value?.color === 'string' && /^#[0-9a-f]{6}$/i.test(value.color) ? value.color : '#194884'
+  };
+}
+
 export const State = {
+  houseFlag: houseFlag(),
   isOutput: typeof location !== 'undefined' && location.hash === '#output',
   curScene: 0,
   quality: 1,
