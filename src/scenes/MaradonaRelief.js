@@ -2,13 +2,14 @@ import * as THREE from 'three';
 import { BaseScene } from './BaseScene.js';
 import { RELIEF_PALETTES, RELIEF_VARIANTS, reliefConfig, reliefVariantFor } from '../config/relief.js';
 import { reliefFallback } from '../models/ReliefFallback.js';
+import { silhouetteTexture } from '../models/SilhouetteMask.js';
 import {
   reliefVertex, reliefFragment, mistVertex, mistFragment,
   orbitVertex, orbitFragment, dustVertex, dustFragment
 } from '../shaders/relief.glsl.js';
 
-const portraitUrl = new URL('../assets/relief-portrait.jpg', import.meta.url).href;
-const depthUrl = new URL('../assets/relief-depth.png', import.meta.url).href;
+const portraitUrl = new URL('../assets/maradona recortado.jpg', import.meta.url).href;
+const depthUrl = new URL('../assets/VidGuy_maradona recortado_depth.jpg', import.meta.url).href;
 const defaults = reliefConfig();
 
 export function envelope(current, target, dt, attack, release) {
@@ -92,6 +93,9 @@ export class MaradonaRelief extends BaseScene {
     this.fallback = reliefFallback();
     this.u = {
       depthMap: { value: this.fallback }, portrait: { value: this.fallback },
+      alphaMaskTex: { value: this.fallback }, figureSize: { value: new THREE.Vector2(2,2.6) },
+      portraitTexel: { value: new THREE.Vector2(1/300,1/390) },
+      detailBump: { value: 0 }, haloY: { value: .19 },
       photo: { value: 0 }, texel: { value: new THREE.Vector2(1/300,1/390) },
       lightDir: { value: new THREE.Vector3() }, displacement: { value: 0 },
       stoneDark: { value: new THREE.Color() }, stoneLight: { value: new THREE.Color() },
@@ -166,7 +170,7 @@ export class MaradonaRelief extends BaseScene {
   resize(aspect) {
     this.aspect = aspect;
     this.u.aspect.value = aspect;
-    this.distance = Math.max(2.92, 2.37 / aspect);
+    this.distance = Math.max(2.92, 1.19 * this.u.figureSize.value.x / aspect);
   }
 
   clearSources() {
@@ -179,7 +183,9 @@ export class MaradonaRelief extends BaseScene {
     for (const texture of this.maps) texture.dispose();
     this.maps.length = 0;
     this.surface.visible = true;
-    this.u.depthMap.value = this.u.portrait.value = this.fallback;
+    this.u.alphaMaskTex.value = this.u.depthMap.value = this.u.portrait.value = this.fallback;
+    this.u.figureSize.value.set(2,2.6);
+    this.resize(this.aspect);
     this.u.photo.value = 0;
     this.u.texel.value.set(1/300,1/390);
   }
@@ -215,10 +221,26 @@ export class MaradonaRelief extends BaseScene {
       return;
     }
     const portrait = results[0].value, map = results[1].value;
-    this.maps.push(portrait, map);
+    let mask;
+    try {
+      mask = silhouetteTexture(portrait.image);
+    } catch (error) {
+      portrait.dispose();
+      map.dispose();
+      console.warn('No se pudo recortar el retrato', error);
+      return;
+    }
+    const { naturalWidth: w, naturalHeight: h } = portrait.image;
+    map.generateMipmaps = false;
+    map.minFilter = map.magFilter = THREE.LinearFilter;
+    this.maps.push(portrait, map, mask);
+    this.u.alphaMaskTex.value = mask;
+    this.u.figureSize.value.set(2.6*w/h, 2.6);
+    this.u.portraitTexel.value.set(1/w, 1/h);
+    this.resize(this.aspect);
     this.u.depthMap.value = map;
     this.u.portrait.value = portrait;
-    this.u.texel.value.set(1/map.image.width, 1/map.image.height);
+    this.u.texel.value.set(1/map.image.naturalWidth, 1/map.image.naturalHeight);
     this.u.photo.value = 1;
   }
 
@@ -303,7 +325,8 @@ export class MaradonaRelief extends BaseScene {
     for (let i=0;i<3;i++) this.rings[i].visible = config.haloIntensity>0;
     const x = Math.cos(state.reliefAngle), y = Math.sin(state.reliefAngle);
     u.lightDir.value.set(x,y,.235).normalize();
-    u.displacement.value = config.displacement;
+    u.displacement.value = u.photo.value ? .65*Math.tanh(config.displacement/.65) : config.displacement;
+    u.detailBump.value = config.detailBump;
     u.rim.value = config.rimIntensity*(.9+.26*this.low+.14*this.high);
     u.gold.value = config.kintsugiIntensity*this.drop*1.21;
     u.glint.value = .34*this.high+.22*this.drop*this.high;
@@ -317,6 +340,10 @@ export class MaradonaRelief extends BaseScene {
     );
     const scale = 1+.032*this.low;
     u.breath.value = scale;
+    u.haloY.value = u.photo.value ? (config.haloOffsetY-.5)*u.figureSize.value.y*scale : .19;
+    if (u.photo.value) {
+      for (const ring of this.rings) ring.scale.multiplyScalar(.35*scale);
+    }
     (this.model || this.surface).scale.setScalar(scale);
   }
 

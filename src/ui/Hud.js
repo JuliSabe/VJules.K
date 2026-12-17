@@ -50,8 +50,9 @@ const SHAPE_LABELS = {
 };
 
 export class Hud {
-  constructor({ capture, engine, outputSync, midi, tempo, scheduler, modulators, playlist }) {
+  constructor({ capture, analyzer, engine, outputSync, midi, tempo, scheduler, modulators, playlist }) {
     this.capture = capture;
+    this.analyzer = analyzer;
     this.engine = engine;
     this.outputSync = outputSync;
     this.midi = midi;
@@ -404,6 +405,7 @@ export class Hud {
           <button id="btn-project-autosave">Autosave ahora</button>
           <button id="btn-project-restore">Restaurar autosave</button>
         </div>
+        <button id="btn-project-previous" ${loadAutosave(true) ? '' : 'disabled'}>Recuperar sesión anterior</button>
         <div id="project-status" role="status" class="hint">Autosave cada 15 s. Exportá el proyecto para llevarlo a otra máquina.</div>
         <div class="section-label">Snapshots <span>Alt + 1–4 para cargar</span></div>
         <div class="snapshot-grid" id="snapshot-btns">${this.snapshotButtonsHTML()}</div>
@@ -416,17 +418,20 @@ export class Hud {
         <label class="mod-check"><input type="checkbox" id="pl-loop" ${State.playlist?.loop !== false ? 'checked' : ''}> Repetir playlist</label>
         <div id="playlist-list" class="playlist-list">${this.playlistHTML()}</div>
         <button id="btn-pl-add">＋ Agregar escena actual</button>
-        <div class="hint">Elegí la escena y su duración en compases de 4/4.</div>
+        <div class="hint">La playlist controla las escenas mientras se reproduce. Cada entrada dura los compases indicados en 4/4.</div>
       </div>
 
       <div id="tab-adv" class="tab-content">
         <div class="section-label">Entrada de audio</div>
         <select id="dev-select" aria-label="Dispositivo de audio"><option value="">Dispositivo por defecto</option></select>
         <div class="btn-grid">
-          <button id="btn-audio-win">Audio Windows</button>
-          <button id="btn-audio-mic">Mic / Dispositivo</button>
+          <button id="btn-audio-mic">Micrófono</button>
+          <button id="btn-audio-line">Línea / USB</button>
         </div>
+        <button id="btn-audio-win">Audio Windows</button>
+        <button id="btn-audio-recal" style="display:none">Recalibrar micrófono</button>
         <button id="btn-audio-stop">Detener audio</button>
+        <div class="hint">Micrófono: pausá la música para medir el ruido de sala. Línea / USB: elegí la placa o consola arriba; toma la señal directa sin calibración.</div>
         <div class="section-label">Rendimiento <span id="quality-meter"></span></div>
         <div class="mix-pair">
           ${this.selectHTML(qualityDef)}
@@ -703,14 +708,16 @@ export class Hud {
       const saved = saveAutosave({ midiMap: this.midi.exportMap() });
       this.setProjectStatus(saved ? 'Autosave guardado.' : 'No se pudo guardar. Exportá el proyecto como JSON.', !saved);
     });
-    document.getElementById('btn-project-restore').addEventListener('click', () => {
-      const data = loadAutosave();
+    const restore = previous => {
+      const data = loadAutosave(previous);
       if (!data) {
         this.setProjectStatus('No hay autosave guardado todavía.', true);
         return;
       }
-      if (this.applyProjectData(data, { snapshot: true })) this.setProjectStatus('Autosave restaurado.');
-    });
+      if (this.applyProjectData(data)) this.setProjectStatus(previous ? 'Sesión anterior recuperada.' : 'Autosave restaurado.');
+    };
+    document.getElementById('btn-project-restore').addEventListener('click', () => restore(false));
+    document.getElementById('btn-project-previous').addEventListener('click', () => restore(true));
     document.getElementById('snapshot-btns').addEventListener('click', e => {
       const saveBtn = e.target.closest?.('[data-snapshot-save]');
       if (saveBtn) {
@@ -881,13 +888,18 @@ export class Hud {
       } catch (e) { alert(e.message || e); }
     });
 
-    document.getElementById('btn-audio-mic').addEventListener('click', async () => {
+    const connectInput = async mode => {
       try {
         const id = document.getElementById('dev-select').value;
-        await this.capture.captureInput(id);
+        await this.capture.captureInput(id, mode);
         await this.refreshDevices();
-        document.getElementById('dev-select').value = id;
       } catch (e) { alert(e.message || e); }
+    };
+    document.getElementById('btn-audio-mic').addEventListener('click', () => connectInput('input'));
+    document.getElementById('btn-audio-line').addEventListener('click', () => connectInput('line'));
+
+    document.getElementById('btn-audio-recal').addEventListener('click', () => {
+      this.analyzer?.resetCalibration();
     });
 
     document.getElementById('btn-audio-stop').addEventListener('click', () => {
@@ -1191,14 +1203,12 @@ export class Hud {
   // Aplica un proyecto/snapshot y refresca toda la UI y los subsistemas.
   applyProjectData(data, { snapshot = false } = {}) {
     const hooks = {
+      snapshot,
       beforeApply: () => this.modulators?.restore(State),
-      onBpm: bpm => {
-        if (this.tempo?.setBpm) this.tempo.setBpm(bpm, 'project');
-        else if (this.tempo) {
-          this.tempo.manualBpm = bpm;
-          this.tempo.bpm = bpm;
-          this.tempo.source = 'project';
-        }
+      onBpm: (bpm, source) => {
+        if (!this.tempo || this.tempo.manualSource === 'midi') return;
+        if (source === 'auto' || source === 'midi') this.tempo.clearManual();
+        else this.tempo.setBpm(bpm, 'project');
       },
       onModulators: routes => {
         this.modulators?.setRoutes(routes, State);
@@ -1211,8 +1221,15 @@ export class Hud {
         this.midi?.importMap(map);
         this.updateMidiUI();
       },
+      onMix: (a, b, fade, current) => {
+        this.scheduler?.cancel();
+        this.engine.applyRemoteMix(a, b, fade);
+        State.curScene = current;
+        this.engine.applyScenePalette(current);
+      },
       onScene: (idx, opts) => {
         this.scheduler?.cancel();
+        if (idx === State.curScene && State.sceneB >= 0) this.engine.hardCut(idx);
         const cut = !!opts?.cut && !snapshot;
         if (snapshot && State.transition === 'cut') {
           State.transition = '1beat';
@@ -1223,7 +1240,7 @@ export class Hud {
         }
       },
       onSync: () => {
-        this.engine.applyQuality();
+        if (!snapshot) this.engine.applyQuality();
         this.syncAll();
       },
       onApplied: () => {
@@ -1753,13 +1770,30 @@ export class Hud {
       if (meter) meter.textContent = bpmText;
     }
 
-    const qText = State.autoQuality
-      ? `AUTO ${Math.round((State.renderScale || 1) * 100)}%${this.engine.adaptive?.bloomOff ? ' · sin bloom' : ''}`
+    const output = !!this.outputSync.outWin;
+    const report = this.outputSync.performanceReport;
+    const fresh = report && now - report.at < 3000;
+    if (output) {
+      const el = document.getElementById('fps-meter');
+      const fps = !fresh ? 'Salida: sin datos' : report.lost ? 'Salida: sin WebGL' : `Salida: ${report.fps} FPS`;
+      if (el && el.textContent !== fps) el.textContent = fps;
+    }
+    const scale = output && fresh ? report.scale : State.renderScale;
+    const bloomOff = output && fresh ? report.bloomOff : this.engine.adaptive?.bloomOff;
+    const quality = State.autoQuality
+      ? `AUTO ${Math.round(scale * State.quality * 100)}%${bloomOff ? ' · sin bloom' : ''}`
       : `MANUAL ${Math.round(State.quality * 100)}%`;
+    const qText = output ? `Salida: ${fresh ? quality : 'sin datos'}` : quality;
     if (qText !== this.qualityText) {
       this.qualityText = qText;
       const meter = document.getElementById('quality-meter');
       if (meter) meter.textContent = qText;
+    }
+
+    const micActive = this.capture.mode === 'input' && this.capture.ready;
+    const recal = document.getElementById('btn-audio-recal');
+    if (recal && (recal.style.display !== 'none') !== micActive) {
+      recal.style.display = micActive ? '' : 'none';
     }
 
     this.updatePendingUI();

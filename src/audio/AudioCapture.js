@@ -9,6 +9,10 @@ export class AudioCapture {
     this.ready = false;
     this.sourceLabel = '';
     this.onStatus = onStatus;
+    // 'system' = pantalla/pestaña, 'input' = micrófono, 'line' = interfaz.
+    this.mode = null;
+    // Cambia en cada captura nueva para que el analizador reinicie su estado.
+    this.sourceId = 0;
   }
 
   releaseSource() {
@@ -27,6 +31,7 @@ export class AudioCapture {
     }
     this.analyser = null;
     this.ready = false;
+    this.mode = null;
   }
 
   stop() {
@@ -37,7 +42,7 @@ export class AudioCapture {
     this.onStatus?.('DEMO', '#667');
   }
 
-  async initStream(stream, label) {
+  async initStream(stream, label, mode = 'system') {
     const tracks = stream.getAudioTracks();
     if (!tracks.length) {
       stream.getTracks().forEach(t => t.stop());
@@ -52,18 +57,31 @@ export class AudioCapture {
     this.srcNode = this.audioCtx.createMediaStreamSource(new MediaStream(tracks));
     this.analyser = this.audioCtx.createAnalyser();
     this.analyser.fftSize = 4096;
-    this.analyser.minDecibels = -96;
-    this.analyser.maxDecibels = -16;
-    this.analyser.smoothingTimeConstant = 0.35;
+    if (mode === 'input') {
+      // Reservar margen para distinguir los golpes de la música sostenida.
+      this.analyser.minDecibels = -100;
+      this.analyser.maxDecibels = -20;
+      this.analyser.smoothingTimeConstant = 0.35;
+    } else {
+      this.analyser.minDecibels = -96;
+      this.analyser.maxDecibels = -16;
+      this.analyser.smoothingTimeConstant = 0.35;
+    }
 
     this.srcNode.connect(this.analyser);
     this.freqData = new Uint8Array(this.analyser.frequencyBinCount);
-    this.timeData = new Uint8Array(this.analyser.fftSize);
+    // El RMS del mic necesita precisión incluso por debajo de -48 dBFS.
+    this.timeData = mode === 'input'
+      ? new Float32Array(this.analyser.fftSize)
+      : new Uint8Array(this.analyser.fftSize);
+    this.mode = mode;
+    this.sourceId += 1;
     this.ready = true;
     this.sourceLabel = label;
 
     tracks[0].addEventListener('ended', () => {
-      this.ready = false;
+      if (this.keepAlive !== stream) return;
+      this.releaseSource();
       this.onStatus?.('AUDIO CORTADO', '#ff5555');
     });
     this.onStatus?.(label, '#00ffcc');
@@ -85,20 +103,22 @@ export class AudioCapture {
       stream.getTracks().forEach(t => t.stop());
       throw new Error('No llegó pista de audio. Elegí "Pantalla completa" y activá "Compartir audio del sistema".');
     }
-    await this.initStream(stream, 'WINDOWS ACTIVO');
+    await this.initStream(stream, 'WINDOWS ACTIVO', 'system');
   }
 
-  async captureInput(deviceId) {
+  async captureInput(deviceId, mode = 'input') {
+    const line = mode === 'line';
     const stream = await navigator.mediaDevices.getUserMedia({
       audio: {
         deviceId: deviceId ? { exact: deviceId } : undefined,
         echoCancellation: false,
         noiseSuppression: false,
-        autoGainControl: false
+        autoGainControl: false,
+        channelCount: { ideal: line ? 2 : 1 }
       },
       video: false
     });
-    await this.initStream(stream, 'ENTRADA ACTIVA');
+    await this.initStream(stream, line ? 'LÍNEA ACTIVA' : 'ENTRADA ACTIVA', line ? 'line' : 'input');
   }
 
   async getInputDevices() {

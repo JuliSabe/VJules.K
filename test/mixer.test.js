@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { State } from '../src/core/State.js';
 import { Engine } from '../src/core/Engine.js';
+import { OutputSync } from '../src/core/OutputSync.js';
 import { defaultFxRack } from '../src/config/settings.js';
 
 function fakeEngine(count = 4) {
@@ -28,6 +29,102 @@ function resetMixState() {
   State.bloomBase = 0.45;
   State.fx = defaultFxRack();
 }
+
+test('calidad adaptativa: recupera bloom y resolución manteniendo el límite de FPS', () => {
+  const engine = fakeEngine();
+  engine.applyQuality = () => {};
+  State.autoQuality = true;
+  for (const cap of [30, 60]) {
+    State.fpsCap = cap;
+    const a = engine.adaptive = { scale: .6, bloomOff: true, fastStreak: 0 };
+    const sample = frames => {
+      Object.assign(a, { frames, ms: 2000 });
+      engine.updateAdaptive();
+    };
+    for (let i=0; i<15; i++) sample(cap*2);
+    assert.equal(a.bloomOff, false);
+    assert.equal(a.scale, 1);
+    sample(cap);
+    assert.equal(a.scale, .9);
+  }
+});
+
+test('la salida aplica la calidad y el límite sólo cuando cambian', () => {
+  let resets = 0;
+  const output = Object.create(OutputSync.prototype);
+  output.stage = { classList: { toggle() {} } };
+  output.engine = { resetAdaptive: () => resets++ };
+  output.analyzer = { bands: {} };
+  State.autoQuality = true;
+  const msg = { b: {}, autoQuality: false, q: .75, fps: 30 };
+  output.receiveState(msg);
+  output.receiveState(msg);
+  assert.equal(resets, 1);
+  assert.deepEqual([State.autoQuality, State.quality, State.fpsCap], [false, .75, 30]);
+});
+
+test('el control recibe las mediciones de su ventana de salida y descarta otras ventanas', () => {
+  const control = Object.create(OutputSync.prototype);
+  const output = Object.create(OutputSync.prototype);
+  const origin = 'http://localhost:5173';
+  const bus = new EventTarget();
+  const source = {};
+  const deliver = (data, from) => {
+    const message = Object.assign(new Event('message'), { data, origin, source: from });
+    bus.dispatchEvent(message);
+  };
+  const opener = { postMessage(data, target) {
+    assert.equal(target, origin);
+    deliver(data, source);
+  } };
+  const oldScale = State.renderScale;
+  const oldOutput = State.isOutput;
+  try {
+    globalThis.addEventListener = bus.addEventListener.bind(bus);
+    globalThis.location = { origin, protocol: 'http:' };
+    globalThis.window = { opener };
+    State.isOutput = false;
+    control.outWin = source;
+    control.init();
+    State.renderScale = .7;
+    output.engine = { adaptive: { bloomOff: true }, contextLost: false };
+    output.reportPerformance(57);
+    deliver({ performanceReport: { fps: 12, scale: 1 } }, {});
+    const report = control.performanceReport;
+    assert.deepEqual([report.fps, report.scale, report.bloomOff, report.lost], [57, .7, true, false]);
+    assert.ok(Number.isFinite(report.at));
+  } finally {
+    State.renderScale = oldScale;
+    State.isOutput = oldOutput;
+    delete globalThis.addEventListener;
+    delete globalThis.location;
+    delete globalThis.window;
+  }
+});
+
+test('el render omite canales invisibles y conserva A en aditivo y Screen', () => {
+  resetMixState();
+  const engine = fakeEngine();
+  engine.selectB(1);
+  const draws = [];
+  const pass = (...keys) => ({ uniforms: Object.fromEntries(keys.map(k => [k, { value: 0 }])) });
+  Object.assign(engine, {
+    renderer: { getPixelRatio: () => 1 }, camera: { aspect: 1 }, adaptive: {}, rtA: {}, rtB: {},
+    renderScene: index => draws.push(index), mixPass: pass('tA','tB','uMix','uMode'), bloomPass: {},
+    updateRack() {}, strobePass: pass('uAmt'), rgbSplitPass: pass('uAb','uAmt'),
+    finalPass: pass('uT'), composer: { render() {} }
+  });
+  for (const s of engine.scenes) s.update = () => {};
+  for (const [mode, fade, expected] of [
+    ['fade', 0, [0]], ['wipe', 1, [1]], ['fade', .5, [0,1]], ['add', 1, [0,1]], ['screen', 1, [0,1]]
+  ]) {
+    State.transitionMode = mode;
+    engine.setManualCrossfade(fade);
+    draws.length = 0;
+    engine.render(1/60, 0, { kick: 0, tension: 0, hat: 0 });
+    assert.deepEqual(draws, expected);
+  }
+});
 
 test('setScene con transición arranca A/B y updateTransition completa el crossfade', () => {
   resetMixState();

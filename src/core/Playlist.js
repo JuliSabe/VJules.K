@@ -79,11 +79,14 @@ export class Playlist {
     return item;
   }
 
-  _trigger(beats) {
+  _trigger(beats, automatic = false) {
     const item = this.items[this.index];
     if (!item) return;
     this.onScene?.(item.scene, item);
-    this.nextAt = (Math.floor(beats / 4) + item.bars) * 4;
+    // Al iniciar o saltar manualmente, completar el compás parcial antes de
+    // contar. Al avanzar, absorber el retraso del tick sin acumular compases.
+    const bar = automatic ? Math.floor(beats / 4) : Math.ceil(beats / 4);
+    this.nextAt = (bar + item.bars) * 4;
   }
 
   start(beats = 0) {
@@ -133,7 +136,7 @@ export class Playlist {
     } else {
       this.index = nextIndex;
     }
-    this._trigger(beats);
+    this._trigger(beats, true);
     return true;
   }
 }

@@ -15,12 +15,14 @@ export class OutputSync {
     this.lastOvCheck = -Infinity;
     this.lastSend = 0;
     this.tempo = null;
+    this.performanceReport = null;
 
     this.vjText = document.getElementById('vj-text');
     this.vjImage = document.getElementById('vj-image');
     this.strobe = document.getElementById('strobe-overlay');
     this.blackoutEl = document.getElementById('blackout-overlay');
     this.canvas = document.getElementById('canvas-container');
+    this.stage = document.getElementById('stage');
   }
 
   get targetOrigin() {
@@ -47,11 +49,23 @@ export class OutputSync {
     }
 
     addEventListener('message', e => {
-      if (!this.isTrustedMessage(e)) return;
-      if (e.data?.hello && e.source === this.outWin) {
+      if (!this.outWin || e.source !== this.outWin || !this.isTrustedMessage(e)) return;
+      if (e.data?.hello) {
         this.ovSent = -1;
       }
+      const report = e.data?.performanceReport;
+      if (Number.isFinite(report?.fps) && Number.isFinite(report.scale)) {
+        this.performanceReport = { ...report, at: performance.now() };
+      }
     });
+  }
+
+  reportPerformance(fps) {
+    if (!window.opener || window.opener.closed) return;
+    window.opener.postMessage({ performanceReport: {
+      fps, scale: State.renderScale, bloomOff: this.engine.adaptive.bloomOff,
+      lost: this.engine.contextLost
+    } }, this.targetOrigin);
   }
 
   openOutput(onStateChange) {
@@ -117,6 +131,7 @@ export class OutputSync {
 
   handleClosed(onClosed) {
     this.outWin = null;
+    this.performanceReport = null;
     State.showPreview = true;
     this.canvas.style.visibility = 'visible';
     onClosed?.();
@@ -169,6 +184,7 @@ export class OutputSync {
       st: this.strobe.style.opacity,
       inv: State.inverted,
       q: State.quality,
+      autoQuality: State.autoQuality,
       fps: State.fpsCap,
       tm: State.textMotion,
       tma: State.textMotionAmount,
@@ -256,12 +272,14 @@ export class OutputSync {
     if (typeof d.bl === 'number' && Number.isFinite(d.bl)) State.bloomBase = d.bl;
     if (typeof d.ab === 'number' && Number.isFinite(d.ab)) State.abAmount = d.ab;
     if (typeof d.st === 'string') this.strobe.style.opacity = d.st;
-    document.getElementById('stage').classList.toggle('inverted', !!d.inv);
-    if (typeof d.q === 'number' && d.q > 0 && d.q !== State.quality) {
-      State.quality = d.q;
-      this.engine.applyQuality();
+    this.stage.classList.toggle('inverted', !!d.inv);
+    const quality = Number.isFinite(d.q) && d.q > 0 ? d.q : State.quality;
+    const adaptive = typeof d.autoQuality === 'boolean' ? d.autoQuality : State.autoQuality;
+    const fps = Number.isFinite(d.fps) ? d.fps : State.fpsCap;
+    if (adaptive !== State.autoQuality || quality !== State.quality || fps !== State.fpsCap) {
+      Object.assign(State, { quality, autoQuality: adaptive, fpsCap: fps });
+      this.engine.resetAdaptive();
     }
-    if (typeof d.fps === 'number') State.fpsCap = d.fps;
     if (typeof d.tm === 'string' && TEXT_MOTIONS.some(motion => motion.id === d.tm)) {
       State.textMotion = d.tm;
     }

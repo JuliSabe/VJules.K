@@ -323,9 +323,11 @@ export class Engine {
         a.bloomOff = true;
         changed = true;
       }
-    } else if (avg < target * 0.78) {
+    } else if (avg <= target * 1.05 && (a.bloomOff || a.scale < 1)) {
+      // Con el límite de FPS activo el intervalo nunca baja mucho del objetivo.
+      // Probar un escalón tras tres ventanas estables (~6 s).
       a.fastStreak++;
-      if (a.fastStreak >= 2) {
+      if (a.fastStreak >= 3) {
         a.fastStreak = 0;
         if (a.bloomOff) {
           a.bloomOff = false;
@@ -440,12 +442,16 @@ export class Engine {
     if (sceneB) sceneB.update(ctx);
     analyzer.trig = false;
 
-    this.renderScene(State.sceneA, this.rtA, analyzer);
-    if (sceneB) this.renderScene(bIdx, this.rtB, analyzer);
+    // Mantener ambas simulaciones al día, pero evitar dibujar el canal
+    // invisible. Aditivo y Screen siguen usando A incluso con el fader a 1.
+    const useB = !!sceneB && State.crossfade > 0;
+    const onlyB = useB && State.crossfade === 1 &&
+      (State.transitionMode === 'fade' || State.transitionMode === 'wipe');
+    if (!onlyB) this.renderScene(State.sceneA, this.rtA, analyzer);
+    if (useB) this.renderScene(bIdx, this.rtB, analyzer);
 
     // Mezcla A/B
-    const useB = !!sceneB;
-    this.mixPass.uniforms.tA.value = this.rtA.texture;
+    this.mixPass.uniforms.tA.value = onlyB ? this.rtB.texture : this.rtA.texture;
     this.mixPass.uniforms.tB.value = useB ? this.rtB.texture : this.rtA.texture;
     this.mixPass.uniforms.uMix.value = useB ? State.crossfade : 0;
     this.mixPass.uniforms.uMode.value = MIX_MODE_INDEX[State.transitionMode] ?? 0;

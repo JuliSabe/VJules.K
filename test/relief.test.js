@@ -3,9 +3,31 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { reliefConfig, reliefVariantFor, RELIEF_VARIANTS, RELIEF_PALETTES } from '../src/config/relief.js';
 import { MaradonaRelief, envelope } from '../src/scenes/MaradonaRelief.js';
+import { floodMask } from '../src/models/SilhouetteMask.js';
 import { AutoDirector } from '../src/core/AutoDirector.js';
 import { State, PALETTES } from '../src/core/State.js';
 import { applyProject, serializeProject } from '../src/core/Project.js';
+
+test('el recorte conserva el negro interior y sólo difumina un píxel a cada lado', () => {
+  const pixels = new Uint8Array(9*9*4);
+  // Anillo con un solo canal por encima de la tolerancia, centro negro.
+  for (let y=2;y<=6;y++) for (let x=2;x<=6;x++) {
+    if (x===2 || x===6 || y===2 || y===6) pixels[4*(9*y+x)+1]=15;
+  }
+  const mask = floodMask(pixels,9,9);
+  assert.equal(mask[0],0);
+  assert.equal(mask[40],255);
+  assert.ok(mask[37]>0 && mask[37]<mask[38] && mask[38]<255);
+  assert.equal(floodMask(pixels,9,9,15)[40],0);
+});
+
+test('el flood-fill arranca en los cuatro bordes sin saltar entre filas', () => {
+  const pixels = new Uint8Array(7*7*4).fill(255);
+  for (const i of [3,10,21,22,27,26,45,38,24]) pixels.fill(14,i*4,i*4+3);
+  const mask = floodMask(pixels,7,7,14,false);
+  for (const i of [10,22,26,38]) assert.equal(mask[i],0);
+  assert.equal(mask[24],255);
+});
 
 test('las variantes del relieve se integran a la paleta global', () => {
   assert.deepEqual(RELIEF_VARIANTS, ['noche-celeste', 'oro-azteca', 'blanco-marfil']);

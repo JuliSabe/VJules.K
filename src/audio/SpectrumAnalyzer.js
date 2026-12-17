@@ -10,6 +10,25 @@ const BAND_DEFS = [
   ['air', 6000, 16000, 1.35]
 ];
 
+// Micrófono de laptop: no capta sub-graves (corte bajo ~100-150 Hz) y los
+// agudos llegan apagados. Las bandas se corren a lo que el mic sí capta.
+const MIC_BAND_DEFS = [
+  ['sub', 50, 110, 1.0],
+  ['bass', 110, 220, 1.0],
+  ['lowMid', 220, 450, 1.05],
+  ['mid', 450, 2000, 1.08],
+  ['highMid', 2000, 5500, 1.18],
+  ['air', 5500, 12000, 1.28]
+];
+
+const MIC_GAIN = Object.fromEntries(MIC_BAND_DEFS.map(d => [d[0], d[3]]));
+
+// Calibración inicial de ambiente (segundos) y dinámica mínima por banda.
+const MIC_CAL_SECONDS = 1.2;
+const MIC_MIN_SPAN = 0.25; // ~20 dB: una variación chica no llena toda la banda
+const MIC_FLOOR_TAU = 14; // subida lenta del piso (s)
+const MIC_CEIL_TAU = 3.5; // caída del techo hacia el piso (s)
+
 export class SpectrumAnalyzer {
   constructor(capture) {
     this.capture = capture;
@@ -21,6 +40,15 @@ export class SpectrumAnalyzer {
     this.binCount = 0;
     this.mixPeak = 0.35;
     this.avg = { bass: 0.2, mid: 0.2, air: 0.15 };
+
+    // Estado del modo micrófono: piso/techo móviles por banda.
+    this.micMode = false;
+    this.micCalibrating = false;
+    this.micCalTime = 0;
+    this.sourceKey = '';
+    this.binDefs = null;
+    this.micState = {};
+    for (const [name] of BAND_DEFS) this.micState[name] = this.newMicBand();
 
     this.kick = 0;
     this.snare = 0;
@@ -57,15 +85,133 @@ export class SpectrumAnalyzer {
     return Math.max(1, Math.min(binCount - 1, Math.round((hz / nyquist) * binCount)));
   }
 
-  ensureBinRanges(fd, sampleRate) {
-    if (this.binRanges && this.binSampleRate === sampleRate && this.binCount === fd.length) return;
+  newMicBand() {
+    return { floor: 0, ceil: 0, ready: false, calSum: 0, calCount: 0, calMax: 0 };
+  }
+
+  ensureBinRanges(fd, sampleRate, defs = BAND_DEFS) {
+    if (
+      this.binRanges &&
+      this.binDefs === defs &&
+      this.binSampleRate === sampleRate &&
+      this.binCount === fd.length
+    ) return;
+    this.binDefs = defs;
     this.binSampleRate = sampleRate;
     this.binCount = fd.length;
-    this.binRanges = BAND_DEFS.map(([, minHz, maxHz]) => {
+    this.binRanges = defs.map(([, minHz, maxHz]) => {
       const a = this.hzToBin(minHz, sampleRate, fd.length);
       const b = Math.max(a, this.hzToBin(maxHz, sampleRate, fd.length));
       return [a, b];
     });
+  }
+
+  // Reinicia la adaptación del modo micrófono (botón "Recalibrar micrófono").
+  resetCalibration() {
+    for (const [name] of BAND_DEFS) this.micState[name] = this.newMicBand();
+    this.micCalTime = 0;
+    this.micCalibrating = this.micMode;
+    this.micNoiseDb = -80;
+    this.micNoiseTime = 0;
+    this.micGate = 0;
+    this.trig = this.trigOut = false;
+    for (const k in this.bands) this.bands[k] = 0;
+    this.binRanges = null;
+    this.avg.bass = 0.2;
+    this.avg.mid = 0.2;
+    this.avg.air = 0.15;
+    this.kick = 0;
+    this.snare = 0;
+    this.hat = 0;
+    this.tension = 0;
+    this.statusTimer = 0;
+  }
+
+  // Detecta cambio de fuente (sistema <-> micrófono o device nuevo).
+  syncSource() {
+    const key = `${this.capture.mode || ''}:${this.capture.sourceId || 0}`;
+    if (key === this.sourceKey) return;
+    this.sourceKey = key;
+    this.micMode = this.capture.mode === 'input';
+    this.mixPeak = 0.35;
+    this.resetCalibration();
+  }
+
+  // Modo micrófono: normaliza cada banda contra su propio piso y techo móviles.
+  // La apertura gradual según el nivel general evita amplificar el ruido
+  // de una banda débil como si fuera un golpe musical.
+  updateMicBands(raw, dt, db) {
+    const defs = MIC_BAND_DEFS;
+
+    if (this.micCalibrating) {
+      this.micCalTime += dt;
+      // El navegador puede entregar ceros mientras arranca el dispositivo.
+      if (db > -80 && dt > 0) {
+        this.micNoiseTime += dt;
+        this.micNoiseDb += (db - this.micNoiseDb) * dt / this.micNoiseTime;
+      }
+      for (const [name, , , gain] of defs) {
+        const s = this.micState[name];
+        const r = raw[name] * gain;
+        s.calSum += r;
+        s.calCount += 1;
+        if (r > s.calMax) s.calMax = r;
+      }
+      for (const k in raw) raw[k] = 0;
+      if (this.micCalTime >= MIC_CAL_SECONDS) {
+        for (const [name] of defs) {
+          const s = this.micState[name];
+          const avg = s.calCount ? s.calSum / s.calCount : 0;
+          s.floor = avg;
+          s.ceil = Math.max(s.calMax, avg + MIC_MIN_SPAN);
+          s.ready = true;
+        }
+        this.micCalibrating = false;
+      }
+      return;
+    }
+
+    // Medir la sala antes de amplificar bandas. Ignorar cortes digitales
+    // para que al volver el ruido ambiente no parezca un golpe.
+    if (db > -80 && db < this.micNoiseDb) {
+      this.micNoiseDb += (db - this.micNoiseDb) * (1 - Math.exp(-dt / 0.6));
+    }
+    const aboveNoise = db - Math.max(-75, this.micNoiseDb);
+    const target = Math.max(0, Math.min(1, (aboveNoise - 3) / 8));
+    const tau = target > this.micGate ? 0.06 : 0.12;
+    this.micGate += (target - this.micGate) * (1 - Math.exp(-dt / tau));
+    const aFloor = 1 - Math.exp(-dt / MIC_FLOOR_TAU);
+    const aCeil = 1 - Math.exp(-dt / MIC_CEIL_TAU);
+
+    for (const name in raw) {
+      const gain = MIC_GAIN[name];
+      if (gain === undefined) {
+        raw[name] = 0;
+        continue;
+      }
+      const s = this.micState[name];
+      const r = raw[name] * gain;
+      if (!s.ready) {
+        s.floor = r;
+        s.ceil = r + MIC_MIN_SPAN;
+        s.ready = true;
+      }
+      if (db <= -80) {
+        raw[name] = 0;
+        continue;
+      }
+      if (r < s.floor) s.floor += (r - s.floor) * (1 - Math.exp(-dt / 0.25));
+      else s.floor += (r - s.floor) * aFloor;
+      if (r > s.ceil) s.ceil = r;
+      else s.ceil += (s.floor + MIC_MIN_SPAN - s.ceil) * aCeil;
+
+      const span = Math.max(s.ceil - s.floor, MIC_MIN_SPAN);
+      let n = (r - s.floor) / span;
+      // Pequeña zona muerta: el ruido de sala que oscila alrededor del piso
+      // no debe mover las visuales.
+      n = Math.max(0, Math.min(1, (n - 0.15) / 0.85));
+      raw[name] = this.micGate * Math.pow(n, 1.25);
+    }
   }
 
   readBand(fd, index) {
@@ -88,8 +234,10 @@ export class SpectrumAnalyzer {
   }
 
   update(dt, params) {
+    this.syncSource();
     const raw = this.raw;
     raw.sub = raw.bass = raw.lowMid = raw.mid = raw.highMid = raw.air = 0;
+    const micMode = this.micMode;
 
     if (this.capture.ready && this.capture.analyser) {
       if (this.capture.audioCtx.state === 'suspended') {
@@ -101,29 +249,43 @@ export class SpectrumAnalyzer {
       const sr = this.capture.audioCtx.sampleRate;
 
       // Medir nivel RMS real de entrada en dBFS
-      this.capture.analyser.getByteTimeDomainData(td);
+      if (micMode) this.capture.analyser.getFloatTimeDomainData(td);
+      else this.capture.analyser.getByteTimeDomainData(td);
       let sumSq = 0;
       for (let i = 0; i < td.length; i += 4) {
-        const s = (td[i] - 128) / 128;
+        const s = micMode ? td[i] : (td[i] - 128) / 128;
         sumSq += s * s;
       }
       const rms = Math.sqrt(sumSq / (td.length / 4));
-      this.inputDb = rms > 0.00005 ? Math.round(20 * Math.log10(rms)) : -96;
+      const db = rms > 0.00005 ? 20 * Math.log10(rms) : -96;
+      this.inputDb = Math.round(db);
+
+      // El micrófono puede recibir música muy baja; el umbral de silencio es menor.
+      const silent = rms < (micMode ? 0.00015 : 0.0005);
 
       this.statusTimer += dt;
-      if (rms < 0.0005) {
-        // Stream conectado pero sin sonido (pausado o ventana sin audio)
-        if (this.statusTimer > 0.25) {
-          this.statusTimer = 0;
+      if (this.statusTimer > 0.25) {
+        this.statusTimer = 0;
+        if (micMode && this.micCalibrating) {
+          this.setStatus('CALIBRANDO MIC · SILENCIO 1s', '#ffaa00');
+        } else if (silent) {
+          // Stream conectado pero sin sonido (pausado, ventana sin audio o sala callada)
           this.setStatus(`${this.capture.sourceLabel} (SILENCIO)`, '#ffaa00');
+        } else {
+          const suffix = micMode ? ' · MIC AUTO' : '';
+          this.setStatus(`${this.capture.sourceLabel} (${this.inputDb} dB${suffix})`, '#00ffcc');
         }
-      } else {
-        if (this.statusTimer > 0.25) {
-          this.statusTimer = 0;
-          this.setStatus(`${this.capture.sourceLabel} (${this.inputDb} dB)`, '#00ffcc');
+      }
+
+      this.capture.analyser.getByteFrequencyData(fd);
+      if (micMode) {
+        this.ensureBinRanges(fd, sr, MIC_BAND_DEFS);
+        for (let i = 0; i < MIC_BAND_DEFS.length; i++) {
+          raw[MIC_BAND_DEFS[i][0]] = this.readBand(fd, i);
         }
-        this.capture.analyser.getByteFrequencyData(fd);
-        this.ensureBinRanges(fd, sr);
+        this.updateMicBands(raw, dt, db);
+      } else if (!silent) {
+        this.ensureBinRanges(fd, sr, BAND_DEFS);
         for (let i = 0; i < BAND_DEFS.length; i++) {
           raw[BAND_DEFS[i][0]] = this.readBand(fd, i) * BAND_DEFS[i][3];
         }
@@ -151,14 +313,26 @@ export class SpectrumAnalyzer {
     }
 
     const prevKick = this.kick;
-    const bassHit = Math.max(raw.sub, raw.bass);
-    this.kick = Math.min(1, Math.max(this.kick * Math.exp(-dt * params.decay), (bassHit - this.avg.bass - params.kthr) * 3.6));
-    this.snare = Math.min(1, Math.max(this.snare * Math.exp(-dt * 9), (raw.mid - this.avg.mid - 0.06) * 3.8));
-    this.hat = Math.min(1, Math.max(this.hat * Math.exp(-dt * 14), ((raw.highMid + raw.air) * 0.5 - this.avg.air - 0.05) * 4.5));
+    const kThrScale = micMode ? 1.35 : 1;
+    // Con micrófono, el bombo/grave llega sobre todo en 110-450 Hz: sumamos
+    // lowMid como respaldo para que el kick dispare aunque falten sub-graves.
+    const bassHit = micMode
+      ? Math.max(raw.sub, raw.bass, raw.lowMid * 0.6)
+      : Math.max(raw.sub, raw.bass);
+    this.kick = Math.min(
+      1,
+      Math.max(
+        this.kick * Math.exp(-dt * params.decay),
+        (bassHit - this.avg.bass - params.kthr * kThrScale) * (micMode ? 2.6 : 3.6)
+      )
+    );
+    this.snare = Math.min(1, Math.max(this.snare * Math.exp(-dt * 9), (raw.mid - this.avg.mid - 0.06 * kThrScale) * 3.8));
+    this.hat = Math.min(1, Math.max(this.hat * Math.exp(-dt * 14), ((raw.highMid + raw.air) * 0.5 - this.avg.air - 0.05 * kThrScale) * 4.5));
 
-    this.avg.bass += (bassHit - this.avg.bass) * dt * 2.0;
-    this.avg.mid += (raw.mid - this.avg.mid) * dt * 2.0;
-    this.avg.air += ((raw.highMid + raw.air) * 0.5 - this.avg.air) * dt * 2.0;
+    const avgRate = dt * (micMode ? 2.6 : 2.0);
+    this.avg.bass += (bassHit - this.avg.bass) * avgRate;
+    this.avg.mid += (raw.mid - this.avg.mid) * avgRate;
+    this.avg.air += ((raw.highMid + raw.air) * 0.5 - this.avg.air) * avgRate;
 
     if (this.kick > 0.5 && prevKick <= 0.5) {
       this.trig = true;

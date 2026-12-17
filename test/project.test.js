@@ -11,11 +11,15 @@ import {
   loadSnapshot,
   readSnapshots,
   saveAutosave,
+  preservePreviousSession,
   loadAutosave
 } from '../src/core/Project.js';
 import { Playlist, sanitizePlaylist } from '../src/core/Playlist.js';
 import { Modulators } from '../src/core/Modulators.js';
 import { defaultFxRack } from '../src/config/settings.js';
+import { AutoDirector } from '../src/core/AutoDirector.js';
+import { Hud } from '../src/ui/Hud.js';
+import { TempoTracker } from '../src/audio/TempoTracker.js';
 
 test('la bandera de Casa Nocturna se guarda aparte del texto y se oculta en proyectos anteriores', () => {
   const previous = State.houseFlag;
@@ -234,4 +238,76 @@ test('playlist sanea items y avanza por compases', () => {
   assert.equal(pl.updateItem(0, { bars: 8 }).bars, 8);
   assert.equal(pl.removeItem(2), true);
   assert.equal(pl.items.length, 2);
+});
+
+test('la mezcla manual se conserva en JSON y una transición guarda su destino', () => {
+  Object.assign(State, { curScene: 2, sceneA: 2, sceneB: 7, crossfade: .63, mixAnimating: false, transitionMode: 'screen' });
+  const data = JSON.parse(JSON.stringify(serializeProject()));
+  Object.assign(State, { sceneA: 5, sceneB: -1, crossfade: 0, transitionMode: 'fade' });
+  applyProject(data);
+  assert.deepEqual([State.sceneA, State.sceneB, State.crossfade, State.transitionMode], [2, 7, .63, 'screen']);
+  State.mixAnimating = true;
+  State.curScene = 7;
+  const moving = serializeProject();
+  assert.equal(moving.mix, null);
+  applyProject(moving);
+  assert.deepEqual([State.sceneA, State.sceneB, State.crossfade], [7, -1, 0]);
+  applyProject({ ...data, mix: { a: 99, b: 7, crossfade: 1 } });
+  assert.deepEqual([State.sceneA, State.sceneB], [2, -1]);
+});
+
+test('cargar un snapshot desde el panel conserva reloj, playlist, MIDI y rendimiento', () => {
+  const playlist = new Playlist(null, { items: [{ scene: 3, bars: 2 }] });
+  playlist.start(4);
+  State.playlist = playlist.toJSON();
+  State.fpsCap = 30;
+  const tempo = new TempoTracker();
+  const hud = {
+    tempo, playlist, midi: { importMap: () => assert.fail('cambió el mapa MIDI') },
+    engine: {}, applyScene() {}, syncAll() {}, syncSceneButtons() {}, syncMixerUI() {}, updatePendingUI() {}
+  };
+  const data = { version: 1, bpm: 156, scene: 4, fpsCap: 60, playlist: {}, midiMap: {}, params: { speed: 1.76 } };
+  for (const source of [null, 'tap', 'midi']) {
+    if (source) tempo.setBpm(128, source);
+    assert.ok(Hud.prototype.applyProjectData.call(hud, data, { snapshot: true }));
+    assert.equal(tempo.manualSource, source);
+    assert.equal(playlist.playing, true);
+    assert.equal(playlist.nextAt, 12);
+    assert.deepEqual(State.playlist.items, [{ scene: 3, bars: 2 }]);
+    assert.equal(State.fpsCap, 30);
+    assert.equal(State.params.speed, 1.76);
+  }
+});
+
+test('el respaldo de arranque sobrevive a varios autosaves de la nueva sesión', () => {
+  withStorage(() => {
+    saveAutosave({ name: 'Show anterior' });
+    assert.ok(preservePreviousSession());
+    saveAutosave({ name: 'Segundo' });
+    saveAutosave({ name: 'Tercero' });
+    assert.equal(loadAutosave(true).name, 'Show anterior');
+    assert.equal(loadAutosave().name, 'Tercero');
+  });
+});
+
+test('la playlist respeta el primer compás y no acumula retrasos entre entradas', () => {
+  const pl = new Playlist(null, [{ scene: 2, bars: 1 }, { scene: 5, bars: 1 }]);
+  pl.start(3.9);
+  assert.equal(pl.nextAt, 8);
+  assert.equal(pl.update(4), false);
+  assert.equal(pl.update(8.02), true);
+  assert.equal(pl.nextAt, 12);
+  pl.prev(11.95);
+  assert.equal(pl.nextAt, 16);
+});
+
+test('AUTO mantiene efectos y deja las escenas a la playlist mientras está activa', () => {
+  State.autoScenes = true;
+  let changes = 0;
+  const director = new AutoDirector({}, () => changes++);
+  director.pickTargets(13, true);
+  assert.ok(director.targets);
+  assert.equal(changes, 0);
+  director.pickTargets(13, false);
+  assert.equal(changes, 1);
 });

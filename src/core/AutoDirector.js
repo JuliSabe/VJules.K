@@ -17,7 +17,7 @@ export class AutoDirector {
     this.armedDrop = false;
   }
 
-  pickTargets(sceneCount) {
+  pickTargets(sceneCount, playlistPlaying = false) {
     const R = (a, b) => a + Math.random() * (b - a);
     this.targets = {
       sensitivity: R(0.95, 2.2),
@@ -32,7 +32,7 @@ export class AutoDirector {
     };
 
     let nextScene = State.curScene;
-    if (State.autoScenes && sceneCount > 1) {
+    if (!playlistPlaying && State.autoScenes && sceneCount > 1) {
       do {
         nextScene = (Math.random() * sceneCount) | 0;
       } while (nextScene === State.curScene);
@@ -50,13 +50,13 @@ export class AutoDirector {
     State.setPalette(nextPal);
   }
 
-  update(dt, sceneCount) {
+  update(dt, sceneCount, playlistPlaying = false) {
     if (!State.auto) return;
 
     const bpm = State.bpm > 0 ? State.bpm : 124;
     const beatsPerSec = bpm / 60;
     this.timer += dt * beatsPerSec; // beats desde el último cambio
-    if (!this.targets) this.pickTargets(sceneCount);
+    if (!this.targets) this.pickTargets(sceneCount, playlistPlaying);
 
     const barPhase = State.barPhase || 0;
     const barWrapped = barPhase < this.prevBarPhase - 0.5;
@@ -77,7 +77,7 @@ export class AutoDirector {
     if (timeExpired || dropImpact || hardExpired) {
       this.timer = 0;
       this.armedDrop = false;
-      this.pickTargets(sceneCount);
+      this.pickTargets(sceneCount, playlistPlaying);
     }
 
     // Interpolación suave hacia los objetivos + adaptación dinámica al volumen

@@ -109,8 +109,11 @@ La escena **11. Casa Nocturna GPU** usa el modelo procedural `src/models/CornerH
 ## Captura de audio
 
 - **💻 Audio Windows**: captura el audio del sistema. En el diálogo de Chrome/Edge elegí **Pantalla completa** y activá **Compartir audio del sistema**.
-- **🎙️ Mic / Dispositivo**: captura una entrada de audio. La lista de dispositivos se completa después de dar permiso.
+- **🎙️ Micrófono**: para captar un parlante desde la laptop. La lista de dispositivos se completa después de dar permiso.
+- **Línea / USB**: elegí la entrada de la interfaz (por ejemplo, Behringer) y tocá este botón. Solicita estéreo si está disponible y usa el análisis de señal directa, sin calibración de sala. Si recién diste permiso, elegí el dispositivo en la lista y tocá el botón de nuevo.
 - **⏹️ Detener audio**: corta la captura y vuelve al modo demo de 124 BPM.
+
+Con **Micrófono**, dejá el ruido habitual de la sala y pausá la música durante los primeros 1,2 segundos. El modo `MIC AUTO` mide ese nivel de fondo y aumenta gradualmente la respuesta entre 3 y 11 dB por encima del ambiente. Ajusta cada banda por separado (50 Hz–12 kHz) y usa los medios-graves como apoyo para detectar el bombo. Si cambia el ruido de la sala, pausá la música y tocá **Recalibrar micrófono**. Si todavía hay demasiados golpes, subí **Estilo → Respuesta al audio → Umbral de golpe** de 0,07 a 0,10.
 
 Si no hay audio activo, el motor genera un patrón de demostración para que las escenas sigan en movimiento.
 
@@ -120,7 +123,9 @@ En **Escenas → Bandera · Casa Nocturna**, activá **Colgar en el tapial** par
 
 Presioná `E` y abrí **Escenas → MaradonaRelief · Luz y material**. Tiene tres variantes: `noche-celeste` (grafito y luz hielo), `oro-azteca` (arcilla oscura y ámbar) y `blanco-marfil` (piedra clara y contraluz marfil). Viven en la paleta global y en el selector **Estilo → Paleta**, así el modo **AUTO** puede elegirlas o alternarlas cuando pasa a MaradonaRelief; las paletas generales se traducen a la variante más afín (frías a celeste, cálidas a oro, neutras a marfil) para no romper el material. En el panel del relieve, **Automática · según paleta o AUTO** (por defecto) deja que manden la escena y el modo automático; elegir una variante allí fija ese acabado. Ajustá también profundidad, giro de luz (0 detiene la órbita), luz de borde y vetas doradas. Los graves expanden el relieve hasta un 3,2 %, los medios modulan la luz y el paralaje y los picos de energía encienden el kintsugi. Con música también aceleran el giro de luz y de las órbitas, el paralaje de cámara, el barrido topográfico, la deriva de la bruma y el avance, giro y turbulencia del polvo; en calma vuelven a su deriva lenta. Los ajustes se guardan con el proyecto y las fases animadas se envían al proyector.
 
-El retrato y su mapa de profundidad vienen incluidos en el HTML offline. Para cambiarlos, usá dos URL de imágenes alineadas (proporción 10:13, fondo negro en profundidad, blanco más cerca). Confirmá cada campo al salir. Sin alguno de los mapas se muestra un busto procedural. Un GLB estático autocontenido tiene prioridad; se usa su geometría con el material de la escena. Si falla, se vuelve a los mapas. Los recursos externos requieren acceso desde el navegador y permiso CORS. **Restaurar retrato incluido** restablece las tres fuentes.
+El HTML offline incluye `maradona recortado.jpg` (720×1280) y `VidGuy_maradona recortado_depth.jpg` (432×768). Para cambiarlos, usá dos URL de imágenes alineadas con la misma proporción. El retrato define el encuadre y la silueta: al cargarlo se recorta el negro conectado al borde (tolerancia 14 en `SilhouetteMask.js`). El mapa de profundidad usa blanco para lo más cercano y admite fondo gris. **Microrelieve** regula el detalle del retrato y **Altura del eclipse** ubica el centro de los anillos desde la base (0,80 por defecto).
+
+Confirmá cada campo al salir. Sin alguno de los mapas se muestra un busto procedural. Un GLB estático autocontenido tiene prioridad; se usa su geometría con el material de la escena. Si falla, se vuelve a los mapas. Los recursos externos requieren acceso desde el navegador y permiso CORS. **Restaurar retrato incluido** restablece las tres fuentes.
 
 ### Atmósfera y movimiento de MaradonaRelief
 
@@ -179,7 +184,8 @@ La salida recibe análisis de audio, paleta, parámetros, escena, mezclador A/B,
 
 - **Tempo**: en modo demo el reloj corre a 124 BPM; con audio activo el BPM se estima a partir de los kicks y se va afinando con confianza. **Tap tempo** (`T` o botón en Escenas) y **MIDI clock** (`0xF8`/`0xFA`/`0xFB`/`0xFC`, 24 ppqn) fijan el BPM manualmente; al dejar de recibir reloj MIDI o pulsar **BPM automático** se vuelve al modo automático. El BPM y la fase de beat se comparten con la ventana de salida.
 - **Lanzamiento de escenas**: el selector *Cambio de escena* ofrece `Inmediato`, `1/4 de compás`, `1/2 compás`, `1 compás` y `4 compases`. La escena pedida queda encolada (botón en ámbar con cuenta regresiva) y se aplica en el próximo punto; `Shift` + botón/tecla cambia al instante. El modo AUTO cambia de escena en compases completos (o en un drop) y la duración en segundos se redondea a compases de 4/4.
-- **Resolución adaptativa**: activada por defecto. El motor mide el tiempo de frame (ventana de ~2 s) y baja el `renderScale` de 100% a 60% en pasos de 10%; si aún no alcanza el objetivo de FPS apaga el bloom, y recupera cuando sobra margen. El objetivo es `fpsCap` o 60 FPS y hay un tope de ~2560×1440 de píxeles efectivos. Se puede prender/apagar desde **Ajustes → Resolución adaptativa**.
+- **Resolución adaptativa**: activada por defecto. El motor mide el tiempo de frame (ventana de ~2 s) y baja el `renderScale` de 100% a 60% en pasos de 10%; si aún no alcanza el objetivo de FPS apaga el bloom. Tras tres ventanas estables recupera un paso. El objetivo es `fpsCap` o 60 FPS y hay un tope de ~2560×1440 de píxeles efectivos. Se puede prender/apagar desde **Ajustes → Resolución adaptativa**.
+- **Proyector**: con la salida abierta, el indicador superior muestra sus FPS y Ajustes muestra su calidad. Si pasan 3 segundos sin recibir mediciones, aparece «Salida: sin datos». Control y salida comparten la configuración y adaptan la resolución según su carga local.
 - **Blackout / reset**: `B` tapa control y salida con un overlay negro sincronizado; `Esc` aplica el preset Club, limpia la cola, apaga flash/inversión/blackout, muestra el HUD y el texto.
 
 ## Mezclador A/B, FX, moduladores y proyectos
@@ -218,10 +224,10 @@ Rutas que suman un offset (`Cantidad` de −3 a 3) al valor base de parámetros 
 
 ### Proyectos, snapshots y playlist (pestaña **Show**)
 
-- **Proyecto**: nombre, escena, BPM, parámetros, paleta, FX, texto, moduladores, playlist y mapa MIDI se serializan con versión (`version: 1`) y se pueden **Exportar JSON** / **Importar JSON**.
-- **Autosave** cada 15 s y al cerrar la página; **Restaurar autosave** recupera el último estado guardado.
-- **Snapshots 1–4**: `Alt+Shift+1..4` guarda y `Alt+1..4` carga con transición suave (aunque la transición esté en corte). También hay botones en Show.
-- **Playlist**: secuencia de escenas con duración en compases (1–64); `Iniciar/Detener`, `Anterior`, `Siguiente`, loop y agregar la escena actual. Avanza al terminar los compases de cada ítem y se puede manejar por MIDI (`48` anterior, `49` iniciar/detener, `50` siguiente).
+- **Proyecto**: **Exportar JSON** / **Importar JSON** conserva nombre, escena, mezcla manual A/B, BPM, parámetros, paleta, FX, texto, moduladores, playlist y mapa MIDI. Sigue leyendo archivos `version: 1`. Las transiciones en curso guardan su destino. El tempo automático se recupera como tal; el reloj MIDI activo tiene prioridad.
+- **Autosave** cada 15 s y al cerrar la página. **Restaurar autosave** recupera el último guardado. **Recuperar sesión anterior** usa una copia local separada del último autosave que había al abrir el control. Se conserva una sesión anterior por navegador y origen.
+- **Snapshots 1–4**: `Alt+Shift+1..4` guarda y `Alt+1..4` carga. Una escena individual usa transición suave y una mezcla manual recupera directamente su posición. Se mantienen el nombre del proyecto, el reloj, la cuantización, la playlist en curso, el rendimiento y los controles MIDI.
+- **Playlist**: secuencia de escenas con duración en compases (1–64). Iniciar o saltar a mano muestra la escena enseguida y completa el compás parcial antes de contar los compases elegidos. Mientras se reproduce, AUTO puede variar efectos y paleta, pero la playlist decide las escenas. MIDI: `48` anterior, `49` iniciar/detener, `50` siguiente.
 
 ## MIDI
 
@@ -237,7 +243,7 @@ Rutas que suman un offset (`Cantidad` de −3 a 3) al valor base de parámetros 
   - **Acciones**: snapshots, playlist, transición siguiente, bancos y FX además de parámetros.
 - **MIDI clock** (24 ppqn) sincroniza el BPM y la fase de beat.
 - **MIDI Learn**: activá `🎯 MIDI Learn`, tocá un control del HUD (incluye sliders de FX, crossfader, moduladores y parámetros) y mové una perilla o pad. Un pad también puede quedar asignado a un parámetro.
-- El mapa se guarda en `localStorage` (`pulsevj_midi_map`) y viaja dentro de los proyectos/snapshots.
+- El mapa se guarda en `localStorage` (`pulsevj_midi_map`) y se restaura al importar proyectos completos.
 
 ## Estructura
 

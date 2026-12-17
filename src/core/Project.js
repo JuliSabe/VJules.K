@@ -25,6 +25,7 @@ import {
 export const PROJECT_VERSION = 1;
 export const SNAPSHOTS_KEY = 'pulsevj_snapshots_v1';
 export const AUTOSAVE_KEY = 'pulsevj_project_autosave_v1';
+const PREVIOUS_KEY = 'pulsevj_project_previous_v1';
 
 const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
 const FONT_VALUES = new Set(TEXT_FONTS.map(f => f.value));
@@ -58,11 +59,17 @@ export function serializeProject(extra = {}) {
     name: typeof extra.name === 'string' ? extra.name : (State.projectName || 'PulseVJ Show'),
     createdAt: extra.createdAt || new Date().toISOString(),
     scene: State.curScene,
+    // Una transición en curso se recupera en su destino; una mezcla manual
+    // conserva ambos canales, incluso si el fader está en un extremo.
+    mix: State.sceneB >= 0 && !State.mixAnimating
+      ? { a: State.sceneA, b: State.sceneB, crossfade: State.crossfade }
+      : null,
     houseFlag: { ...State.houseFlag },
     patioLevel: State.patioLevel,
     vasoDance: State.vasoDance,
     relief: { ...State.relief },
     bpm: State.bpm,
+    bpmSource: State.bpmSource,
     params: controls.params,
     paletteMode: State.paletteMode,
     preset: State.preset,
@@ -105,9 +112,10 @@ export function validateProject(data) {
 
 export function applyProject(data, hooks = {}) {
   if (!validateProject(data)) return false;
+  const snapshot = hooks.snapshot === true;
   hooks.beforeApply?.();
 
-  if (typeof data.name === 'string' && data.name.trim()) {
+  if (!snapshot && typeof data.name === 'string' && data.name.trim()) {
     State.projectName = data.name.trim().slice(0, 60);
   }
 
@@ -125,15 +133,17 @@ export function applyProject(data, hooks = {}) {
   if (typeof data.abAmount === 'number' && Number.isFinite(data.abAmount)) {
     State.abAmount = clamp(data.abAmount, 0, 3);
   }
-  if (qualityValues().includes(+data.quality)) State.quality = +data.quality;
-  if (fpsValues().includes(+data.fpsCap)) State.fpsCap = +data.fpsCap;
-  if (typeof data.autoQuality === 'boolean') State.autoQuality = data.autoQuality;
-  if (Object.prototype.hasOwnProperty.call(QUANTIZE_BEATS, data.quantize)) State.quantize = data.quantize;
+  if (!snapshot) {
+    if (qualityValues().includes(+data.quality)) State.quality = +data.quality;
+    if (fpsValues().includes(+data.fpsCap)) State.fpsCap = +data.fpsCap;
+    if (typeof data.autoQuality === 'boolean') State.autoQuality = data.autoQuality;
+    if (Object.prototype.hasOwnProperty.call(QUANTIZE_BEATS, data.quantize)) State.quantize = data.quantize;
+  }
   if (Object.prototype.hasOwnProperty.call(TRANSITION_BEATS, data.transition)) State.transition = data.transition;
   if (TRANSITION_MODES.some(m => m.id === data.transitionMode)) State.transitionMode = data.transitionMode;
   if (data.preset === 'custom' || PRESETS[data.preset]) State.preset = data.preset;
-  if (typeof data.bpm === 'number' && Number.isFinite(data.bpm) && data.bpm > 0) {
-    hooks.onBpm?.(clamp(data.bpm, 50, 200));
+  if (!snapshot && Number.isFinite(data.bpm) && data.bpm > 0) {
+    hooks.onBpm?.(clamp(data.bpm, 50, 200), data.bpmSource);
   }
 
   if (data.fx && typeof data.fx === 'object') {
@@ -172,15 +182,12 @@ export function applyProject(data, hooks = {}) {
   }
   hooks.onModulators?.(State.modulators);
 
-  if (data.playlist && typeof data.playlist === 'object') {
+  if (!snapshot) {
     State.playlist = sanitizePlaylist(data.playlist);
-  } else {
-    State.playlist = { items: [], loop: true };
-  }
-  hooks.onPlaylist?.(State.playlist);
-
-  if (data.midiMap && typeof data.midiMap === 'object') {
-    hooks.onMidiMap?.(data.midiMap);
+    hooks.onPlaylist?.(State.playlist);
+    if (data.midiMap && typeof data.midiMap === 'object') {
+      hooks.onMidiMap?.(data.midiMap);
+    }
   }
 
   if (data.paletteMode === 'auto' || PALETTES[data.paletteMode]) {
@@ -188,9 +195,16 @@ export function applyProject(data, hooks = {}) {
   }
 
   const scene = Math.trunc(data.scene);
-  if (Number.isInteger(scene) && scene >= 0 && scene < SCENE_COUNT) {
+  const validScene = i => Number.isInteger(i) && i >= 0 && i < SCENE_COUNT;
+  const mix = data.mix;
+  if (validScene(mix?.a) && validScene(mix?.b) && Number.isFinite(mix.crossfade)) {
+    const fade = clamp(mix.crossfade, 0, 1);
+    const current = scene === mix.b ? mix.b : mix.a;
+    if (hooks.onMix) hooks.onMix(mix.a, mix.b, fade, current);
+    else Object.assign(State, { sceneA: mix.a, sceneB: mix.b, crossfade: fade, curScene: current, mixAnimating: false });
+  } else if (validScene(scene)) {
     if (hooks.onScene) hooks.onScene(scene, { cut: data.transition === 'cut' });
-    else State.curScene = scene;
+    else Object.assign(State, { curScene: scene, sceneA: scene, sceneB: -1, crossfade: 0, mixAnimating: false });
   }
   if (State.paletteMode !== 'auto') State.setPalette(State.paletteMode);
   else if (!hooks.onScene) State.setPalette('oceano');
@@ -254,11 +268,23 @@ export function saveAutosave(extra = {}) {
   return data;
 }
 
-export function loadAutosave() {
+// Llamar una sola vez al iniciar el control, antes del primer guardado.
+export function preservePreviousSession() {
+  const current = loadAutosave();
+  if (!current) return true;
+  try {
+    storage().setItem(PREVIOUS_KEY, JSON.stringify(current));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function loadAutosave(previous = false) {
   const ls = storage();
   if (!ls) return null;
   try {
-    const data = JSON.parse(ls.getItem(AUTOSAVE_KEY) || 'null');
+    const data = JSON.parse(ls.getItem(previous ? PREVIOUS_KEY : AUTOSAVE_KEY) || 'null');
     return validateProject(data) ? data : null;
   } catch {
     return null;

@@ -26,10 +26,11 @@ import { loadSettings, saveSettings } from './core/Settings.js';
 import { applyTextMotion } from './ui/TextOverlay.js';
 import { Modulators } from './core/Modulators.js';
 import { Playlist } from './core/Playlist.js';
-import { saveAutosave } from './core/Project.js';
+import { preservePreviousSession, saveAutosave } from './core/Project.js';
 
 // Cargar ajustes antes de crear el Engine para que calidad/params estén listos.
 loadSettings();
+const backupReady = !State.isOutput && preservePreviousSession();
 
 const strobe = document.getElementById('strobe-overlay');
 let audioStatusText = '';
@@ -44,8 +45,9 @@ const setAudioStatus = (text, color) => {
     el.innerText = text;
     el.style.color = text === 'DEMO' ? '' : color;
   }
-  document.getElementById('btn-audio-win')?.classList.toggle('active', text === 'WINDOWS ACTIVO');
-  document.getElementById('btn-audio-mic')?.classList.toggle('active', text === 'ENTRADA ACTIVA');
+  document.getElementById('btn-audio-win')?.classList.toggle('active', capture.mode === 'system');
+  document.getElementById('btn-audio-mic')?.classList.toggle('active', capture.mode === 'input');
+  document.getElementById('btn-audio-line')?.classList.toggle('active', capture.mode === 'line');
 };
 
 const capture = new AudioCapture(setAudioStatus);
@@ -106,7 +108,7 @@ const midi = new MidiController({
   onAction: (action, val) => hud?.handleMidiAction(action, val)
 });
 
-hud = new Hud({ capture, engine, outputSync, midi, tempo, scheduler, modulators, playlist });
+hud = new Hud({ capture, analyzer, engine, outputSync, midi, tempo, scheduler, modulators, playlist });
 const autoDirector = new AutoDirector(
   analyzer,
   // AutoDirector ya decide el momento (compás o drop): aplicamos sin esperar otra cola.
@@ -147,7 +149,7 @@ if (!State.isOutput) {
     State.flowTime += dt * State.params.speed *
       (1 + (analyzer.kick * 2.0 + analyzer.energy * 0.7) * State.params.motion);
     scheduler.update(dt, State.bpm);
-    autoDirector.update(dt, scenes.length);
+    autoDirector.update(dt, scenes.length, playlist.playing);
     // Moduladores después del director: pisan el valor final de cada frame.
     modulators.update({ beats: tempo.beats, analyzer, state: State });
     playlist.update(tempo.beats);
@@ -180,9 +182,15 @@ if (!State.isOutput) {
   }
 
   // Autosave versionado del show (proyecto + mapa MIDI) cada 15 s.
-  setInterval(() => {
-    saveAutosave({ midiMap: midi.exportMap() });
-  }, 15000);
+  if (backupReady) {
+    setInterval(() => {
+      if (!saveAutosave({ midiMap: midi.exportMap() })) {
+        hud.setProjectStatus('Falló el autosave. Exportá el show como JSON.', true);
+      }
+    }, 15000);
+  } else {
+    hud.setProjectStatus('Sin espacio para respaldar la sesión anterior. Autosave pausado; exportá el show.', true);
+  }
 }
 
 let prevRender = performance.now();
@@ -218,10 +226,12 @@ function animate() {
   engine.render(dt, State.flowTime, analyzer);
   applyTextMotion(vjText, vjImage, analyzer, State);
 
-  fpsFrames++;
+  if (!engine.contextLost) fpsFrames++;
   if (now - fpsLast >= 500) {
+    const fps = Math.round(fpsFrames * 1000 / (now - fpsLast));
     const el = document.getElementById('fps-meter');
-    if (el) el.innerText = Math.round(fpsFrames * 1000 / (now - fpsLast)) + ' FPS';
+    if (State.isOutput) outputSync.reportPerformance(fps);
+    else if (el && !outputSync.outWin) el.innerText = fps + ' FPS';
     fpsFrames = 0;
     fpsLast = now;
   }
@@ -231,7 +241,7 @@ animate();
 
 addEventListener('beforeunload', () => {
   saveSettings();
-  if (!State.isOutput) saveAutosave({ midiMap: midi.exportMap() });
+  if (backupReady) saveAutosave({ midiMap: midi.exportMap() });
   capture.stop();
   outputSync.outWin?.close?.();
 });

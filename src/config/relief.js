@@ -27,7 +27,9 @@ export function reliefVariantFor(palette) {
 }
 
 export const RELIEF_SLIDERS = [
-  { key: 'displacement', label: 'Profundidad', min: 0, max: 1.6, def: .82 },
+  { key: 'displacement', label: 'Profundidad', min: 0, max: 1.6, def: .42 },
+  { key: 'detailBump', label: 'Microrelieve', min: 0, max: 2, def: .85 },
+  { key: 'haloOffsetY', label: 'Altura del eclipse', min: .5, max: .95, def: .80 },
   { key: 'lightSpeed', label: 'Giro de luz', min: 0, max: 3, def: 1 },
   { key: 'rimIntensity', label: 'Luz de borde', min: 0, max: 2, def: .8 },
   { key: 'kintsugiIntensity', label: 'Vetas doradas', min: 0, max: 2, def: .9 },
