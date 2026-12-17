@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
+import { DRACOLoader } from '../lib/DracoLoader.js';
 import { BaseScene } from './BaseScene.js';
 import { Spring } from '../audio/Physics.js';
 import { GLSL_NOISE_3D } from '../shaders/common.glsl.js';

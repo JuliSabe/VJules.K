@@ -5,6 +5,8 @@ import { OutputSync } from './core/OutputSync.js';
 import { AutoDirector } from './core/AutoDirector.js';
 import { AudioCapture } from './audio/AudioCapture.js';
 import { SpectrumAnalyzer } from './audio/SpectrumAnalyzer.js';
+import { TempoTracker } from './audio/TempoTracker.js';
+import { SceneScheduler } from './core/SceneScheduler.js';
 import { MidiController } from './input/MidiController.js';
 import { CoreCrystalGPU } from './scenes/CoreCrystalGPU.js';
 import { NeonHighwayGPU } from './scenes/NeonHighwayGPU.js';
@@ -17,8 +19,12 @@ import { Hud } from './ui/Hud.js';
 import { AnymaTitanGPU } from './scenes/AnymaTitanGPU.js';
 import { DuneWormGPU } from './scenes/DuneWormGPU.js';
 import { NasaFleetGPU } from './scenes/NasaFleetGPU.js';
+import { NightHouseGPU } from './scenes/NightHouseGPU.js';
 import { loadSettings, saveSettings } from './core/Settings.js';
 import { applyTextMotion } from './ui/TextOverlay.js';
+import { Modulators } from './core/Modulators.js';
+import { Playlist } from './core/Playlist.js';
+import { saveAutosave } from './core/Project.js';
 
 // Cargar ajustes antes de crear el Engine para que calidad/params estén listos.
 loadSettings();
@@ -34,8 +40,10 @@ const setAudioStatus = (text, color) => {
   const el = document.getElementById('audio-status');
   if (el) {
     el.innerText = text;
-    el.style.color = color;
+    el.style.color = text === 'DEMO' ? '' : color;
   }
+  document.getElementById('btn-audio-win')?.classList.toggle('active', text === 'WINDOWS ACTIVO');
+  document.getElementById('btn-audio-mic')?.classList.toggle('active', text === 'ENTRADA ACTIVA');
 };
 
 const capture = new AudioCapture(setAudioStatus);
@@ -51,14 +59,34 @@ const scenes = [
   new StarVoyageGPU(),
   new AnymaTitanGPU(),
   new DuneWormGPU(),
-  new NasaFleetGPU()
+  new NasaFleetGPU(),
+  new NightHouseGPU()
 ];
 
 const engine = new Engine(document.getElementById('canvas-container'), scenes);
-engine.setScene(5); // Arranca en Synth Ocean GPU
+engine.setScene(5, { immediate: true }); // Arranca en Synth Ocean GPU
 
+const tempo = new TempoTracker();
+const modulators = new Modulators(State.modulators);
+State.modulators = modulators.toJSON();
 let hud;
-const outputSync = new OutputSync(engine, analyzer, idx => hud?.selectScene(idx));
+let playlist;
+const scheduler = new SceneScheduler(idx => hud?.applyScene(idx), () => State);
+const outputSync = new OutputSync(engine, analyzer, idx => {
+  if (State.isOutput) {
+    State.curScene = idx;
+    engine.applyScenePalette?.(idx);
+  } else {
+    hud?.selectScene(idx, { immediate: true });
+  }
+});
+
+playlist = new Playlist(idx => hud?.selectScene(idx, { immediate: true }), State.playlist);
+
+// Acceso de depuración sólo en desarrollo (consola del navegador).
+if (import.meta.env.DEV) {
+  window.__pulse = { engine, scenes, State, analyzer, tempo, scheduler, modulators, playlist, outputSync };
+}
 
 const midi = new MidiController({
   onSceneChange: idx => hud?.selectScene(idx),
@@ -67,13 +95,17 @@ const midi = new MidiController({
   onStatus: msg => {
     const el = document.getElementById('midi-status');
     if (el) el.innerText = msg;
-  }
+  },
+  onClockBpm: bpm => tempo.setMidiBpm(bpm),
+  onClockStop: () => tempo.clearManual(),
+  onAction: (action, val) => hud?.handleMidiAction(action, val)
 });
 
-hud = new Hud({ capture, engine, outputSync, midi });
+hud = new Hud({ capture, engine, outputSync, midi, tempo, scheduler, modulators, playlist });
 const autoDirector = new AutoDirector(
   analyzer,
-  idx => hud?.selectScene(idx),
+  // AutoDirector ya decide el momento (compás o drop): aplicamos sin esperar otra cola.
+  idx => hud?.selectScene(idx, { immediate: true }),
   () => hud?.syncSliders()
 );
 
@@ -88,6 +120,18 @@ if (!State.isOutput) {
     last = now;
 
     analyzer.update(dt, State.params);
+    // Tempo y fase de beat (tap/MIDI/kicks; en demo sigue el reloj de 124 BPM).
+    tempo.update(dt, analyzer, {
+      audioActive: capture.ready && !!capture.analyser,
+      now: now / 1000
+    });
+    State.bpm = tempo.bpm;
+    State.bpmSource = tempo.source;
+    State.beatPhase = tempo.phase;
+    State.barPhase = tempo.barPhase;
+    State.beatCount = tempo.beat;
+    // Las transiciones A/B avanzan con el audio aunque la vista previa esté oculta.
+    engine.updateTransition(dt);
     // Los colores se actualizan con el audio, no con el render, para que el
     // texto automático siga la escena aunque la vista previa esté oculta.
     State.updateColors(dt);
@@ -95,11 +139,19 @@ if (!State.isOutput) {
     // sigue animándose aunque la ventana de control oculte la vista previa.
     State.flowTime += dt * State.params.speed *
       (1 + (analyzer.kick * 2.0 + analyzer.energy * 0.7) * State.params.motion);
+    scheduler.update(dt, State.bpm);
     autoDirector.update(dt, scenes.length);
+    // Moduladores después del director: pisan el valor final de cada frame.
+    modulators.update({ beats: tempo.beats, analyzer, state: State });
+    playlist.update(tempo.beats);
+    // Con la salida abierta y la vista previa oculta no hace falta refrescar
+    // los medidores del HUD a 60 Hz; el transporte queda en 4 Hz.
+    const uiVisible = !outputSync.outWin || State.showPreview;
     hud.updateTextColor(analyzer);
-    hud.updateMeters(analyzer);
+    if (uiVisible) hud.updateMeters(analyzer);
+    hud.updateTransport(uiVisible ? 50 : 250);
     outputSync.sendState(() => {
-      document.getElementById('btn-out').innerText = '📺 Abrir ventana de salida (proyector)';
+      document.getElementById('btn-out').classList.remove('active');
       document.getElementById('btn-prev').style.display = 'none';
     });
   };
@@ -119,6 +171,11 @@ if (!State.isOutput) {
   } catch {
     setInterval(audioTick, 16);
   }
+
+  // Autosave versionado del show (proyecto + mapa MIDI) cada 15 s.
+  setInterval(() => {
+    saveAutosave({ midiMap: midi.exportMap() });
+  }, 15000);
 }
 
 let prevRender = performance.now();
@@ -146,8 +203,11 @@ function animate() {
   const dt = Math.min(0.1, (now - prevRender) / 1000);
   prevRender = now;
 
-  // La salida no tiene audioTick: actualiza sus colores en cada frame.
-  if (State.isOutput) State.updateColors(dt);
+  // La salida no tiene audioTick: actualiza colores y fase de beat en cada frame.
+  if (State.isOutput) {
+    State.updateColors(dt);
+    outputSync.tickTempo();
+  }
   engine.render(dt, State.flowTime, analyzer);
   applyTextMotion(vjText, vjImage, analyzer, State);
 
@@ -164,6 +224,7 @@ animate();
 
 addEventListener('beforeunload', () => {
   saveSettings();
+  if (!State.isOutput) saveAutosave({ midiMap: midi.exportMap() });
   capture.stop();
   outputSync.outWin?.close?.();
 });

@@ -1,9 +1,24 @@
 import { Spring } from './Physics.js';
 
+// [nombre, Hz mínimos, Hz máximos, ganancia]
+const BAND_DEFS = [
+  ['sub', 20, 60, 0.95],
+  ['bass', 60, 150, 1.0],
+  ['lowMid', 150, 400, 1.05],
+  ['mid', 400, 2000, 1.12],
+  ['highMid', 2000, 6000, 1.22],
+  ['air', 6000, 16000, 1.35]
+];
+
 export class SpectrumAnalyzer {
   constructor(capture) {
     this.capture = capture;
     this.bands = { sub: 0, bass: 0, lowMid: 0, mid: 0, highMid: 0, air: 0 };
+    // Buffer reutilizado en cada tick para no asignar objetos por frame.
+    this.raw = { sub: 0, bass: 0, lowMid: 0, mid: 0, highMid: 0, air: 0 };
+    this.binRanges = null;
+    this.binSampleRate = 0;
+    this.binCount = 0;
     this.mixPeak = 0.35;
     this.avg = { bass: 0.2, mid: 0.2, air: 0.15 };
 
@@ -42,9 +57,19 @@ export class SpectrumAnalyzer {
     return Math.max(1, Math.min(binCount - 1, Math.round((hz / nyquist) * binCount)));
   }
 
-  readBandHz(fd, minHz, maxHz, sampleRate) {
-    const a = this.hzToBin(minHz, sampleRate, fd.length);
-    const b = Math.max(a, this.hzToBin(maxHz, sampleRate, fd.length));
+  ensureBinRanges(fd, sampleRate) {
+    if (this.binRanges && this.binSampleRate === sampleRate && this.binCount === fd.length) return;
+    this.binSampleRate = sampleRate;
+    this.binCount = fd.length;
+    this.binRanges = BAND_DEFS.map(([, minHz, maxHz]) => {
+      const a = this.hzToBin(minHz, sampleRate, fd.length);
+      const b = Math.max(a, this.hzToBin(maxHz, sampleRate, fd.length));
+      return [a, b];
+    });
+  }
+
+  readBand(fd, index) {
+    const [a, b] = this.binRanges[index];
     let sum = 0;
     let peak = 0;
     for (let i = a; i <= b; i++) {
@@ -63,7 +88,8 @@ export class SpectrumAnalyzer {
   }
 
   update(dt, params) {
-    let raw = { sub: 0, bass: 0, lowMid: 0, mid: 0, highMid: 0, air: 0 };
+    const raw = this.raw;
+    raw.sub = raw.bass = raw.lowMid = raw.mid = raw.highMid = raw.air = 0;
 
     if (this.capture.ready && this.capture.analyser) {
       if (this.capture.audioCtx.state === 'suspended') {
@@ -97,13 +123,10 @@ export class SpectrumAnalyzer {
           this.setStatus(`${this.capture.sourceLabel} (${this.inputDb} dB)`, '#00ffcc');
         }
         this.capture.analyser.getByteFrequencyData(fd);
-
-        raw.sub = this.readBandHz(fd, 20, 60, sr) * 0.95;
-        raw.bass = this.readBandHz(fd, 60, 150, sr) * 1.0;
-        raw.lowMid = this.readBandHz(fd, 150, 400, sr) * 1.05;
-        raw.mid = this.readBandHz(fd, 400, 2000, sr) * 1.12;
-        raw.highMid = this.readBandHz(fd, 2000, 6000, sr) * 1.22;
-        raw.air = this.readBandHz(fd, 6000, 16000, sr) * 1.35;
+        this.ensureBinRanges(fd, sr);
+        for (let i = 0; i < BAND_DEFS.length; i++) {
+          raw[BAND_DEFS[i][0]] = this.readBand(fd, i) * BAND_DEFS[i][3];
+        }
 
         const framePeak = Math.max(raw.sub, raw.bass, raw.lowMid, raw.mid, raw.highMid, raw.air);
         this.mixPeak = Math.max(framePeak, this.mixPeak * 0.997, 0.22);

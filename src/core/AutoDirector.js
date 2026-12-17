@@ -7,7 +7,9 @@ export class AutoDirector {
     this.analyzer = analyzer;
     this.onSceneChange = onSceneChange;
     this.onSyncUI = onSyncUI;
+    // Tiempo desde el último cambio, medido en beats para cambiar en compases.
     this.timer = 0;
+    this.prevBarPhase = 0;
     this.syncTimer = 0;
     this.targets = null;
     this.armedDrop = false;
@@ -45,18 +47,26 @@ export class AutoDirector {
   update(dt, sceneCount) {
     if (!State.auto) return;
 
-    this.timer += dt;
+    const bpm = State.bpm > 0 ? State.bpm : 124;
+    const beatsPerSec = bpm / 60;
+    this.timer += dt * beatsPerSec; // beats desde el último cambio
     if (!this.targets) this.pickTargets(sceneCount);
+
+    const barPhase = State.barPhase || 0;
+    const barWrapped = barPhase < this.prevBarPhase - 0.5;
+    this.prevBarPhase = barPhase;
 
     // Armar disparo si detecta un buildup prolongado (tensión > 0.5)
     if (this.analyzer.tension > 0.52) {
       this.armedDrop = true;
     }
 
-    const timeExpired = this.timer >= State.params.autoEvery && this.analyzer.kick > 0.58;
-    const dropImpact = this.armedDrop && this.timer >= 6 && this.analyzer.kick > 0.65;
+    // La duración en segundos se redondea a compases completos de 4/4.
+    const targetBeats = Math.max(4, Math.round((State.params.autoEvery * beatsPerSec) / 4) * 4);
+    const timeExpired = barWrapped && this.timer >= targetBeats && this.analyzer.kick > 0.58;
+    const dropImpact = this.armedDrop && this.timer >= 6 * beatsPerSec && this.analyzer.kick > 0.65;
     // Si no hay kicks (intros, ambientes), igual cambiamos para no quedar trabados.
-    const hardExpired = this.timer >= State.params.autoEvery * 2.5;
+    const hardExpired = this.timer >= targetBeats * 2.5;
 
     if (timeExpired || dropImpact || hardExpired) {
       this.timer = 0;

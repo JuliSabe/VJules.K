@@ -57,8 +57,44 @@ export const FX_DEFS = [
       { value: 60, label: '60 FPS' },
       { value: 30, label: '30 FPS' }
     ]
-  }
+  },
+  { key: 'crossfade', label: 'Crossfader A/B', min: 0, max: 1, step: 0.01, def: 0, cc: 11 }
 ];
+
+// Rack de efectos en vivo. En State.fx cada valor es 0 (apagado) a 1 (intensidad).
+// El campo def es la intensidad que se aplica al prender el efecto desde el HUD.
+export const FX_RACK = [
+  { key: 'feedback', label: 'Feedback', def: 0.55, cc: 20, hint: 'Estelas por retroalimentación del cuadro anterior.' },
+  { key: 'kaleido', label: 'Kaleido', def: 0.65, cc: 21, hint: 'Simetría polar en espejos.' },
+  { key: 'mirror', label: 'Espejo', def: 0.65, cc: 22, hint: 'Reflejo horizontal simétrico.' },
+  { key: 'pixelate', label: 'Pixelar', def: 0.5, cc: 23, hint: 'Bloques de píxeles grandes.' },
+  { key: 'zoomBlur', label: 'Zoom blur', def: 0.45, cc: 24, hint: 'Estela radial hacia el centro.' },
+  { key: 'strobe', label: 'Strobe beat', def: 0.5, cc: 25, hint: 'Destello sincronizado al beat (usar con moderación).' }
+];
+
+export function defaultFxRack() {
+  const fx = {};
+  for (const def of FX_RACK) fx[def.key] = 0;
+  return fx;
+}
+
+export const TRANSITION_OPTIONS = [
+  { id: 'cut', label: 'Corte inmediato', beats: 0 },
+  { id: '1beat', label: '1 tiempo', beats: 1 },
+  { id: '2beats', label: '2 tiempos', beats: 2 },
+  { id: 'bar', label: '1 compás', beats: 4 }
+];
+
+export const TRANSITION_BEATS = Object.fromEntries(TRANSITION_OPTIONS.map(t => [t.id, t.beats]));
+
+export const TRANSITION_MODES = [
+  { id: 'fade', label: 'Crossfade' },
+  { id: 'add', label: 'Aditivo' },
+  { id: 'screen', label: 'Screen' },
+  { id: 'wipe', label: 'Luma wipe' }
+];
+
+export const SNAPSHOT_SLOTS = 4;
 
 export const QUICK_KEYS = [
   ...PARAM_DEFS.filter(d => d.quick).map(d => d.key),
@@ -73,7 +109,8 @@ export const PRESETS = {
     params: { sensitivity: 1.0, speed: 0.7, motion: 0.5, punch: 0.7, turb: 0.6, psize: 0.9 },
     bloom: 0.25,
     ab: 0.35,
-    fpsCap: 60
+    fpsCap: 60,
+    fx: { feedback: 0, kaleido: 0, mirror: 0, pixelate: 0, zoomBlur: 0, strobe: 0 }
   },
   club: {
     label: 'Club',
@@ -81,7 +118,8 @@ export const PRESETS = {
     params: { sensitivity: 1.5, speed: 1.0, motion: 1.2, punch: 1.4, turb: 1.1, psize: 1.0 },
     bloom: 0.5,
     ab: 0.7,
-    fpsCap: 60
+    fpsCap: 60,
+    fx: { feedback: 0.35, kaleido: 0, mirror: 0, pixelate: 0, zoomBlur: 0, strobe: 0 }
   },
   festival: {
     label: 'Festival',
@@ -89,7 +127,8 @@ export const PRESETS = {
     params: { sensitivity: 2.0, speed: 1.3, motion: 1.9, punch: 2.0, turb: 1.7, psize: 1.15 },
     bloom: 0.75,
     ab: 1.0,
-    fpsCap: 60
+    fpsCap: 60,
+    fx: { feedback: 0.4, kaleido: 0.3, mirror: 0, pixelate: 0, zoomBlur: 0.2, strobe: 0 }
   },
   ambiente: {
     label: 'Ambiente',
@@ -97,7 +136,8 @@ export const PRESETS = {
     params: { sensitivity: 0.9, speed: 0.5, motion: 0.4, punch: 0.5, turb: 1.3, psize: 1.2 },
     bloom: 0.35,
     ab: 0.5,
-    fpsCap: 30
+    fpsCap: 30,
+    fx: { feedback: 0.25, kaleido: 0, mirror: 0.35, pixelate: 0, zoomBlur: 0, strobe: 0 }
   },
   caos: {
     label: 'Caos',
@@ -105,7 +145,8 @@ export const PRESETS = {
     params: { sensitivity: 2.4, speed: 1.8, motion: 2.6, punch: 2.6, turb: 2.4, psize: 1.4 },
     bloom: 0.9,
     ab: 1.4,
-    fpsCap: 60
+    fpsCap: 60,
+    fx: { feedback: 0.5, kaleido: 0.55, mirror: 0.4, pixelate: 0.35, zoomBlur: 0.4, strobe: 0 }
   }
 };
 

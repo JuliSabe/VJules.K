@@ -1,65 +1,40 @@
 import * as THREE from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { State, SCENE_PALETTES } from './State.js';
+import { TRANSITION_BEATS, TRANSITION_MODES } from '../config/settings.js';
+import {
+  FinalShader,
+  RGBSplitShader,
+  MixPass,
+  FeedbackPass,
+  KaleidoShader,
+  MirrorShader,
+  PixelateShader,
+  ZoomBlurShader,
+  StrobeShader
+} from './Passes.js';
 
-const FinalShader = {
-  uniforms: {
-    tDiffuse: { value: null },
-    uT: { value: 0 },
-    uAb: { value: 0 },
-    uAmt: { value: 0.65 }
-  },
-  vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-  fragmentShader: /* glsl */ `
-    uniform sampler2D tDiffuse;
-    uniform float uT, uAb, uAmt;
-    varying vec2 vUv;
-
-    float hash(vec2 p) {
-      return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
-    }
-
-    void main() {
-      vec2 centered = vUv - 0.5;
-      float r2 = dot(centered, centered);
-
-      // Dispersión óptica de lente: centro nítido, separación suave solo hacia las esquinas
-      vec2 dir = centered * pow(r2, 0.9) * uAb * uAmt * 0.026;
-
-      vec3 cR  = texture2D(tDiffuse, vUv + dir).rgb;
-      vec3 cRG = texture2D(tDiffuse, vUv + dir * 0.5).rgb;
-      vec3 cG  = texture2D(tDiffuse, vUv).rgb;
-      vec3 cGB = texture2D(tDiffuse, vUv - dir * 0.5).rgb;
-      vec3 cB  = texture2D(tDiffuse, vUv - dir).rgb;
-
-      vec3 col = vec3(
-        cR.r * 0.72 + cRG.r * 0.28,
-        cRG.g * 0.25 + cG.g * 0.50 + cGB.g * 0.25,
-        cGB.b * 0.28 + cB.b * 0.72
-      );
-
-      // Tone mapping fílmico suave que evita empastar los brillos del Bloom
-      col = (col * (2.2 * col + 0.04)) / (col * (2.1 * col + 0.65) + 0.16);
-
-      // Viñeta sutil y grano fino
-      col *= 1.0 - smoothstep(0.22, 0.82, r2) * 0.75;
-      col += (hash(vUv * 900.0 + uT) - 0.5) * 0.022;
-
-      gl_FragColor = vec4(pow(max(col, 0.0), vec3(0.95)), 1.0);
-    }
-  `
-};
+const MIX_MODE_INDEX = Object.fromEntries(TRANSITION_MODES.map((m, i) => [m.id, i]));
+const clamp01 = v => Math.min(1, Math.max(0, v));
 
 export class Engine {
   constructor(container, scenes) {
     this.container = container;
     this.scenes = scenes;
 
-    this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0x05010c);
+    // Cada escena tiene su propio THREE.Scene para poder renderizar A y B por
+    // separado y mezclarlas sin que las luces/objetos se contaminen.
+    this.sceneNodes = scenes.map(scene => {
+      const node = new THREE.Scene();
+      node.background = new THREE.Color(0x05010c);
+      // Cada escena vive en su propio Scene: no hace falta ocultarla con
+      // group.visible (BaseScene lo deja en false pensando en el scene único).
+      scene.group.visible = true;
+      node.add(scene.group);
+      return node;
+    });
 
     this.camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 1000);
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
@@ -69,18 +44,53 @@ export class Engine {
 
     // Threshold en 0.68: solo las crestas y partículas brillantes disparan Bloom
     this.bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.45, 0.55, 0.68);
+    this.mixPass = new MixPass();
+    this.feedbackPass = new FeedbackPass();
+    this.kaleidoPass = new ShaderPass(KaleidoShader);
+    this.mirrorPass = new ShaderPass(MirrorShader);
+    this.pixelatePass = new ShaderPass(PixelateShader);
+    this.zoomBlurPass = new ShaderPass(ZoomBlurShader);
+    this.rgbSplitPass = new ShaderPass(RGBSplitShader);
+    this.strobePass = new ShaderPass(StrobeShader);
     this.finalPass = new ShaderPass(FinalShader);
+    this.fxPasses = {
+      feedback: this.feedbackPass,
+      kaleido: this.kaleidoPass,
+      mirror: this.mirrorPass,
+      pixelate: this.pixelatePass,
+      zoomBlur: this.zoomBlurPass,
+      strobe: this.strobePass
+    };
 
     this.composer = new EffectComposer(this.renderer);
-    this.composer.addPass(new RenderPass(this.scene, this.camera));
+    this.composer.addPass(this.mixPass);
     this.composer.addPass(this.bloomPass);
+    this.composer.addPass(this.feedbackPass);
+    this.composer.addPass(this.kaleidoPass);
+    this.composer.addPass(this.mirrorPass);
+    this.composer.addPass(this.pixelatePass);
+    this.composer.addPass(this.zoomBlurPass);
+    this.composer.addPass(this.rgbSplitPass);
+    this.composer.addPass(this.strobePass);
     this.composer.addPass(this.finalPass);
+
+    // Render targets para la escena A y B del mezclador.
+    const rtOpts = { type: THREE.HalfFloatType, depthBuffer: true };
+    this.rtA = new THREE.WebGLRenderTarget(1, 1, rtOpts);
+    this.rtB = new THREE.WebGLRenderTarget(1, 1, rtOpts);
+    this._drawSize = new THREE.Vector2(1, 1);
+    this._feedbackWasOn = false;
+
+    // Resolución adaptativa: mide el tiempo real entre frames y ajusta el
+    // render scale (y, como último recurso, desactiva el bloom) para sostener
+    // el objetivo de FPS. Cada ventana mide su propia carga de GPU.
+    this.adaptive = { scale: 1, bloomOff: false, fastStreak: 0, ms: 0, frames: 0, timer: 0 };
+    this._lastFrame = 0;
+    this.transition = { active: false, progress: 0, beats: 0 };
 
     // Las escenas se agregan ya, pero se inicializan de forma perezosa:
     // la activa al arrancar y el resto en tiempos libres para no bloquear el inicio.
-    this.scenes.forEach(s => this.scene.add(s.group));
-
-    this.setScene(0);
+    this.setScene(0, { immediate: true });
     State.palCur.forEach((c, i) => c.copy(State.palTgt[i]));
     this.applyQuality();
     this.prewarmScenes();
@@ -100,6 +110,8 @@ export class Engine {
     });
     this.renderer.domElement.addEventListener('webglcontextrestored', () => {
       this.contextLost = false;
+      this._lastFrame = 0;
+      this.feedbackPass.resetHistory();
       this.applyQuality();
     });
   }
@@ -135,51 +147,317 @@ export class Engine {
     idle(step);
   }
 
-  setScene(idx) {
-    const i = Math.trunc(idx);
-    if (!Number.isInteger(i) || i < 0 || i >= this.scenes.length) return;
-    this.ensureScene(i);
-    State.curScene = i;
-    this.scenes.forEach((s, n) => (s.group.visible = n === i));
+  applyScenePalette(idx) {
     if (!State.isOutput && State.paletteMode === 'auto') {
-      const key = State.auto && State.autoPalette ? State.autoPalette : SCENE_PALETTES[i];
+      const key = State.auto && State.autoPalette ? State.autoPalette : SCENE_PALETTES[idx];
       State.setPalette(key);
     }
   }
 
+  hardCut(idx) {
+    this.ensureScene(idx);
+    State.sceneA = idx;
+    State.sceneB = -1;
+    State.crossfade = 0;
+    State.mixAnimating = false;
+    State.curScene = idx;
+    this.transition.active = false;
+    this.transition.progress = 0;
+  }
+
+  setScene(idx, { immediate = false } = {}) {
+    const i = Math.trunc(idx);
+    if (!Number.isInteger(i) || i < 0 || i >= this.scenes.length) return;
+    this.ensureScene(i);
+
+    if (State.isOutput) {
+      this.hardCut(i);
+      return;
+    }
+
+    if (i === State.curScene) {
+      this.applyScenePalette(i);
+      return;
+    }
+
+    const beats = TRANSITION_BEATS[State.transition] ?? 0;
+    if (immediate || beats <= 0 || this.scenes.length < 2) {
+      this.hardCut(i);
+      this.applyScenePalette(i);
+      return;
+    }
+
+    // Transición A -> B cuantizada en beats. La salida sigue el crossfade que
+    // el control envía por OutputSync.
+    State.sceneA = State.curScene;
+    State.sceneB = i;
+    State.curScene = i;
+    State.crossfade = 0;
+    State.mixAnimating = true;
+    this.transition = { active: true, progress: 0, beats };
+    this.applyScenePalette(i);
+  }
+
+  // --- Mezclador manual A/B -------------------------------------------------
+
+  selectB(idx) {
+    const i = Math.trunc(idx);
+    if (!Number.isInteger(i) || i < 0 || i >= this.scenes.length) return false;
+    if (State.isOutput) return false;
+    this.ensureScene(i);
+    this.transition.active = false;
+    State.mixAnimating = false;
+    State.sceneB = i;
+    return true;
+  }
+
+  setManualCrossfade(value) {
+    if (State.isOutput) return;
+    const v = clamp01(+value || 0);
+    if (State.sceneB < 0) {
+      const next = (State.sceneA + 1) % this.scenes.length;
+      if (next === State.sceneA) return;
+      State.sceneB = next;
+      this.ensureScene(next);
+    }
+    this.transition.active = false;
+    State.mixAnimating = false;
+    State.crossfade = v;
+  }
+
+  swapMix() {
+    if (State.isOutput || State.sceneB < 0) return false;
+    const a = State.sceneA;
+    State.sceneA = State.sceneB;
+    State.sceneB = a;
+    State.curScene = State.sceneA;
+    State.crossfade = 1 - State.crossfade;
+    this.ensureScene(State.sceneA);
+    this.ensureScene(State.sceneB);
+    this.transition.active = false;
+    State.mixAnimating = false;
+    this.applyScenePalette(State.curScene);
+    return true;
+  }
+
+  resetMixer() {
+    this.hardCut(State.curScene);
+  }
+
+  // Aplica el estado de mezcla que llega de la ventana de control.
+  applyRemoteMix(a, b, crossfade) {
+    const sa = Math.trunc(a);
+    const sb = Math.trunc(b);
+    if (!Number.isInteger(sa) || sa < 0 || sa >= this.scenes.length) return;
+    if (sb !== -1 && (!Number.isInteger(sb) || sb < 0 || sb >= this.scenes.length)) return;
+    this.ensureScene(sa);
+    if (sb >= 0) this.ensureScene(sb);
+    State.sceneA = sa;
+    State.sceneB = sb;
+    State.crossfade = sb >= 0 ? clamp01(+crossfade || 0) : 0;
+    State.mixAnimating = false;
+    this.transition.active = false;
+  }
+
+  // --- Calidad y FX ---------------------------------------------------------
+
   applyQuality() {
     this.camera.aspect = innerWidth / innerHeight;
     this.camera.updateProjectionMatrix();
-    const pr = Math.min(devicePixelRatio, 2) * State.quality;
+    if (!State.autoQuality) {
+      this.adaptive.scale = 1;
+      this.adaptive.bloomOff = false;
+      this.adaptive.fastStreak = 0;
+    }
+    State.renderScale = this.adaptive.scale;
+    const scale = State.autoQuality ? this.adaptive.scale : 1;
+    let pr = Math.min(devicePixelRatio, 2) * State.quality * scale;
+    // Tope de píxeles efectivos: evita renderizar 4K con DPR 2 (~8K real).
+    const maxPixels = 2560 * 1440;
+    const pixels = innerWidth * innerHeight * pr * pr;
+    if (pixels > maxPixels) pr *= Math.sqrt(maxPixels / pixels);
+    pr = Math.max(0.35, pr);
     this.renderer.setPixelRatio(pr);
     if (this.composer.setPixelRatio) this.composer.setPixelRatio(pr);
     this.renderer.setSize(innerWidth, innerHeight);
     this.composer.setSize(innerWidth, innerHeight);
+
+    this.renderer.getDrawingBufferSize(this._drawSize);
+    const w = Math.max(1, Math.floor(this._drawSize.x));
+    const h = Math.max(1, Math.floor(this._drawSize.y));
+    this.rtA.setSize(w, h);
+    this.rtB.setSize(w, h);
+    this.pixelatePass.uniforms.uRes.value.set(w, h);
+
+    const bloomAllowed = !(State.autoQuality && this.adaptive.bloomOff);
+    if (this.bloomPass) this.bloomPass.enabled = bloomAllowed;
+  }
+
+  resetAdaptive() {
+    const a = this.adaptive;
+    a.scale = 1;
+    a.bloomOff = false;
+    a.fastStreak = 0;
+    a.ms = 0;
+    a.frames = 0;
+    a.timer = 0;
+    this.applyQuality();
+  }
+
+  updateAdaptive() {
+    const a = this.adaptive;
+    const avg = a.ms / Math.max(1, a.frames);
+    a.ms = 0;
+    a.frames = 0;
+    a.timer = 0;
+    if (!State.autoQuality) return;
+
+    const target = 1000 / (State.fpsCap || 60);
+    let changed = false;
+    if (avg > target * 1.25) {
+      a.fastStreak = 0;
+      if (a.scale > 0.6) {
+        a.scale = Math.max(0.6, Math.round((a.scale - 0.1) * 10) / 10);
+        changed = true;
+      } else if (!a.bloomOff && avg > target * 1.35) {
+        a.bloomOff = true;
+        changed = true;
+      }
+    } else if (avg < target * 0.78) {
+      a.fastStreak++;
+      if (a.fastStreak >= 2) {
+        a.fastStreak = 0;
+        if (a.bloomOff) {
+          a.bloomOff = false;
+          changed = true;
+        } else if (a.scale < 1) {
+          a.scale = Math.min(1, Math.round((a.scale + 0.1) * 10) / 10);
+          changed = true;
+        }
+      }
+    } else {
+      a.fastStreak = 0;
+    }
+
+    if (changed) this.applyQuality();
+    else State.renderScale = a.scale;
+  }
+
+  updateTransition(dt) {
+    if (State.isOutput || !this.transition.active) return;
+    const tr = this.transition;
+    const beatsPerSec = (State.bpm > 0 ? State.bpm : 124) / 60;
+    tr.progress = Math.min(1, tr.progress + (dt * beatsPerSec) / Math.max(0.01, tr.beats));
+    const p = tr.progress;
+    State.crossfade = p * p * (3 - 2 * p);
+    if (tr.progress >= 1) {
+      State.sceneA = State.sceneB >= 0 ? State.sceneB : State.sceneA;
+      State.sceneB = -1;
+      State.crossfade = 0;
+      State.mixAnimating = false;
+      tr.active = false;
+      tr.progress = 0;
+    }
+  }
+
+  updateRack(time) {
+    const fx = State.fx;
+    const on = {
+      feedback: fx.feedback > 0.01,
+      kaleido: fx.kaleido > 0.01,
+      mirror: fx.mirror > 0.01,
+      pixelate: fx.pixelate > 0.01,
+      zoomBlur: fx.zoomBlur > 0.01,
+      strobe: fx.strobe > 0.01
+    };
+
+    if (!on.feedback && this._feedbackWasOn) this.feedbackPass.resetHistory();
+    this._feedbackWasOn = on.feedback;
+
+    this.feedbackPass.enabled = on.feedback;
+    this.feedbackPass.uniforms.uAmt.value = fx.feedback;
+    this.kaleidoPass.enabled = on.kaleido;
+    this.kaleidoPass.uniforms.uAmt.value = fx.kaleido;
+    this.kaleidoPass.uniforms.uSeg.value = 6;
+    this.mirrorPass.enabled = on.mirror;
+    this.mirrorPass.uniforms.uAmt.value = fx.mirror;
+    this.pixelatePass.enabled = on.pixelate;
+    this.pixelatePass.uniforms.uAmt.value = fx.pixelate;
+    this.zoomBlurPass.enabled = on.zoomBlur;
+    this.zoomBlurPass.uniforms.uAmt.value = fx.zoomBlur;
+    this.strobePass.enabled = on.strobe;
+    this.strobePass.uniforms.uAmt.value = fx.strobe;
+    const beatPulse = Math.pow(Math.max(0, 1 - State.beatPhase * 3.5), 2);
+    this.strobePass.uniforms.uPulse.value = beatPulse;
+  }
+
+  updateCamera(scene, analyzer) {
+    const { swayX, swayY, zoom } = analyzer.springs;
+    this.camera.position.set(
+      scene.camBase.x + swayX.pos,
+      scene.camBase.y + swayY.pos,
+      scene.camBase.z
+    );
+    this.camera.lookAt(scene.camLook);
+    this.camera.fov = Math.max(35, Math.min(85, 60 - zoom.pos));
+    this.camera.updateProjectionMatrix();
+  }
+
+  renderScene(index, target, analyzer) {
+    const scene = this.scenes[index];
+    this.updateCamera(scene, analyzer);
+    this.renderer.setRenderTarget(target);
+    this.renderer.clear();
+    this.renderer.render(this.sceneNodes[index], this.camera);
+    this.renderer.setRenderTarget(null);
   }
 
   render(dt, time, analyzer) {
     if (this.contextLost) return;
-    const active = this.scenes[State.curScene];
+    const active = this.scenes[State.sceneA];
     if (!active) return;
+
+    // Medición para la resolución adaptativa (ignora saltos de pestaña oculta).
+    const nowMs = performance.now();
+    if (this._lastFrame) {
+      const frameMs = nowMs - this._lastFrame;
+      if (frameMs > 0 && frameMs < 250) {
+        const a = this.adaptive;
+        a.ms += frameMs;
+        a.frames++;
+        a.timer += frameMs;
+        if (a.timer >= 2000) this.updateAdaptive();
+      }
+    }
+    this._lastFrame = nowMs;
+
     const pixelRatio = this.renderer.getPixelRatio();
-    active.update({ dt, time, analyzer, state: State, pixelRatio });
+    const ctx = { dt, time, analyzer, state: State, pixelRatio };
+    active.update(ctx);
+    const bIdx = State.sceneB;
+    const sceneB = bIdx >= 0 && bIdx !== State.sceneA ? this.scenes[bIdx] : null;
+    if (sceneB) sceneB.update(ctx);
     analyzer.trig = false;
 
-    const { swayX, swayY, zoom } = analyzer.springs;
-    this.camera.position.set(
-      active.camBase.x + swayX.pos,
-      active.camBase.y + swayY.pos,
-      active.camBase.z
-    );
-    this.camera.lookAt(active.camLook);
-    this.camera.fov = Math.max(35, Math.min(85, 60 - zoom.pos));
-    this.camera.updateProjectionMatrix();
+    this.renderScene(State.sceneA, this.rtA, analyzer);
+    if (sceneB) this.renderScene(bIdx, this.rtB, analyzer);
+
+    // Mezcla A/B
+    const useB = !!sceneB;
+    this.mixPass.uniforms.tA.value = this.rtA.texture;
+    this.mixPass.uniforms.tB.value = useB ? this.rtB.texture : this.rtA.texture;
+    this.mixPass.uniforms.uMix.value = useB ? State.crossfade : 0;
+    this.mixPass.uniforms.uMode.value = MIX_MODE_INDEX[State.transitionMode] ?? 0;
 
     // Bloom controlado para mantener contraste y saturación limpia
     this.bloomPass.strength = State.bloomBase + analyzer.kick * 0.35 + analyzer.tension * 0.18;
+    this.bloomPass.enabled = !(State.autoQuality && this.adaptive.bloomOff);
+
+    this.updateRack(time);
+
+    this.rgbSplitPass.uniforms.uAb.value = 0.18 + analyzer.kick * 1.15 + analyzer.hat * 0.35;
+    this.rgbSplitPass.uniforms.uAmt.value = State.abAmount;
     this.finalPass.uniforms.uT.value = time;
-    this.finalPass.uniforms.uAb.value = 0.18 + analyzer.kick * 1.15 + analyzer.hat * 0.35;
-    this.finalPass.uniforms.uAmt.value = State.abAmount;
 
     this.composer.render();
   }

@@ -24,11 +24,21 @@ Abrí `http://localhost:5173`.
 | `npm run build` | Build normal en `dist/` (se puede abrir `dist/index.html` o servirlo). |
 | `npm run build:single` | Build de un solo archivo HTML en `dist/` (ideal para llevar a otra máquina). |
 | `npm run preview` | Sirve el build para probarlo. |
-| `npm test` | Tests de configuración, presets, estado y resortes. |
+| `npm test` | Tests de configuración, presets, estado, resortes, tempo, scheduler, mezclador, moduladores, proyectos y MIDI. |
 
 ## Ajustes y presets
 
-Toda la configuración de movimiento está en un solo lugar: la pestaña **Ajustes**.
+El panel abre en **Escenas**. Arriba tenés **Salida**, **Ajustes** y los indicadores de audio, BPM y FPS. Tocá el estado de audio para elegir una entrada. Abajo siempre quedan **Flash**, **Blackout** y **Reset**. Usá **−** para minimizar el panel o `H` para ocultarlo por completo.
+
+| Pestaña | Qué controla |
+|---|---|
+| **Escenas** | Las 11 escenas, tempo, transiciones, mezclador A/B, modo automático y modelos 3D. |
+| **Estilo** | Presets, paleta, movimiento, color, respuesta al audio y cámara. |
+| **FX** | Rack de efectos, bloom, aberración, inversión de colores y moduladores. |
+| **Texto** | Contenido, visibilidad, rebote, estilo, posición, movimiento y logo. |
+| **Show** | Proyectos JSON, autosave, snapshots y playlist. |
+
+En **Ajustes** están la entrada de audio, la resolución, el límite de FPS, MIDI y la lista de atajos.
 
 ### Presets rápidos
 
@@ -42,19 +52,9 @@ Toda la configuración de movimiento está en un solo lugar: la pestaña **Ajust
 
 Los presets sólo cambian sensibilidad, velocidad, movimiento, golpe, turbulencia, tamaño de partículas, bloom y aberración cromática. **No cambian la escena ni la paleta.** Si después movés un control a mano, el preset pasa a **Custom**.
 
-Los controles rápidos de la pestaña Ajustes son: sensibilidad, fuerza del golpe, velocidad global, reacción al movimiento, turbulencia, tamaño de partículas, bloom y aberración cromática.
+En **Estilo** podés ajustar sensibilidad, fuerza del golpe, velocidad, reacción al movimiento, turbulencia y tamaño de partículas. Desplegá **Color**, **Respuesta al audio** o **Cámara** para afinar cada grupo.
 
-### Ajustes avanzados
-
-La pestaña **Avanzado** agrupa el resto:
-
-- **Reactividad al audio**: ataque, caída, umbral y decaimiento del golpe.
-- **Movimiento**: resorte de zoom, inercia de cámara.
-- **Color y AUTO**: paleta, rotación de matiz, saturación, ciclo automático y frecuencia de AUTO.
-- **Efectos y rendimiento**: bloom, aberración, resolución de render y límite de FPS.
-- **MIDI**: conexión y MIDI Learn.
-
-Los ajustes se guardan en `localStorage` (`pulsevj_settings_v1`) al mover un control, al aplicar un preset, con **💾 Guardar ajustes** y al cerrar la página. **♻️ Restablecer** vuelve a los valores de fábrica.
+Los ajustes se guardan en `localStorage` (`pulsevj_settings_v1`) al mover un control, al aplicar un preset, con **Guardar ajustes** y al cerrar la página. **Restablecer** vuelve a los valores de fábrica.
 
 ## Texto y logo
 
@@ -104,6 +104,8 @@ Todos provienen de [NASA 3D Resources](https://github.com/nasa/NASA-3D-Resources
 
 En la pestaña **Escenas** podés elegir cuál se muestra. También podés cargar tu propio **.glb** (recomendado) desde el HUD: se aplica en la vista previa y se envía a la ventana de salida. En `npm run build:single` los modelos se incrustan en el HTML final.
 
+La escena **11. Casa Nocturna GPU** usa el modelo procedural `src/models/CornerHouse3D.js` (casa de esquina con vereda, tapial, garage y rejas). Es una noche de fiesta: cielo estrellado con luna y nebulosa, ventanas cálidas que laten con el audio, farol de calle con cono de luz, luciérnagas, asfalto húmedo con reflejos y **fuegos artificiales** que se disparan con kicks/snares (y también en automático cuando no hay música).
+
 ### Fuentes y bibliotecas recomendadas
 
 | Recurso | Licencia | Uso |
@@ -126,45 +128,117 @@ En la pestaña **Escenas** podés elegir cuál se muestra. También podés carga
 
 Si no hay audio activo, el motor genera un patrón de demostración para que las escenas sigan en movimiento.
 
+## Escenas 8 y 9
+
+- **8 · Anyma Titan**: en tempo automático, el titán alterna puños con los ataques de graves. Con tap, MIDI o tempo de proyecto sigue el reloj musical. El brazo se prepara al final del tiempo anterior y el vidrio se rompe en el cuadro del impacto. Durante la subida abre las manos.
+- **9 · Dune Worm**: el gusano emerge de dunas iridiscentes frente a un eclipse. Los graves abren las fauces, el bombo dispara embates y la tensión intensifica las visiones de la especia. Para ver la composición original usá la paleta por escena y desactivá Espejo y Kaleido.
+
 ## Ventana de salida / proyector
 
-1. Abrí **Ajustes → 📺 Salida / proyector**.
+1. Pulsá **Salida ↗** en la cabecera.
 2. Arrastrá la ventana al proyector y hacé **doble clic** para pantalla completa.
 3. La ventana de control puede ocultar la vista previa para ahorrar GPU.
 
-La salida recibe análisis de audio, paleta, parámetros, escena, texto (con su color resuelto), movimiento y logo por `postMessage` desde la ventana de control. También comparte el tiempo de animación (`flowTime`) para que las dos ventanas tengan la misma fase.
+La salida recibe análisis de audio, paleta, parámetros, escena, mezclador A/B, rack FX, texto (con su color resuelto), movimiento y logo por `postMessage` desde la ventana de control. También comparte el tiempo de animación (`flowTime`) y la fase de beat para que las dos ventanas tengan la misma fase.
 
 ## Atajos
 
 | Tecla | Acción |
 |---|---|
 | `H` | Ocultar/mostrar HUD |
-| `1`–`9` | Cambiar de escena |
-| `0` | Ir a la escena 10 (NASA Fleet) |
+| `1`–`9` | Encolar escena 1–9 (sigue la cuantización) |
+| `0` | Encolar escena 10 (NASA Fleet) |
+| `Q` | Encolar escena 11 (Casa Nocturna) |
+| `Shift` + escena | Cambio inmediato sin esperar la cuantización |
+| `T` | Tap tempo (marcá el pulso 3 veces o más) |
+| `B` | Blackout (pantalla negra en control y salida) |
+| `Esc` | Reset seguro: quita blackout, vuelve al preset Club, texto visible, sin invertir y limpia la cola |
 | `A` | Activar/desactivar modo AUTO |
+| `X` | Auto-transición a la escena siguiente (con la transición elegida) |
 | `Espacio` | Flash (mantener) |
 | `F` | Pantalla completa |
+| `Alt` + `1`–`4` | Cargar snapshot 1–4 con transición suave |
+| `Alt+Shift` + `1`–`4` | Guardar snapshot 1–4 |
+
+## Tempo, cuantización y calidad adaptativa
+
+- **Tempo**: en modo demo el reloj corre a 124 BPM; con audio activo el BPM se estima a partir de los kicks y se va afinando con confianza. **Tap tempo** (`T` o botón en Escenas) y **MIDI clock** (`0xF8`/`0xFA`/`0xFB`/`0xFC`, 24 ppqn) fijan el BPM manualmente; al dejar de recibir reloj MIDI o pulsar **BPM automático** se vuelve al modo automático. El BPM y la fase de beat se comparten con la ventana de salida.
+- **Lanzamiento de escenas**: el selector *Cambio de escena* ofrece `Inmediato`, `1/4 de compás`, `1/2 compás`, `1 compás` y `4 compases`. La escena pedida queda encolada (botón en ámbar con cuenta regresiva) y se aplica en el próximo punto; `Shift` + botón/tecla cambia al instante. El modo AUTO cambia de escena en compases completos (o en un drop) y la duración en segundos se redondea a compases de 4/4.
+- **Resolución adaptativa**: activada por defecto. El motor mide el tiempo de frame (ventana de ~2 s) y baja el `renderScale` de 100% a 60% en pasos de 10%; si aún no alcanza el objetivo de FPS apaga el bloom, y recupera cuando sobra margen. El objetivo es `fpsCap` o 60 FPS y hay un tope de ~2560×1440 de píxeles efectivos. Se puede prender/apagar desde **Ajustes → Resolución adaptativa**.
+- **Blackout / reset**: `B` tapa control y salida con un overlay negro sincronizado; `Esc` aplica el preset Club, limpia la cola, apaga flash/inversión/blackout, muestra el HUD y el texto.
+
+## Mezclador A/B, FX, moduladores y proyectos
+
+### Mezclador A/B y transiciones (pestaña **Escenas**)
+
+Cada escena se renderiza en su propio render target y se mezclan A y B al vuelo; la mezcla y el rack de FX se sincronizan con la ventana de salida.
+
+- **Crossfader A/B** (0–1): con B en `—` elegí una escena B o mové el fader (toma la escena siguiente). **⇄ Invertir A/B** intercambia capas y **↺ Cortar a A** vuelve a una sola escena.
+- **Transición** para cambios de escena y `X`: `Corte inmediato`, `1 tiempo`, `2 tiempos` o `1 compás` (los cambios se cuantizan según el selector de Escenas).
+- **Modo de mezcla**: `Crossfade`, `Aditivo`, `Screen` o `Luma wipe`. La mezcla viaja a la salida como `mx` (`[A, B, crossfade, modo]`).
+
+### Rack de FX
+
+Cada efecto tiene un botón de encendido y un slider de intensidad 0–1; prenderlo aplica su intensidad por defecto y se puede automatizar por MIDI Learn o moduladores:
+
+| FX | Qué hace |
+|---|---|
+| **Feedback** | Estelas por retroalimentación del cuadro anterior (ping-pong). |
+| **Kaleido** | Simetría polar en espejos. |
+| **Espejo** | Reflejo horizontal simétrico. |
+| **Pixelar** | Bloques de píxeles grandes. |
+| **Zoom blur** | Estela radial hacia el centro. |
+| **Strobe beat** | Destello sincronizado al beat (usar con moderación). |
+
+Los presets básicos también fijan una combinación de FX. El estado `fx` se guarda en ajustes, proyectos y se envía a la salida.
+
+### Moduladores (**FX → Moduladores**)
+
+Rutas que suman un offset (`Cantidad` de −3 a 3) al valor base de parámetros o FX:
+
+- **Fuentes**: `LFO` (seno, triángulo, sierra, cuadrada, aleatoria; velocidad en ciclos por tiempo), `Step` (secuencia de 8 o 16 pasos), `Envolvente` (kick, snare, tensión) y `Beat` (formas sincronizadas al compás).
+- **Curvas** por ruta: lineal, exponencial o suave.
+- **Destinos**: parámetros de audio/movimiento/color, bloom/aberración y claves del rack `fx.*`.
+- Se aplican después del audio y de `AutoDirector`, y cada `Cantidad` admite MIDI Learn (`mod:<id>:amount`). Las rutas se guardan en ajustes y proyectos.
+
+### Proyectos, snapshots y playlist (pestaña **Show**)
+
+- **Proyecto**: nombre, escena, BPM, parámetros, paleta, FX, texto, moduladores, playlist y mapa MIDI se serializan con versión (`version: 1`) y se pueden **Exportar JSON** / **Importar JSON**.
+- **Autosave** cada 15 s y al cerrar la página; **Restaurar autosave** recupera el último estado guardado.
+- **Snapshots 1–4**: `Alt+Shift+1..4` guarda y `Alt+1..4` carga con transición suave (aunque la transición esté en corte). También hay botones en Show.
+- **Playlist**: secuencia de escenas con duración en compases (1–64); `Iniciar/Detener`, `Anterior`, `Siguiente`, loop y agregar la escena actual. Avanza al terminar los compases de cada ítem y se puede manejar por MIDI (`48` anterior, `49` iniciar/detener, `50` siguiente).
 
 ## MIDI
 
-- **CC 1–10** mapeados por defecto: sensibilidad, velocidad, golpe, turbulencia, tamaño, matiz, bloom, aberración, movimiento y saturación.
-- **Pads 36–45**: escenas 1–9 y flash (el pad 43).
-- **MIDI Learn**: activá `🎯 MIDI Learn`, tocá un control del HUD y después mové una perilla o pad. Un pad también puede quedar asignado a un parámetro.
-- El mapa se guarda en `localStorage` (`pulsevj_midi_map`).
+- **CC 1–11** mapeados por defecto: sensibilidad, velocidad, golpe, turbulencia, tamaño, matiz, bloom, aberración, movimiento, saturación y crossfader A/B.
+- **CC 20–25**: intensidad del rack FX (feedback, kaleido, espejo, pixelar, zoom blur, strobe).
+- **Pads 36–47**: escenas 1–11 y flash (el pad 43); **48–51**: playlist anterior, play/pausa, siguiente y auto-transición; **52–55**: cargar snapshots 1–4; **56–59**: guardar snapshots 1–4.
+- **MIDI avanzado**:
+  - **Encoders relativos** (`twos` complemento a dos o `binary` centrado en 64).
+  - **Pickup/takeover** opcional: el control espera hasta cruzar el valor actual antes de saltar.
+  - **Bancos/páginas** de mapa (4), cambiables desde el HUD o por MIDI.
+  - **14 bits y NRPN** (`CC 99/98/6/38`) para controles finos.
+  - **Feedback de salida**: `sendCC`/`sendNote` reflejan estados en LEDs/pads de las salidas MIDI.
+  - **Acciones**: snapshots, playlist, transición siguiente, bancos y FX además de parámetros.
+- **MIDI clock** (24 ppqn) sincroniza el BPM y la fase de beat.
+- **MIDI Learn**: activá `🎯 MIDI Learn`, tocá un control del HUD (incluye sliders de FX, crossfader, moduladores y parámetros) y mové una perilla o pad. Un pad también puede quedar asignado a un parámetro.
+- El mapa se guarda en `localStorage` (`pulsevj_midi_map`) y viaja dentro de los proyectos/snapshots.
 
 ## Estructura
 
 ```
 src/
-  audio/      Captura, análisis espectral y resortes físicos
+  audio/      Captura, análisis espectral, tempo (TempoTracker) y resortes físicos
   assets/     Modelos GLB incluidos (NASA 3D Resources)
   config/     Registro de parámetros, presets, MIDI, texto y catálogo de modelos
-  core/       Engine (Three.js), State, Settings, OutputSync, AutoDirector
-  input/      Controlador MIDI
-  scenes/     Diez escenas GPU sobre BaseScene
+  core/       Engine (Three.js), Passes, State, Settings, OutputSync, AutoDirector, SceneScheduler, Modulators, Playlist, Project
+  input/      Controlador MIDI (notas, CC, relativos, NRPN, bancos, feedback y reloj)
+  lib/        DRACOLoader aligerado y decoder WASM para glTF
+  models/     Modelos procedurales (casa de esquina, Anyma Titan y Dune Worm)
+  scenes/     Once escenas GPU sobre BaseScene
   shaders/    Ruido y curl noise compartidos
   ui/         HUD y movimiento compartido del overlay de texto
-test/         Tests de configuración, estado, texto y física
+test/         Tests de configuración, estado, texto, física, tempo, scheduler, mezclador, moduladores, proyectos y MIDI
 ```
 
 ## Notas de rendimiento

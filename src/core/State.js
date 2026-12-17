@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { defaultParams } from '../config/settings.js';
+import { defaultParams, defaultFxRack } from '../config/settings.js';
 import { DEFAULT_TEXT } from '../config/text.js';
 
 export const PALETTES = {
@@ -15,9 +15,10 @@ export const PALETTES = {
   anyma: ['#04060d', '#6e8499', '#00e5ff', '#ffffff'],
   arrakis: ['#050914', '#c07a3c', '#ffd9a0', '#8fd4e6'],
   orbital: ['#030816', '#3b6ea8', '#7df9ff', '#ffd166'],
+  fuegos: ['#040616', '#27356e', '#ffb347', '#ff5fa2'],
 };
 
-export const SCENE_PALETTES = ['neon', 'cyber', 'oceano', 'atardecer', 'fuego', 'synthwave', 'cyber', 'anyma', 'arrakis', 'orbital'];
+export const SCENE_PALETTES = ['neon', 'cyber', 'oceano', 'atardecer', 'fuego', 'synthwave', 'cyber', 'anyma', 'arrakis', 'orbital', 'fuegos'];
 
 export const State = {
   isOutput: typeof location !== 'undefined' && location.hash === '#output',
@@ -38,6 +39,38 @@ export const State = {
   preset: 'custom',
   // Tiempo compartido entre control y salida para que ambas ventanas tengan la misma fase.
   flowTime: 0,
+
+  // Tempo y fase de beat (compartidos entre control y salida).
+  bpm: 124,
+  bpmSource: 'auto',
+  beatPhase: 0,
+  barPhase: 0,
+  beatCount: 0,
+
+  // Lanzamiento de escenas: 'cut' | '1/4' | '1/2' | 'bar' | '4bar'
+  quantize: 'bar',
+
+  // Seguridad en vivo y rendimiento adaptativo (renderScale es local de cada ventana).
+  blackout: false,
+  autoQuality: true,
+  renderScale: 1,
+
+  // Mezclador A/B: sceneA es la escena principal, sceneB la capa entrante.
+  // crossfade 0 = sólo A, 1 = sólo B. mixAnimating indica una transición en curso.
+  sceneA: 0,
+  sceneB: -1,
+  crossfade: 0,
+  mixAnimating: false,
+  transition: '1beat',
+  transitionMode: 'fade',
+
+  // Rack de efectos en vivo (0 = apagado, 0..1 = intensidad).
+  fx: defaultFxRack(),
+
+  // Moduladores (rutas serializables) y playlist del show.
+  modulators: [],
+  playlist: { items: [], loop: true },
+  projectName: 'PulseVJ Show',
 
   // Escena NASA Fleet: modelo incluido activo (-1 = modelo propio cargado por el usuario).
   modelIndex: 0,

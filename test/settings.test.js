@@ -23,6 +23,8 @@ test('resetSettings vuelve a los valores de fábrica', () => {
   State.bloomBase = 2;
   State.abAmount = 2;
   State.fpsCap = 30;
+  State.quantize = '4bar';
+  State.autoQuality = false;
 
   resetSettings();
 
@@ -35,4 +37,7 @@ test('resetSettings vuelve a los valores de fábrica', () => {
   assert.equal(State.fpsCap, 60);
   assert.equal(State.quality, 1);
   assert.equal(State.preset, 'custom');
+  assert.equal(State.quantize, 'bar');
+  assert.equal(State.autoQuality, true);
+  assert.equal(State.blackout, false);
 });

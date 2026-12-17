@@ -1,10 +1,17 @@
 import { State, PALETTES, SCENE_PALETTES } from './State.js';
+import { QUANTIZE_BEATS } from './SceneScheduler.js';
+import { baseControls, sanitizeRoutes } from './Modulators.js';
+import { sanitizePlaylist } from './Playlist.js';
 import {
   STORAGE_KEY,
   PARAM_DEFS,
   FX_DEFS,
+  FX_RACK,
   PRESETS,
-  defaultParams
+  TRANSITION_BEATS,
+  TRANSITION_MODES,
+  defaultParams,
+  defaultFxRack
 } from '../config/settings.js';
 import {
   DEFAULT_TEXT,
@@ -52,6 +59,13 @@ export function applyPreset(id) {
   if (preset.fpsCap != null && fpsValues().includes(+preset.fpsCap)) {
     State.fpsCap = +preset.fpsCap;
   }
+  if (preset.fx && typeof preset.fx === 'object') {
+    const fx = defaultFxRack();
+    for (const def of FX_RACK) {
+      if (Number.isFinite(+preset.fx[def.key])) fx[def.key] = clamp(+preset.fx[def.key], 0, 1);
+    }
+    State.fx = fx;
+  }
 
   State.preset = id;
   saveSettings();
@@ -71,6 +85,19 @@ export function resetSettings() {
   State.autoScenes = false;
   State.autoPalette = null;
   State.paletteMode = 'auto';
+  State.quantize = 'bar';
+  State.autoQuality = true;
+  State.renderScale = 1;
+  State.blackout = false;
+  State.transition = '1beat';
+  State.transitionMode = 'fade';
+  State.crossfade = 0;
+  State.sceneB = -1;
+  State.mixAnimating = false;
+  State.fx = defaultFxRack();
+  State.modulators = [];
+  State.playlist = { items: [], loop: true };
+  State.projectName = 'PulseVJ Show';
   State.setPalette(SCENE_PALETTES[State.curScene] || 'oceano');
 
   // El contenido se conserva; el estilo vuelve a fábrica.
@@ -92,13 +119,18 @@ export function saveSettings() {
   try {
     const data = {
       v: 1,
-      params: { ...State.params },
-      bloomBase: State.bloomBase,
-      abAmount: State.abAmount,
+      ...baseControls(),
       quality: State.quality,
       fpsCap: State.fpsCap,
       paletteMode: State.paletteMode,
       preset: State.preset,
+      quantize: State.quantize,
+      autoQuality: State.autoQuality,
+      transition: State.transition,
+      transitionMode: State.transitionMode,
+      projectName: State.projectName,
+      modulators: State.modulators,
+      playlist: State.playlist,
       modelIndex: State.modelIndex >= 0 ? State.modelIndex : 0,
       text: {
         content: State.textContent,
@@ -157,6 +189,28 @@ export function loadSettings() {
     }
 
     if (data.preset === 'custom' || PRESETS[data.preset]) State.preset = data.preset;
+    if (Object.prototype.hasOwnProperty.call(QUANTIZE_BEATS, data.quantize)) State.quantize = data.quantize;
+    if (typeof data.autoQuality === 'boolean') State.autoQuality = data.autoQuality;
+
+    if (Object.prototype.hasOwnProperty.call(TRANSITION_BEATS, data.transition)) State.transition = data.transition;
+    if (TRANSITION_MODES.some(m => m.id === data.transitionMode)) State.transitionMode = data.transitionMode;
+    if (typeof data.projectName === 'string' && data.projectName.trim()) {
+      State.projectName = data.projectName.trim().slice(0, 60);
+    }
+
+    if (data.fx && typeof data.fx === 'object') {
+      const fx = defaultFxRack();
+      for (const def of FX_RACK) {
+        if (typeof data.fx[def.key] === 'number' && Number.isFinite(data.fx[def.key])) {
+          fx[def.key] = clamp(data.fx[def.key], 0, 1);
+        }
+      }
+      State.fx = fx;
+    }
+    if (Array.isArray(data.modulators)) State.modulators = sanitizeRoutes(data.modulators);
+    if (data.playlist && typeof data.playlist === 'object') {
+      State.playlist = sanitizePlaylist(data.playlist);
+    }
 
     if (Number.isInteger(data.modelIndex) && data.modelIndex >= 0) {
       State.modelIndex = Math.min(data.modelIndex, 9);

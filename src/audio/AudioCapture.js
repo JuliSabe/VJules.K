@@ -34,7 +34,7 @@ export class AudioCapture {
     this.freqData = null;
     this.timeData = null;
     this.sourceLabel = '';
-    this.onStatus?.('DEMO 124 BPM', '#667');
+    this.onStatus?.('DEMO', '#667');
   }
 
   async initStream(stream, label) {

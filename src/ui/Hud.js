@@ -1,7 +1,34 @@
 import { State, PALETTES } from '../core/State.js';
-import { PARAM_DEFS, FX_DEFS, PRESETS, QUICK_KEYS, ALL_BY_KEY } from '../config/settings.js';
+import {
+  PARAM_DEFS,
+  FX_RACK,
+  PRESETS,
+  ALL_BY_KEY,
+  TRANSITION_OPTIONS,
+  TRANSITION_MODES
+} from '../config/settings.js';
 import { TEXT_FONTS, TEXT_MOTIONS, TEXT_POSITIONS } from '../config/text.js';
 import { MODELS, MODEL_LICENSE } from '../config/models.js';
+import { QUANTIZE_OPTIONS } from '../core/SceneScheduler.js';
+import {
+  MOD_SOURCES,
+  MOD_SHAPES,
+  MOD_ENVELOPES,
+  MOD_BEAT_SHAPES,
+  MOD_CURVES,
+  MOD_TARGETS
+} from '../core/Modulators.js';
+import {
+  serializeProject,
+  applyProject,
+  readSnapshots,
+  saveSnapshot,
+  loadSnapshot,
+  saveAutosave,
+  loadAutosave,
+  downloadProjectFile,
+  readProjectFile
+} from '../core/Project.js';
 import {
   applyPreset,
   resetSettings,
@@ -9,23 +36,48 @@ import {
   saveSettingsSoon
 } from '../core/Settings.js';
 
+const METER_KEYS = ['sub', 'bass', 'lowMid', 'mid', 'highMid', 'air', 'tension'];
+
+const SHAPE_LABELS = {
+  sine: 'Seno',
+  tri: 'Triángulo',
+  saw: 'Diente de sierra',
+  square: 'Cuadrada',
+  random: 'Aleatoria',
+  kick: 'Kick',
+  snare: 'Snare',
+  tension: 'Tensión'
+};
+
 export class Hud {
-  constructor({ capture, engine, outputSync, midi }) {
+  constructor({ capture, engine, outputSync, midi, tempo, scheduler, modulators, playlist }) {
     this.capture = capture;
     this.engine = engine;
     this.outputSync = outputSync;
     this.midi = midi;
+    this.tempo = tempo;
+    this.scheduler = scheduler;
+    this.modulators = modulators;
+    this.playlist = playlist;
     this.hud = document.getElementById('hud');
     this.vjText = document.getElementById('vj-text');
     this.vjImage = document.getElementById('vj-image');
     this.strobe = document.getElementById('strobe-overlay');
+    this.blackoutEl = document.getElementById('blackout-overlay');
     this.learnMode = false;
     this.flashOpacity = 0.6;
     this.meterLast = 0;
     this.meterValues = {};
     this.textColorLast = 0;
     this.textColorHex = '';
+    this.textColorScratch = State.colors[2].clone();
     this.textResizeTimer = null;
+    this.transportLast = 0;
+    this.bpmText = '';
+    this.qualityText = '';
+    this.pendingIdx = -1;
+    this.mixCache = '';
+    this.playlistCache = '';
   }
 
   init() {
@@ -60,7 +112,7 @@ export class Hud {
     const value = kind === 'param' ? State.params[def.key] : State[def.key];
     return `<div class="control-row" data-learn="${def.key}">
       <span>${def.label}: <b data-label="${def.key}">${this.fmt(value)}</b></span>
-      <input type="range" data-kind="${kind}" data-key="${def.key}" min="${def.min}" max="${def.max}" step="${def.step}" value="${value}">
+      <input type="range" aria-label="${def.label}" data-kind="${kind}" data-key="${def.key}" min="${def.min}" max="${def.max}" step="${def.step}" value="${value}">
     </div>`;
   }
 
@@ -74,12 +126,109 @@ export class Hud {
     </div>`;
   }
 
+  fxRackHTML() {
+    return FX_RACK.map(def => {
+      const val = +(State.fx?.[def.key] || 0);
+      return `<div class="fx-row" data-learn="fx.${def.key}">
+        <button class="fx-toggle ${val > 0.001 ? 'active' : ''}" data-fx-toggle="${def.key}" title="${def.hint}">${def.label}</button>
+        <input type="range" aria-label="${def.label}" data-kind="fxrack" data-key="${def.key}" data-learn="fx.${def.key}" min="0" max="1" step="0.01" value="${val}">
+        <b data-fx-label="${def.key}">${this.fmt(val)}</b>
+      </div>`;
+    }).join('');
+  }
+
+  modShapeOptions(source, current) {
+    let list = MOD_SHAPES;
+    if (source === 'envelope') list = MOD_ENVELOPES;
+    else if (source === 'beat') list = MOD_BEAT_SHAPES;
+    else if (source === 'step') list = ['sine'];
+    const options = list.map(s => `<option value="${s}" ${s === current ? 'selected' : ''}>${SHAPE_LABELS[s] || s}</option>`).join('');
+    return source === 'step' ? '' : options;
+  }
+
+  modsHTML() {
+    const routes = this.modulators?.routes || [];
+    if (!routes.length) {
+      return '<div class="hint">Sin rutas. Agregá una para modular parámetros o FX con el tempo.</div>';
+    }
+    return routes.map(route => {
+      const targetOptions = MOD_TARGETS
+        .map(t => `<option value="${t.id}" ${t.id === route.target ? 'selected' : ''}>${t.label}</option>`)
+        .join('');
+      const sourceOptions = MOD_SOURCES
+        .map(s => `<option value="${s.id}" ${s.id === route.source ? 'selected' : ''}>${s.label}</option>`)
+        .join('');
+      const shapeSelect = route.source === 'step'
+        ? ''
+        : `<select data-mod-field="shape" title="Forma">${this.modShapeOptions(route.source, route.shape)}</select>`;
+      const stepsSelect = route.source === 'step'
+        ? `<select data-mod-field="steps" title="Pasos">
+            <option value="8" ${route.steps === 8 ? 'selected' : ''}>8 pasos</option>
+            <option value="16" ${route.steps === 16 ? 'selected' : ''}>16 pasos</option>
+          </select>`
+        : '';
+      const curveOptions = MOD_CURVES
+        .map(c => `<option value="${c}" ${c === route.curve ? 'selected' : ''}>${c}</option>`)
+        .join('');
+      const rateRow = route.source === 'lfo'
+        ? `<div class="control-row"><span>Velocidad (ciclos/tiempo): <b data-mod-label="rate">${this.fmt(route.rate)}</b></span>
+            <input type="range" data-mod-field="rate" min="0.05" max="8" step="0.05" value="${route.rate}">
+          </div>`
+        : '';
+      return `<div class="mod-row ${route.enabled ? '' : 'off'}" data-mod-id="${route.id}">
+        <div class="mod-head">
+          <label class="mod-check"><input type="checkbox" data-mod-field="enabled" ${route.enabled ? 'checked' : ''}> ${route.id}</label>
+          <button class="mini-btn" data-mod-action="remove" title="Eliminar ruta">✕</button>
+        </div>
+        <div class="mod-grid">
+          <select data-mod-field="source" title="Fuente">${sourceOptions}</select>
+          ${shapeSelect}
+          ${stepsSelect}
+          <select data-mod-field="target" title="Destino">${targetOptions}</select>
+          <select data-mod-field="curve" title="Curva">${curveOptions}</select>
+        </div>
+        <div class="control-row" data-learn="mod:${route.id}:amount"><span>Cantidad: <b data-mod-label="amount">${this.fmt(route.amount)}</b></span>
+          <input type="range" data-mod-field="amount" data-learn="mod:${route.id}:amount" min="-3" max="3" step="0.05" value="${route.amount}">
+        </div>
+        ${rateRow}
+      </div>`;
+    }).join('');
+  }
+
+  playlistHTML() {
+    const items = this.playlist?.items || [];
+    if (!items.length) {
+      return '<div class="hint">Playlist vacía. Agregá escenas y ajustá cuántos compases dura cada una.</div>';
+    }
+    return items.map((item, index) => {
+      const sceneOptions = this.engine.scenes
+        .map((s, i) => `<option value="${i}" ${i === item.scene ? 'selected' : ''}>${i + 1}. ${s.name}</option>`)
+        .join('');
+      return `<div class="playlist-row ${this.playlist.index === index ? 'current' : ''}" data-pl-index="${index}">
+        <span class="pl-num">${index + 1}</span>
+        <select aria-label="Escena ${index + 1} de la playlist" data-pl-field="scene">${sceneOptions}</select>
+        <input type="number" aria-label="Compases del ítem ${index + 1}" data-pl-field="bars" min="1" max="64" step="1" value="${item.bars}">
+        <button class="mini-btn" data-pl-action="remove" title="Quitar">✕</button>
+      </div>`;
+    }).join('');
+  }
+
+  snapshotButtonsHTML() {
+    const slots = readSnapshots();
+    return slots.map((slot, i) => {
+      const n = i + 1;
+      const title = slot?.createdAt ? `Guardado: ${new Date(slot.createdAt).toLocaleString()}` : 'Vacío';
+      return `<div class="snapshot-slot">
+        <button data-snapshot-load="${n}" ${slot ? '' : 'disabled'} title="Cargar snapshot ${n} · ${title}">${slot ? 'Cargar' : 'Vacío'} ${n}</button>
+        <button data-snapshot-save="${n}" title="Guardar snapshot ${n}">Guardar ${n}</button>
+      </div>`;
+    }).join('');
+  }
+
   renderHTML() {
     const palOptions = ['<option value="auto">Original por escena</option>']
       .concat(Object.keys(PALETTES).map(k => `<option value="${k}">${k[0].toUpperCase() + k.slice(1)}</option>`))
       .join('');
-
-    const initialText = State.textContent || 'ACID OCEAN';
 
     const fontOptions = TEXT_FONTS
       .map(font => `<option value="${font.value}" ${font.value === State.textFont ? 'selected' : ''}>${font.label}</option>`)
@@ -91,19 +240,13 @@ export class Hud {
       .map(position => `<button data-text-pos="${position.id}" class="${position.id === State.textPosition ? 'active' : ''}">${position.label}</button>`)
       .join('');
 
-    const quickRows = QUICK_KEYS
-      .map(key => {
-        const def = ALL_BY_KEY.get(key);
-        if (!def) return '';
-        return this.sliderHTML(def, key in State.params ? 'param' : 'fx');
-      })
-      .join('');
-
-    const audioRows = PARAM_DEFS.filter(d => d.group === 'audio')
+    const quickRows = PARAM_DEFS.filter(d => d.quick)
       .map(d => this.sliderHTML(d, 'param')).join('');
-    const motionRows = PARAM_DEFS.filter(d => d.group === 'motion')
+    const audioRows = PARAM_DEFS.filter(d => d.group === 'audio' && !d.quick)
       .map(d => this.sliderHTML(d, 'param')).join('');
-    const colorRows = PARAM_DEFS.filter(d => d.group === 'color')
+    const motionRows = PARAM_DEFS.filter(d => d.group === 'motion' && !d.quick)
+      .map(d => this.sliderHTML(d, 'param')).join('');
+    const colorRows = PARAM_DEFS.filter(d => d.group === 'color' && d.key !== 'autoEvery')
       .map(d => this.sliderHTML(d, 'param')).join('');
 
     const bloomDef = ALL_BY_KEY.get('bloomBase');
@@ -111,107 +254,191 @@ export class Hud {
     const qualityDef = ALL_BY_KEY.get('quality');
     const fpsDef = ALL_BY_KEY.get('fpsCap');
 
+    const quantOptions = QUANTIZE_OPTIONS
+      .map(q => `<option value="${q.id}" ${q.id === State.quantize ? 'selected' : ''}>${q.label}</option>`)
+      .join('');
+    const transitionOptions = TRANSITION_OPTIONS
+      .map(t => `<option value="${t.id}" ${t.id === State.transition ? 'selected' : ''}>${t.label}</option>`)
+      .join('');
+    const transitionModeOptions = TRANSITION_MODES
+      .map(m => `<option value="${m.id}" ${m.id === State.transitionMode ? 'selected' : ''}>${m.label}</option>`)
+      .join('');
+    const mixSceneOptionsA = this.engine.scenes
+      .map((s, i) => `<option value="${i}" ${i === State.sceneA ? 'selected' : ''}>${i + 1}. ${s.name}</option>`)
+      .join('');
+    const mixSceneOptionsB = `<option value="-1" ${State.sceneB < 0 ? 'selected' : ''}>—</option>` +
+      this.engine.scenes
+        .map((s, i) => `<option value="${i}" ${i === State.sceneB ? 'selected' : ''}>${i + 1}. ${s.name}</option>`)
+        .join('');
+
     this.hud.innerHTML = `
-      <h2>PulseVJ v3 <span id="audio-status" style="font-size:.65rem;color:#667">DEMO 124 BPM</span><span id="fps-meter" style="font-size:.6rem;color:#7a85a8">-- FPS</span></h2>
-
-      <div class="btn-grid">
-        <button id="btn-audio-win" style="color:#00ffcc;border-color:#00aa88">💻 Audio Windows</button>
-        <button id="btn-audio-mic">🎙️ Mic / Dispositivo</button>
-        <button id="btn-audio-stop">⏹️ Detener audio</button>
-      </div>
-      <select id="dev-select"><option value="">Dispositivo por defecto</option></select>
-
-      <div class="btn-grid">
-        <button id="btn-out" style="color:#00ffcc;border-color:#00aa88">📺 Salida / proyector</button>
-        <button id="btn-prev" style="display:none">👁️ Vista previa: OFF</button>
-      </div>
-
-      <div class="spectrum-bars">
+      <header class="console-head">
+        <h2><svg viewBox="0 0 32 24" aria-hidden="true"><path d="M1 12h6l4-9 5 18 5-15 3 6h7"/></svg>Pulse<span>VJ</span></h2>
+        <button id="btn-out" title="Abrir salida para proyector">Salida ↗</button>
+        <button data-tab="tab-adv" title="Audio, rendimiento y MIDI">Ajustes</button>
+        <button id="btn-hide-panel" aria-label="Ocultar panel" title="Ocultar panel (H)">−</button>
+      </header>
+      <div class="console-status">
+        <button data-tab="tab-adv" title="Elegir entrada de audio">Audio · <span id="audio-status">DEMO</span></button>
+        <div class="spectrum-bars" aria-hidden="true">
         ${['sub', 'bass', 'lowMid', 'mid', 'highMid', 'air', 'tension'].map(k => `
           <div class="spec-col"><div class="spec-track"><div class="spec-fill" id="bar-${k}"></div></div><span class="spec-lbl">${k === 'tension' ? 'ten' : k.slice(0, 3)}</span></div>
         `).join('')}
+        </div>
+        <span id="bpm-meter">124 BPM</span><span id="fps-meter">-- FPS</span>
       </div>
-
-      <div class="tabs">
-        <button class="tab-btn active" data-tab="tab-basic">Ajustes</button>
-        <button class="tab-btn" data-tab="tab-scenes">Escenas</button>
-        <button class="tab-btn" data-tab="tab-adv">Avanzado</button>
+      <button id="btn-prev" style="display:none">Vista previa: OFF</button>
+      <nav class="tabs" aria-label="Panel de control">
+        <button class="tab-btn active" data-tab="tab-scenes">Escenas</button>
+        <button class="tab-btn" data-tab="tab-basic">Estilo</button>
+        <button class="tab-btn" data-tab="tab-fx">FX</button>
         <button class="tab-btn" data-tab="tab-text">Texto</button>
-      </div>
+        <button class="tab-btn" data-tab="tab-show">Show</button>
+      </nav>
 
-      <div id="tab-basic" class="tab-content active">
+      <div id="tab-basic" class="tab-content">
         <div class="section-label">Presets rápidos</div>
         <div class="btn-grid preset-grid" id="preset-btns">
           ${Object.entries(PRESETS).map(([id, preset]) => `
             <button data-preset="${id}" class="${State.preset === id ? 'active' : ''}" title="${preset.hint || ''}">${preset.label}</button>
           `).join('')}
         </div>
-        <div class="hint">Ajustan sensibilidad, velocidad, movimiento, golpe, turbulencia, tamaño, bloom y aberración. No cambian escena ni paleta.</div>
+        <label class="control-row">Paleta<select id="pal-select">${palOptions}</select></label>
+        <div class="section-label">Reacción y movimiento</div>
         ${quickRows}
-        <div class="btn-grid">
-          <button id="btn-save">💾 Guardar ajustes</button>
-          <button id="btn-reset">♻️ Restablecer</button>
-        </div>
+        <details class="adv-group"><summary>Color</summary>${colorRows}</details>
+        <details class="adv-group"><summary>Respuesta al audio</summary>${audioRows}</details>
+        <details class="adv-group"><summary>Cámara</summary>${motionRows}</details>
       </div>
 
-      <div id="tab-scenes" class="tab-content">
+      <div id="tab-scenes" class="tab-content active">
+        <div class="section-label">Escenas <span>Shift + clic: sin espera</span></div>
         <div class="btn-grid" id="scene-btns">
-          ${this.engine.scenes.map((s, i) => `<button class="${i === State.curScene ? 'active' : ''}" data-scene="${i}" data-learn="scene:${i}">${i + 1}. ${s.name}</button>`).join('')}
+          ${this.engine.scenes.map((s, i) => `<button class="${i === State.curScene ? 'active' : ''}" data-scene="${i}" data-learn="scene:${i}">
+            <kbd>${'1234567890Q'[i]}</kbd>${s.name.replace(/ GPU$/, '')}</button>`).join('')}
+          <button id="btn-mix-auto" title="Transición a la escena siguiente"><kbd>X</kbd>Siguiente →</button>
         </div>
-        <button id="btn-autosc">🎬 Auto escenas: ${State.autoScenes ? 'ON' : 'OFF'}</button>
-        <div class="section-label">Modelos 3D · Escena 10</div>
-        <div class="btn-grid" id="model-btns">
-          ${MODELS.map((m, i) => `<button data-model="${i}" class="${State.modelIndex === i ? 'active' : ''}">${m.label}</button>`).join('')}
-          <button data-model="-1" id="btn-model-custom" class="${State.modelIndex === -1 ? 'active' : ''}">Modelo propio</button>
+        <div class="section-label">Transición</div>
+        <div class="mix-pair">
+          <label>Duración<select id="transition-select">${transitionOptions}</select></label>
+          <label>Mezcla<select id="transition-mode">${transitionModeOptions}</select></label>
         </div>
-        <div class="control-row"><span>GLB propio:</span><input type="file" id="model-loader" accept=".glb,.gltf,model/gltf-binary,model/gltf+json" style="font-size:.75rem"></div>
-        <div class="hint" id="model-status">${MODEL_LICENSE} · Cargá un .glb desde el HUD para usarlo en la escena 10.</div>
-        <div class="shortcuts">[1-9,0] Cambiar de escena · [H] Ocultar HUD · [A] Auto · [ESPACIO] Flash · [F] Fullscreen</div>
+        <label class="control-row">Lanzar escena<select id="quant-select">${quantOptions}</select></label>
+        <div class="btn-grid">
+          <button id="btn-tap">Tap tempo <kbd>T</kbd></button>
+          <button id="btn-bpm-auto">BPM automático</button>
+        </div>
+        <details class="adv-group"><summary>Mezclador manual A/B</summary>
+        <div class="control-row" data-learn="crossfade">
+          <span>Crossfader A/B: <b data-label="crossfade">${this.fmt(State.crossfade)}</b></span>
+          <input type="range" aria-label="Crossfader A/B" data-kind="mix" data-key="crossfade" data-learn="crossfade" min="0" max="1" step="0.01" value="${State.crossfade}">
+        </div>
+        <div class="mix-pair">
+          <label>A <select id="mix-a">${mixSceneOptionsA}</select></label>
+          <label>B <select id="mix-b">${mixSceneOptionsB}</select></label>
+        </div>
+        <div class="btn-grid">
+          <button id="btn-mix-swap">⇄ Invertir A/B</button>
+          <button id="btn-mix-reset">↺ Cortar a A</button>
+        </div>
+        </details>
+        <details class="adv-group"><summary>Modo automático</summary>
+          <div class="btn-grid"><button id="btn-auto"></button><button id="btn-autosc"></button></div>
+          ${this.sliderHTML(ALL_BY_KEY.get('autoEvery'), 'param')}
+        </details>
+        <details class="adv-group"><summary>Modelos 3D · NASA Fleet</summary>
+          <div class="btn-grid" id="model-btns">
+            ${MODELS.map((m, i) => `<button data-model="${i}">${m.label}</button>`).join('')}
+            <button data-model="-1" id="btn-model-custom">Modelo propio</button>
+          </div>
+          <label class="control-row">GLB propio<input type="file" id="model-loader" accept=".glb,.gltf,model/gltf-binary,model/gltf+json"></label>
+          <div class="hint" id="model-status">${MODEL_LICENSE}</div>
+        </details>
+      </div>
+
+      <div id="tab-fx" class="tab-content">
+        <div class="section-label">Rack de FX</div>
+        <div class="fx-list">${this.fxRackHTML()}</div>
+        <div class="hint">Cada efecto se prende moviendo su intensidad. Podés hacer MIDI Learn sobre los sliders.</div>
+        ${this.sliderHTML(bloomDef, 'fx')}
+        ${this.sliderHTML(abDef, 'fx')}
+        <button id="btn-inv">Invertir colores</button>
+        <details class="adv-group" id="tab-mods"><summary>Moduladores</summary>
+        <div class="hint">Rutas que suman un offset al valor base de parámetros o FX. Los LFOs siguen el BPM y las envolventes reaccionan al audio.</div>
+        <div class="btn-grid">
+          <button id="btn-mod-add">＋ Agregar ruta</button>
+          <button id="btn-mod-clear">Limpiar rutas</button>
+        </div>
+        <div id="mod-list" class="mod-list">${this.modsHTML()}</div>
+        </details>
+      </div>
+
+      <div id="tab-show" class="tab-content">
+        <div class="section-label">Proyecto</div>
+        <label class="control-row">Nombre<input type="text" id="project-name" maxlength="60"></label>
+        <div class="btn-grid">
+          <button id="btn-project-export">↓ Exportar JSON</button>
+          <button id="btn-project-import">↑ Importar JSON</button>
+        </div>
+        <input type="file" id="project-loader" accept=".json,application/json" style="display:none">
+        <div class="btn-grid">
+          <button id="btn-project-autosave">Autosave ahora</button>
+          <button id="btn-project-restore">Restaurar autosave</button>
+        </div>
+        <div id="project-status" role="status" class="hint">Autosave cada 15 s. Exportá el proyecto para llevarlo a otra máquina.</div>
+        <div class="section-label">Snapshots <span>Alt + 1–4 para cargar</span></div>
+        <div class="snapshot-grid" id="snapshot-btns">${this.snapshotButtonsHTML()}</div>
+        <div class="section-label">Playlist</div>
+        <div class="playlist-controls">
+          <button id="btn-pl-prev">← Anterior</button>
+          <button id="btn-pl-toggle">Iniciar</button>
+          <button id="btn-pl-next">Siguiente →</button>
+        </div>
+        <label class="mod-check"><input type="checkbox" id="pl-loop" ${State.playlist?.loop !== false ? 'checked' : ''}> Repetir playlist</label>
+        <div id="playlist-list" class="playlist-list">${this.playlistHTML()}</div>
+        <button id="btn-pl-add">＋ Agregar escena actual</button>
+        <div class="hint">Elegí la escena y su duración en compases de 4/4.</div>
       </div>
 
       <div id="tab-adv" class="tab-content">
-        <details class="adv-group" open>
-          <summary>Reactividad al audio</summary>
-          ${audioRows}
-        </details>
+        <div class="section-label">Entrada de audio</div>
+        <select id="dev-select" aria-label="Dispositivo de audio"><option value="">Dispositivo por defecto</option></select>
+        <div class="btn-grid">
+          <button id="btn-audio-win">Audio Windows</button>
+          <button id="btn-audio-mic">Mic / Dispositivo</button>
+        </div>
+        <button id="btn-audio-stop">Detener audio</button>
+        <div class="section-label">Rendimiento <span id="quality-meter"></span></div>
+        <div class="mix-pair">
+          ${this.selectHTML(qualityDef)}
+          ${this.selectHTML(fpsDef)}
+        </div>
+        <button id="btn-autoq"></button>
         <details class="adv-group">
-          <summary>Movimiento</summary>
-          ${motionRows}
-        </details>
-        <details class="adv-group">
-          <summary>Color y AUTO</summary>
-          <div class="control-row"><span>Paleta:</span><select id="pal-select">${palOptions}</select></div>
-          ${colorRows}
+          <summary>Controlador MIDI</summary>
           <div class="btn-grid">
-            <button id="btn-auto">🤖 Modo AUTO: ${State.auto ? 'ON' : 'OFF'}</button>
-            <button id="btn-autosc2">🎬 Auto escenas: ${State.autoScenes ? 'ON' : 'OFF'}</button>
+            <button id="btn-midi">Conectar MIDI</button>
+            <button id="btn-midi-learn">MIDI Learn: OFF</button>
+            <button id="btn-midi-pickup"></button>
+            <button id="btn-midi-bank"></button>
           </div>
-          <div class="hint">En AUTO, si sube la tensión de un buildup, el cambio dispara en el impacto del drop.</div>
+          <div id="midi-status" class="hint">CC 1-11/20-25 mapeados · Pads 36-47 escenas/flash · 48-51 playlist/transición · 52-55 snapshot · 56-59 guardar snapshot · clock sincroniza BPM</div>
         </details>
-        <details class="adv-group">
-          <summary>Efectos y rendimiento</summary>
-          ${bloomDef ? this.sliderHTML(bloomDef, 'fx') : ''}
-          ${abDef ? this.sliderHTML(abDef, 'fx') : ''}
-          ${qualityDef ? this.selectHTML(qualityDef) : ''}
-          ${fpsDef ? this.selectHTML(fpsDef) : ''}
-          <div class="btn-grid">
-            <button id="btn-flash" data-learn="flash">⚡ FLASH DROP</button>
-            <button id="btn-inv">🔄 INVERTIR</button>
-            <button id="btn-hide-txt">👁️ OCULTAR TEXTO</button>
-            <button id="btn-pulse-txt">💥 REBOTE</button>
-          </div>
+        <details class="adv-group"><summary>Atajos de teclado</summary>
+          <div class="hint">1–9, 0, Q: escenas · Shift: sin espera · X: siguiente · T: tempo · A: automático · H: panel · F: pantalla completa · Espacio: flash · B: blackout · Esc: reset · Alt + 1–4: cargar snapshot · Alt + Shift + 1–4: guardar</div>
         </details>
-        <details class="adv-group">
-          <summary>MIDI</summary>
-          <div class="btn-grid">
-            <button id="btn-midi">🎹 Conectar MIDI</button>
-            <button id="btn-midi-learn">🎯 MIDI Learn: OFF</button>
-          </div>
-          <div id="midi-status" class="hint">CC 1-10 mapeados por defecto · Pads 36-45 escenas/flash</div>
-        </details>
+        <div class="btn-grid">
+          <button id="btn-save">Guardar ajustes</button>
+          <button id="btn-reset">Restablecer</button>
+        </div>
       </div>
 
       <div id="tab-text" class="tab-content">
+        <label class="control-row">Texto<input type="text" id="text-input"></label>
+        <div class="btn-grid">
+          <button id="btn-hide-txt">Ocultar texto</button>
+          <button id="btn-pulse-txt">Rebote</button>
+        </div>
         <div class="section-label">Movimiento del texto</div>
         <div class="btn-grid text-preset-grid" id="text-motion-btns">${motionButtons}</div>
         <div class="control-row">
@@ -223,7 +450,6 @@ export class Hud {
         <div class="btn-grid text-preset-grid" id="text-pos-btns">${positionButtons}</div>
         <div class="hint">También podés arrastrar el texto a cualquier lugar de la pantalla.</div>
 
-        <div class="control-row"><span>Texto:</span><input type="text" id="text-input" value="${initialText}"></div>
         <div class="control-row"><span>Fuente:</span>
           <select id="font-select">${fontOptions}</select>
         </div>
@@ -239,29 +465,301 @@ export class Hud {
         </div>
         <div class="control-row"><span>Tamaño: <b id="v-txtsize">${State.textSize}</b></span><input type="range" id="text-size" min="1.5" max="10" step="0.2" value="${State.textSize}"></div>
         <div class="control-row"><span>Logo (PNG):</span><input type="file" id="image-loader" accept="image/*" style="font-size:.75rem"></div>
-        <button id="btn-rm-img">🗑️ Borrar logo</button>
+        <button id="btn-rm-img">Borrar logo</button>
       </div>
+      <footer class="live-actions">
+        <button id="btn-flash" data-learn="flash" title="Mantener pulsado o usar Espacio">ϟ Flash</button>
+        <button id="btn-blackout">Blackout <kbd>B</kbd></button>
+        <button id="btn-panic" title="Reset seguro: vuelve a Club y limpia la modulación">Reset <kbd>Esc</kbd></button>
+      </footer>
     `;
   }
 
   bindEvents() {
-    this.hud.querySelectorAll('.tab-btn').forEach(btn => {
+    const panelToggle = document.getElementById('btn-show-panel');
+    const togglePanel = (minimize = false) => {
+      const hidden = this.hud.classList.toggle('hidden');
+      panelToggle.hidden = !(minimize && hidden);
+      this.hud.inert = hidden;
+    };
+    panelToggle.addEventListener('click', () => togglePanel());
+    document.getElementById('btn-hide-panel').addEventListener('click', () => togglePanel(true));
+    this.hud.querySelectorAll('[data-tab]').forEach(btn => {
+      btn.setAttribute('aria-controls', btn.dataset.tab);
+      btn.setAttribute('aria-pressed', String(btn.classList.contains('active')));
       btn.addEventListener('click', () => {
-        this.hud.querySelectorAll('.tab-btn, .tab-content').forEach(el => el.classList.remove('active'));
-        btn.classList.add('active');
-        document.getElementById(btn.dataset.tab).classList.add('active');
+        this.hud.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+        this.hud.querySelectorAll('[data-tab]').forEach(el => {
+          const active = el.dataset.tab === btn.dataset.tab;
+          el.classList.toggle('active', active);
+          el.setAttribute('aria-pressed', String(active));
+        });
+        const panel = document.getElementById(btn.dataset.tab);
+        panel.classList.add('active');
+        panel.scrollTop = 0;
       });
     });
 
-    // MIDI Learn al tocar cualquier control con data-learn.
-    this.hud.querySelectorAll('[data-learn]').forEach(el => {
-      el.addEventListener('pointerdown', () => {
-        if (this.learnMode) this.midi.armLearn(el.dataset.learn);
-      });
+    // MIDI Learn al tocar cualquier control con data-learn (delegado para filas dinámicas).
+    this.hud.addEventListener('pointerdown', e => {
+      if (!this.learnMode) return;
+      const el = e.target?.closest?.('[data-learn]');
+      if (el) this.midi.armLearn(el.dataset.learn);
     });
 
-    this.hud.querySelectorAll('#scene-btns button').forEach(btn => {
-      btn.addEventListener('click', () => this.selectScene(+btn.dataset.scene));
+    this.hud.querySelectorAll('[data-scene]').forEach(btn => {
+      btn.addEventListener('click', e => this.selectScene(+btn.dataset.scene, { immediate: e.shiftKey }));
+    });
+
+    document.getElementById('btn-tap').addEventListener('click', () => this.tapTempo());
+    document.getElementById('btn-bpm-auto').addEventListener('click', () => {
+      this.tempo?.clearManual();
+      this.refreshTransport();
+    });
+    document.getElementById('quant-select').addEventListener('change', e => {
+      State.quantize = e.target.value;
+      saveSettingsSoon();
+    });
+    document.getElementById('btn-blackout').addEventListener('click', () => this.setBlackout(!State.blackout));
+    document.getElementById('btn-panic').addEventListener('click', () => this.panicReset());
+    document.getElementById('btn-autoq').addEventListener('click', () => {
+      State.autoQuality = !State.autoQuality;
+      this.engine.applyQuality();
+      this.syncTransportControls();
+      saveSettingsSoon();
+    });
+
+    // --- Mezclador A/B y transiciones ---
+    document.getElementById('mix-a').addEventListener('change', e => {
+      const idx = +e.target.value;
+      if (!Number.isInteger(idx) || idx === State.sceneA) return;
+      this.scheduler?.cancel();
+      this.engine.hardCut(idx);
+      this.engine.applyScenePalette?.(idx);
+      this.syncSceneButtons();
+      this.mixCache = '';
+      this.syncMixerUI();
+      this.updatePendingUI();
+      saveSettingsSoon();
+    });
+    document.getElementById('mix-b').addEventListener('change', e => {
+      const idx = +e.target.value;
+      if (idx < 0) {
+        State.sceneB = -1;
+        State.crossfade = 0;
+        State.mixAnimating = false;
+        this.engine.transition.active = false;
+      } else if (idx !== State.sceneA) {
+        this.engine.selectB(idx);
+      }
+      this.mixCache = '';
+      this.syncMixerUI();
+      this.syncSliders();
+      saveSettingsSoon();
+    });
+    document.getElementById('btn-mix-swap').addEventListener('click', () => {
+      if (this.engine.swapMix()) {
+        this.syncSceneButtons();
+        this.syncMixerUI();
+        saveSettingsSoon();
+      }
+    });
+    document.getElementById('btn-mix-reset').addEventListener('click', () => {
+      this.engine.resetMixer();
+      this.syncSceneButtons();
+      this.syncMixerUI();
+      this.syncSliders();
+    });
+    document.getElementById('btn-mix-auto').addEventListener('click', () => this.autoTransition());
+    document.getElementById('transition-select').addEventListener('change', e => {
+      State.transition = e.target.value;
+      saveSettingsSoon();
+    });
+    document.getElementById('transition-mode').addEventListener('change', e => {
+      State.transitionMode = e.target.value;
+      saveSettingsSoon();
+    });
+
+    // --- Rack de FX ---
+    this.hud.addEventListener('click', e => {
+      const btn = e.target?.closest?.('[data-fx-toggle]');
+      if (!btn) return;
+      const key = btn.dataset.fxToggle;
+      const def = FX_RACK.find(d => d.key === key);
+      const current = State.fx[key] || 0;
+      State.fx[key] = current > 0.001 ? 0 : (def?.def ?? 0.5);
+      this.syncFxRackUI();
+      this.markCustom();
+      saveSettingsSoon();
+    });
+
+    // --- Moduladores ---
+    const modList = document.getElementById('mod-list');
+    const handleModChange = e => {
+      const el = e.target;
+      const row = el.closest?.('[data-mod-id]');
+      if (!row) return;
+      const id = row.dataset.modId;
+      const field = el.dataset.modField;
+      if (!field) return;
+      let value;
+      if (el.type === 'checkbox') value = el.checked;
+      else if (['source', 'shape', 'target', 'curve'].includes(field)) value = el.value;
+      else value = +el.value;
+      const patch = { [field]: value };
+      this.modulators.updateRoute(id, patch, State);
+      if (field === 'enabled') row.classList.toggle('off', !value);
+      if (field === 'source' || field === 'shape' || field === 'steps') {
+        this.renderModsList();
+      } else if (field === 'amount' || field === 'rate') {
+        const label = row.querySelector(`[data-mod-label="${field}"]`);
+        if (label) label.innerText = this.fmt(value);
+      } else if (field === 'target') {
+        this.syncSliders();
+      }
+      saveSettingsSoon();
+    };
+    modList.addEventListener('input', e => {
+      if (e.target.matches?.('input[type="range"]')) handleModChange(e);
+    });
+    modList.addEventListener('change', e => {
+      if (!e.target.matches?.('input[type="range"]')) handleModChange(e);
+    });
+    modList.addEventListener('click', e => {
+      const btn = e.target.closest?.('[data-mod-action="remove"]');
+      if (!btn) return;
+      const row = btn.closest('[data-mod-id]');
+      if (!row) return;
+      this.modulators.removeRoute(row.dataset.modId, State);
+      this.renderModsList();
+      this.syncSliders();
+      saveSettingsSoon();
+    });
+    document.getElementById('btn-mod-add').addEventListener('click', () => {
+      const route = this.modulators.addRoute({
+        source: 'lfo',
+        shape: 'sine',
+        target: 'fx.feedback',
+        amount: 0.35,
+        rate: 1
+      }, State);
+      if (!route) return;
+      this.renderModsList();
+      saveSettingsSoon();
+    });
+    document.getElementById('btn-mod-clear').addEventListener('click', () => {
+      this.modulators.clear(State);
+      this.renderModsList();
+      this.syncSliders();
+      saveSettingsSoon();
+    });
+
+    // --- Show: proyecto, snapshots y playlist ---
+    document.getElementById('project-name').addEventListener('input', e => {
+      State.projectName = (e.target.value || 'PulseVJ Show').slice(0, 60);
+      saveSettingsSoon();
+    });
+    document.getElementById('btn-project-export').addEventListener('click', () => {
+      const data = this.buildProjectData();
+      const safe = (State.projectName || 'pulsevj-show')
+        .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'pulsevj-show';
+      downloadProjectFile(data, `${safe}.json`);
+      this.setProjectStatus('Proyecto exportado.');
+    });
+    document.getElementById('btn-project-import').addEventListener('click', () => {
+      document.getElementById('project-loader')?.click();
+    });
+    document.getElementById('project-loader').addEventListener('change', async e => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        const data = await readProjectFile(file);
+        if (this.applyProjectData(data)) this.setProjectStatus(`Proyecto importado: ${file.name}`);
+      } catch (err) {
+        this.setProjectStatus('Error: ' + (err.message || err), true);
+      }
+      e.target.value = '';
+    });
+    document.getElementById('btn-project-autosave').addEventListener('click', () => {
+      const saved = saveAutosave({ midiMap: this.midi.exportMap() });
+      this.setProjectStatus(saved ? 'Autosave guardado.' : 'No se pudo guardar. Exportá el proyecto como JSON.', !saved);
+    });
+    document.getElementById('btn-project-restore').addEventListener('click', () => {
+      const data = loadAutosave();
+      if (!data) {
+        this.setProjectStatus('No hay autosave guardado todavía.', true);
+        return;
+      }
+      if (this.applyProjectData(data, { snapshot: true })) this.setProjectStatus('Autosave restaurado.');
+    });
+    document.getElementById('snapshot-btns').addEventListener('click', e => {
+      const saveBtn = e.target.closest?.('[data-snapshot-save]');
+      if (saveBtn) {
+        this.saveSnapshotSlot(+saveBtn.dataset.snapshotSave);
+        return;
+      }
+      const loadBtn = e.target.closest?.('[data-snapshot-load]');
+      if (loadBtn) {
+        this.loadSnapshotSlot(+loadBtn.dataset.snapshotLoad);
+      }
+    });
+    document.getElementById('btn-pl-add').addEventListener('click', () => {
+      if (!this.playlist) return;
+      if (this.playlist.addItem(State.curScene, 4)) {
+        this.syncPlaylistState();
+        this.syncPlaylistUI();
+      }
+    });
+    document.getElementById('btn-pl-toggle').addEventListener('click', () => {
+      this.playlist?.toggle(this.tempo?.beats || 0);
+      this.syncPlaylistUI();
+    });
+    document.getElementById('btn-pl-prev').addEventListener('click', () => {
+      this.playlist?.prev(this.tempo?.beats || 0);
+      this.syncPlaylistUI();
+    });
+    document.getElementById('btn-pl-next').addEventListener('click', () => {
+      this.playlist?.next(this.tempo?.beats || 0);
+      this.syncPlaylistUI();
+    });
+    document.getElementById('pl-loop').addEventListener('change', e => {
+      if (!this.playlist) return;
+      this.playlist.loop = e.target.checked;
+      this.syncPlaylistState();
+    });
+    const plList = document.getElementById('playlist-list');
+    const handlePlaylistChange = e => {
+      const el = e.target;
+      const row = el.closest?.('[data-pl-index]');
+      if (!row || !el.dataset.plField) return;
+      const index = +row.dataset.plIndex;
+      if (el.dataset.plField === 'scene') this.playlist.updateItem(index, { scene: +el.value });
+      else if (el.dataset.plField === 'bars') this.playlist.updateItem(index, { bars: +el.value });
+      this.syncPlaylistState();
+      this.syncPlaylistUI();
+    };
+    plList.addEventListener('change', e => {
+      if (e.target.matches?.('[data-pl-field]')) handlePlaylistChange(e);
+    });
+    plList.addEventListener('click', e => {
+      const btn = e.target.closest?.('[data-pl-action="remove"]');
+      if (!btn) return;
+      const row = btn.closest('[data-pl-index]');
+      if (!row) return;
+      this.playlist.removeItem(+row.dataset.plIndex);
+      this.syncPlaylistState();
+      this.syncPlaylistUI();
+    });
+
+    // --- MIDI avanzado ---
+    document.getElementById('btn-midi-pickup').addEventListener('click', e => {
+      const on = this.midi.setPickup(!this.midi.pickupEnabled);
+      this.updateMidiUI();
+      this.setMidiStatus(on ? 'Pickup/takeover activado: mové el control hasta enganchar el valor.' : 'Pickup/takeover desactivado.');
+    });
+    document.getElementById('btn-midi-bank').addEventListener('click', () => {
+      this.midi.nextBank();
+      this.updateMidiUI();
     });
 
     this.hud.querySelectorAll('[data-model]').forEach(btn => {
@@ -299,19 +797,32 @@ export class Hud {
       reader.readAsArrayBuffer(file);
     });
 
-    // Un solo listener para sliders rápidos y avanzados.
+    // Un solo listener para sliders rápidos, avanzados, rack FX y crossfader.
     this.hud.querySelectorAll('input[data-kind]').forEach(el => {
       el.addEventListener('input', () => {
         const key = el.dataset.key;
         const value = +el.value;
-        if (el.dataset.kind === 'param') State.params[key] = value;
-        else State[key] = value;
-        // El mismo parámetro puede estar en Ajustes y en Avanzado: sincronizamos ambos.
-        this.hud.querySelectorAll(`input[data-key="${key}"]`).forEach(input => {
-          if (input !== el) input.value = value;
-        });
+        const kind = el.dataset.kind;
+        if (kind === 'param') {
+          State.params[key] = value;
+        } else if (kind === 'fxrack') {
+          State.fx[key] = value;
+          this.setFxRackLabel(key);
+        } else if (kind === 'mix') {
+          this.engine.setManualCrossfade(value);
+          this.syncMixerUI();
+          this.setLabel(key, State.crossfade);
+          this.markCustom();
+          return;
+        } else {
+          State[key] = value;
+        }
         this.markCustom();
         this.setLabel(key, value);
+        if (kind === 'fxrack') {
+          const btn = this.hud.querySelector(`[data-fx-toggle="${key}"]`);
+          if (btn) btn.classList.toggle('active', value > 0.001);
+        }
         saveSettingsSoon();
       });
     });
@@ -345,20 +856,26 @@ export class Hud {
     document.getElementById('btn-save').addEventListener('click', e => {
       saveSettings();
       const btn = e.currentTarget;
-      btn.innerText = '💾 Guardado';
-      setTimeout(() => (btn.innerText = '💾 Guardar ajustes'), 1200);
+      btn.innerText = 'Guardado';
+      setTimeout(() => (btn.innerText = 'Guardar ajustes'), 1200);
     });
 
     document.getElementById('btn-reset').addEventListener('click', () => {
+      this.modulators?.clear(State);
       resetSettings();
-      this.engine.applyQuality();
+      this.playlist?.setData(State.playlist);
+      this.scheduler?.cancel();
+      this.setBlackout(false);
+      this.engine.resetMixer();
+      this.engine.resetAdaptive();
       this.syncAll();
+      this.syncSceneButtons();
+      this.updatePendingUI();
     });
 
     document.getElementById('btn-audio-win').addEventListener('click', async () => {
       try {
         await this.capture.captureSystem();
-        document.getElementById('btn-audio-win').innerText = '🔊 Windows conectado';
       } catch (e) { alert(e.message || e); }
     });
 
@@ -366,7 +883,6 @@ export class Hud {
       try {
         const id = document.getElementById('dev-select').value;
         await this.capture.captureInput(id);
-        document.getElementById('btn-audio-mic').innerText = '🎙️ Conectado';
         await this.refreshDevices();
         document.getElementById('dev-select').value = id;
       } catch (e) { alert(e.message || e); }
@@ -374,20 +890,19 @@ export class Hud {
 
     document.getElementById('btn-audio-stop').addEventListener('click', () => {
       this.capture.stop();
-      document.getElementById('btn-audio-win').innerText = '💻 Audio Windows';
-      document.getElementById('btn-audio-mic').innerText = '🎙️ Mic / Dispositivo';
     });
 
     document.getElementById('btn-out').addEventListener('click', () => {
       this.outputSync.openOutput(() => {
-        document.getElementById('btn-out').innerText = '📺 Salida abierta (enfocar)';
+        document.getElementById('btn-out').classList.add('active');
+        document.getElementById('btn-prev').innerText = 'Vista previa: OFF';
         document.getElementById('btn-prev').style.display = '';
       });
     });
 
     document.getElementById('btn-prev').addEventListener('click', () => {
       State.showPreview = !State.showPreview;
-      document.getElementById('btn-prev').innerText = '👁️ Vista previa: ' + (State.showPreview ? 'ON' : 'OFF');
+      document.getElementById('btn-prev').innerText = 'Vista previa: ' + (State.showPreview ? 'ON' : 'OFF');
       document.getElementById('canvas-container').style.visibility = State.showPreview ? 'visible' : 'hidden';
     });
 
@@ -397,7 +912,8 @@ export class Hud {
 
     document.getElementById('btn-midi-learn').addEventListener('click', e => {
       this.learnMode = !this.learnMode;
-      e.target.innerText = '🎯 MIDI Learn: ' + (this.learnMode ? 'ON (tocá un control)' : 'OFF');
+      if (!this.learnMode) this.midi.learningTarget = null;
+      e.target.innerText = 'MIDI Learn: ' + (this.learnMode ? 'ON (tocá un control)' : 'OFF');
       e.target.classList.toggle('active', this.learnMode);
     });
 
@@ -409,13 +925,16 @@ export class Hud {
     flashBtn.addEventListener('pointerup', flashOff);
     flashBtn.addEventListener('pointercancel', flashOff);
     flashBtn.addEventListener('pointerleave', flashOff);
+    addEventListener('blur', flashOff);
 
     document.getElementById('btn-inv').addEventListener('click', () => {
       State.inverted = !State.inverted;
-      document.body.style.filter = State.inverted ? 'invert(1)' : 'none';
+      document.getElementById('stage').classList.toggle('inverted', State.inverted);
+      document.getElementById('btn-inv').classList.toggle('active', State.inverted);
     });
     document.getElementById('btn-hide-txt').addEventListener('click', () => {
       this.vjText.style.display = this.vjText.style.display === 'none' ? 'inline-block' : 'none';
+      this.syncTextVisibility();
     });
     document.getElementById('btn-pulse-txt').addEventListener('click', e => {
       State.textPulse = !State.textPulse;
@@ -486,24 +1005,59 @@ export class Hud {
 
     document.getElementById('btn-auto').addEventListener('click', () => this.toggleAuto());
     document.getElementById('btn-autosc').addEventListener('click', () => this.toggleAutoScenes());
-    document.getElementById('btn-autosc2').addEventListener('click', () => this.toggleAutoScenes());
 
     addEventListener('keydown', e => {
-      if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
-      if (e.repeat) return;
-      if (e.key.toLowerCase() === 'h') this.hud.classList.toggle('hidden');
-      if (e.key.toLowerCase() === 'a') this.toggleAuto();
-      if (e.code === 'Space') { e.preventDefault(); strobe.style.opacity = this.flashOpacity; }
-      if (e.key.toLowerCase() === 'f') {
-        document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+      const tag = e.target?.tagName;
+      if (e.repeat || e.ctrlKey || e.metaKey) return;
+      if (e.code !== 'Escape' && ((tag === 'INPUT' && e.target.type !== 'range') || tag === 'SELECT' || tag === 'TEXTAREA' || e.target?.isContentEditable)) return;
+
+      if (e.altKey && /^Digit[1-4]$/.test(e.code)) {
+        e.preventDefault();
+        const slot = +e.code.slice(5);
+        if (e.shiftKey) this.saveSnapshotSlot(slot);
+        else this.loadSnapshotSlot(slot);
+        return;
       }
-      const n = e.key === '0' ? 9 : +e.key - 1;
-      if (n >= 0 && n < this.engine.scenes.length) this.selectScene(n);
+
+      switch (e.code) {
+        case 'KeyH':
+          togglePanel();
+          return;
+        case 'KeyA':
+          this.toggleAuto();
+          return;
+        case 'Space':
+          e.preventDefault();
+          strobe.style.opacity = this.flashOpacity;
+          return;
+        case 'KeyF':
+          document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+          return;
+        case 'KeyT':
+          this.tapTempo();
+          return;
+        case 'KeyB':
+          this.setBlackout(!State.blackout);
+          return;
+        case 'KeyX':
+          this.autoTransition();
+          return;
+        case 'Escape':
+          this.panicReset();
+          return;
+      }
+
+      let n = -1;
+      if (/^Digit[1-9]$/.test(e.code)) n = +e.code.slice(5) - 1;
+      else if (e.code === 'Digit0') n = 9;
+      else if (e.code === 'KeyQ') n = 10;
+      if (n >= 0 && n < this.engine.scenes.length) this.selectScene(n, { immediate: e.shiftKey });
     });
     addEventListener('keyup', e => { if (e.code === 'Space') strobe.style.opacity = 0; });
   }
 
   selectPreset(id) {
+    this.modulators?.restore(State);
     if (!applyPreset(id)) return;
     State.auto = false;
     State.autoPalette = null;
@@ -531,21 +1085,258 @@ export class Hud {
     saveSettingsSoon();
   }
 
-  selectScene(idx) {
+  // Auto-transición a la próxima escena (tecla X / pad MIDI).
+  autoTransition() {
+    const count = this.engine.scenes.length;
+    if (count < 2) return;
+    const next = (State.curScene + 1) % count;
+    this.selectScene(next);
+  }
+
+  handleMidiAction(action, val) {
+    if (typeof action !== 'string') return;
+    if (action.startsWith('snapshot:save:')) {
+      this.saveSnapshotSlot(+action.slice(14));
+      return;
+    }
+    if (action.startsWith('snapshot:')) {
+      this.loadSnapshotSlot(+action.slice(9));
+      return;
+    }
+    if (action === 'playlist:next') {
+      this.playlist?.next(this.tempo?.beats || 0);
+      this.syncPlaylistUI();
+      return;
+    }
+    if (action === 'playlist:prev') {
+      this.playlist?.prev(this.tempo?.beats || 0);
+      this.syncPlaylistUI();
+      return;
+    }
+    if (action === 'playlist:toggle') {
+      this.playlist?.toggle(this.tempo?.beats || 0);
+      this.syncPlaylistUI();
+      return;
+    }
+    if (action === 'transition:next') {
+      this.autoTransition();
+      return;
+    }
+    if (action === 'bank') {
+      this.updateMidiUI();
+      return;
+    }
+    // Acciones de parámetros especiales por MIDI (norm 0..1).
+    if (action.startsWith('fx:') && val !== undefined) {
+      const key = action.slice(3);
+      State.fx[key] = Math.min(1, Math.max(0, +val || 0));
+      this.syncFxRackUI();
+      return;
+    }
+  }
+
+  saveSnapshotSlot(slot) {
+    const data = saveSnapshot(slot, { midiMap: this.midi.exportMap() });
+    if (!data) {
+      this.setProjectStatus('No se pudo guardar el snapshot. Exportá el proyecto como JSON.', true);
+      return;
+    }
+    this.syncSnapshotUI();
+    this.setProjectStatus(`Snapshot ${slot} guardado.`);
+    saveSettingsSoon();
+  }
+
+  loadSnapshotSlot(slot) {
+    const data = loadSnapshot(slot);
+    if (!data) {
+      this.setProjectStatus(`Snapshot ${slot} vacío. Guardalo con Alt+Shift+${slot}.`, true);
+      return;
+    }
+    if (this.applyProjectData(data, { snapshot: true })) {
+      this.setProjectStatus(`Snapshot ${slot} cargado.`);
+    }
+  }
+
+  buildProjectData() {
+    return serializeProject({ midiMap: this.midi.exportMap() });
+  }
+
+  setProjectStatus(text, error = false) {
+    const el = document.getElementById('project-status');
+    if (!el) return;
+    el.innerText = text;
+    el.style.color = error ? '#ff6b8a' : '';
+  }
+
+  // Aplica un proyecto/snapshot y refresca toda la UI y los subsistemas.
+  applyProjectData(data, { snapshot = false } = {}) {
+    const hooks = {
+      beforeApply: () => this.modulators?.restore(State),
+      onBpm: bpm => {
+        if (this.tempo?.setBpm) this.tempo.setBpm(bpm, 'project');
+        else if (this.tempo) {
+          this.tempo.manualBpm = bpm;
+          this.tempo.bpm = bpm;
+          this.tempo.source = 'project';
+        }
+      },
+      onModulators: routes => {
+        this.modulators?.setRoutes(routes, State);
+      },
+      onPlaylist: playlist => {
+        this.playlist?.setData(playlist);
+        if (this.playlist) State.playlist = this.playlist.toJSON();
+      },
+      onMidiMap: map => {
+        this.midi?.importMap(map);
+        this.updateMidiUI();
+      },
+      onScene: (idx, opts) => {
+        this.scheduler?.cancel();
+        const cut = !!opts?.cut && !snapshot;
+        if (snapshot && State.transition === 'cut') {
+          State.transition = '1beat';
+          this.applyScene(idx, { immediate: false });
+          State.transition = 'cut';
+        } else {
+          this.applyScene(idx, { immediate: cut });
+        }
+      },
+      onSync: () => {
+        this.engine.applyQuality();
+        this.syncAll();
+      },
+      onApplied: () => {
+        this.syncSceneButtons();
+        this.syncMixerUI();
+        this.updatePendingUI();
+      }
+    };
+    const ok = applyProject(data, hooks);
+    if (ok) saveSettingsSoon();
+    return ok;
+  }
+
+  selectScene(idx, { immediate = false } = {}) {
     if (!Number.isInteger(idx) || idx < 0 || idx >= this.engine.scenes.length) return;
-    this.engine.setScene(idx);
-    this.hud.querySelectorAll('#scene-btns button').forEach((b, i) => b.classList.toggle('active', i === idx));
+    if (immediate || !this.scheduler) {
+      this.scheduler?.cancel();
+      this.applyScene(idx);
+      return;
+    }
+    this.scheduler.request(idx);
+    this.updatePendingUI();
+  }
+
+  // Aplica el cambio ya (lo llama el scheduler cuando vence la cuantización).
+  applyScene(idx, opts = {}) {
+    if (!Number.isInteger(idx) || idx < 0 || idx >= this.engine.scenes.length) return;
+    this.engine.setScene(idx, opts);
+    this.syncSceneButtons();
+    this.syncMixerUI();
+    this.updatePendingUI();
+  }
+
+  syncSceneButtons() {
+    this.hud.querySelectorAll('[data-scene]').forEach((b, i) => {
+      b.classList.toggle('active', i === State.curScene);
+      b.setAttribute('aria-pressed', String(i === State.curScene));
+    });
+  }
+
+  tapTempo() {
+    this.tempo?.tap();
+    this.refreshTransport();
+  }
+
+  refreshTransport() {
+    this.transportLast = 0;
+    this.updateTransport(0);
+  }
+
+  setBlackout(on) {
+    State.blackout = !!on;
+    this.blackoutEl?.classList.toggle('on', State.blackout);
+    const btn = document.getElementById('btn-blackout');
+    if (btn) {
+      btn.classList.toggle('active', State.blackout);
+      btn.setAttribute('aria-pressed', String(State.blackout));
+    }
+  }
+
+  panicReset() {
+    this.scheduler?.cancel();
+    this.modulators?.clear(State);
+    this.playlist?.stop();
+    this.setBlackout(false);
+    this.strobe.style.opacity = 0;
+    State.inverted = false;
+    document.getElementById('stage').classList.remove('inverted');
+    State.auto = false;
+    State.autoScenes = false;
+    State.autoPalette = null;
+    State.paletteMode = 'auto';
+    State.autoQuality = true;
+    State.params.hue = 0;
+    State.params.sat = 1;
+    State.params.hueSpd = 0;
+    applyPreset('club');
+    State.textPulse = true;
+    this.vjText.style.display = 'inline-block';
+    this.vjImage.style.display = this.vjImage.getAttribute('src') ? 'block' : 'none';
+    this.hud.classList.remove('hidden');
+    this.hud.inert = false;
+    document.getElementById('btn-show-panel').hidden = true;
+    this.engine.resetMixer();
+    this.engine.setScene(State.curScene);
+    this.engine.resetAdaptive();
+    this.syncAll();
+    this.syncSceneButtons();
+    this.updatePendingUI();
+    saveSettings();
+  }
+
+  syncTextVisibility() {
+    document.getElementById('btn-hide-txt').textContent = this.vjText.style.display === 'none' ? 'Mostrar texto' : 'Ocultar texto';
   }
 
   syncAll() {
+    this.syncSceneButtons();
+    this.syncTextVisibility();
+    document.getElementById('btn-inv').classList.toggle('active', State.inverted);
+    document.getElementById('transition-select').value = State.transition;
+    document.getElementById('transition-mode').value = State.transitionMode;
     this.syncSliders();
     this.syncPresetButtons();
     this.syncFxControls();
+    this.syncFxRackUI();
+    this.syncMixerUI();
     this.syncPaletteSelect();
     this.syncTextControls();
     this.applyTextVisuals();
     this.syncAutoButtons();
     this.syncModelButtons();
+    this.syncTransportControls();
+    this.renderModsList();
+    this.syncPlaylistUI();
+    this.syncSnapshotUI();
+    this.updateMidiUI();
+    const name = document.getElementById('project-name');
+    if (name) name.value = State.projectName || 'PulseVJ Show';
+    const plLoop = document.getElementById('pl-loop');
+    if (plLoop) plLoop.checked = this.playlist?.loop !== false;
+  }
+
+  syncTransportControls() {
+    const quant = document.getElementById('quant-select');
+    if (quant) quant.value = State.quantize;
+    const autoq = document.getElementById('btn-autoq');
+    if (autoq) {
+      autoq.innerText = 'Resolución adaptativa: ' + (State.autoQuality ? 'ON' : 'OFF');
+      autoq.classList.toggle('active', State.autoQuality);
+    }
+    this.setBlackout(State.blackout);
+    this.refreshTransport();
   }
 
   syncModelButtons() {
@@ -577,6 +1368,102 @@ export class Hud {
       el.value = State[key];
       this.setLabel(key, State[key]);
     });
+    this.hud.querySelectorAll('input[data-kind="fxrack"]').forEach(el => {
+      const key = el.dataset.key;
+      el.value = State.fx?.[key] ?? 0;
+      this.setFxRackLabel(key);
+    });
+    this.hud.querySelectorAll('input[data-kind="mix"]').forEach(el => {
+      el.value = State.crossfade;
+      this.setLabel('crossfade', State.crossfade);
+    });
+  }
+
+  setFxRackLabel(key) {
+    const value = +(State.fx?.[key] || 0);
+    this.hud.querySelectorAll(`[data-fx-label="${key}"]`).forEach(el => {
+      el.innerText = this.fmt(value);
+    });
+  }
+
+  syncFxRackUI() {
+    if (State.isOutput) return;
+    this.hud.querySelectorAll('input[data-kind="fxrack"]').forEach(el => {
+      const key = el.dataset.key;
+      el.value = State.fx?.[key] ?? 0;
+      this.setFxRackLabel(key);
+    });
+    this.hud.querySelectorAll('[data-fx-toggle]').forEach(btn => {
+      btn.classList.toggle('active', (State.fx?.[btn.dataset.fxToggle] || 0) > 0.001);
+    });
+  }
+
+  syncMixerUI() {
+    if (State.isOutput) return;
+    const a = State.sceneA;
+    const b = State.sceneB;
+    const cf = +(State.crossfade || 0);
+    const sig = `${a}|${b}|${cf.toFixed(2)}`;
+    if (sig === this.mixCache) return;
+    this.mixCache = sig;
+    const selA = document.getElementById('mix-a');
+    if (selA) selA.value = String(a);
+    const selB = document.getElementById('mix-b');
+    if (selB) selB.value = String(b >= 0 ? b : -1);
+    const range = this.hud.querySelector('input[data-kind="mix"]');
+    if (range) range.value = cf;
+    this.setLabel('crossfade', cf);
+  }
+
+  renderModsList() {
+    const list = document.getElementById('mod-list');
+    if (!list) return;
+    list.innerHTML = this.modsHTML();
+  }
+
+  syncSnapshotUI() {
+    const el = document.getElementById('snapshot-btns');
+    if (el) el.innerHTML = this.snapshotButtonsHTML();
+  }
+
+  syncPlaylistState() {
+    if (!this.playlist) return;
+    State.playlist = this.playlist.toJSON();
+    saveSettingsSoon();
+  }
+
+  syncPlaylistUI() {
+    if (!this.playlist) return;
+    const items = this.playlist.items;
+    const sig = JSON.stringify({ i: items, idx: this.playlist.index, playing: this.playlist.playing, loop: this.playlist.loop });
+    if (sig === this.playlistCache) return;
+    this.playlistCache = sig;
+    const list = document.getElementById('playlist-list');
+    if (list) list.innerHTML = this.playlistHTML();
+    const toggle = document.getElementById('btn-pl-toggle');
+    if (toggle) {
+      toggle.textContent = this.playlist.playing ? 'Detener' : 'Iniciar';
+      toggle.classList.toggle('active', this.playlist.playing);
+    }
+    for (const btn of this.hud.querySelectorAll('.playlist-controls button')) btn.disabled = !items.length;
+    const loop = document.getElementById('pl-loop');
+    if (loop) loop.checked = this.playlist.loop !== false;
+  }
+
+  updateMidiUI() {
+    if (!this.midi) return;
+    const pickupBtn = document.getElementById('btn-midi-pickup');
+    if (pickupBtn) {
+      pickupBtn.innerText = 'Pickup: ' + (this.midi.pickupEnabled ? 'ON' : 'OFF');
+      pickupBtn.classList.toggle('active', this.midi.pickupEnabled);
+    }
+    const bankBtn = document.getElementById('btn-midi-bank');
+    if (bankBtn) bankBtn.innerText = `Banco MIDI: ${(this.midi.bankIndex || 0) + 1}/4`;
+  }
+
+  setMidiStatus(msg) {
+    const el = document.getElementById('midi-status');
+    if (el) el.innerText = msg;
   }
 
   syncFxControls() {
@@ -647,7 +1534,7 @@ export class Hud {
   }
 
   autoTextColor(kick = 0) {
-    const c = State.colors[2].clone()
+    const c = this.textColorScratch.copy(State.colors[2])
       .lerp(State.colors[3], 0.32 + Math.min(0.3, kick * 0.25))
       .lerp(State.colors[1], 0.1);
     return '#' + c.getHexString();
@@ -715,16 +1602,12 @@ export class Hud {
   syncAutoButtons() {
     const autoBtn = document.getElementById('btn-auto');
     if (autoBtn) {
-      autoBtn.innerText = '🤖 Modo AUTO: ' + (State.auto ? 'ON' : 'OFF');
+      autoBtn.innerText = 'Modo AUTO: ' + (State.auto ? 'ON' : 'OFF');
       autoBtn.classList.toggle('active', State.auto);
     }
-    for (const id of ['btn-autosc', 'btn-autosc2']) {
-      const btn = document.getElementById(id);
-      if (btn) {
-        btn.innerText = '🎬 Auto escenas: ' + (State.autoScenes ? 'ON' : 'OFF');
-        btn.classList.toggle('active', State.autoScenes);
-      }
-    }
+    const btn = document.getElementById('btn-autosc');
+    btn.innerText = 'Auto escenas: ' + (State.autoScenes ? 'ON' : 'OFF');
+    btn.classList.toggle('active', State.autoScenes);
   }
 
   markCustom() {
@@ -740,10 +1623,44 @@ export class Hud {
   }
 
   syncSingleParam(key, value) {
+    if (key === 'crossfade') {
+      this.engine.setManualCrossfade(value);
+      this.mixCache = '';
+      this.syncMixerUI();
+      this.setLabel('crossfade', State.crossfade);
+      this.markCustom();
+      saveSettingsSoon();
+      return;
+    }
+    if (key.startsWith('fx.')) {
+      this.syncSingleFx(key.slice(3), value);
+      return;
+    }
+    if (key.startsWith('mod:')) {
+      const id = key.split(':')[1];
+      const amount = +(-3 + Math.min(1, Math.max(0, +value || 0)) * 6).toFixed(2);
+      if (this.modulators?.updateRoute(id, { amount }, State)) this.renderModsList();
+      this.markCustom();
+      saveSettingsSoon();
+      return;
+    }
+    const fxDef = FX_RACK.find(d => d.key === key);
+    if (fxDef && !Object.prototype.hasOwnProperty.call(State.params, key) && !(key in State && typeof State[key] === 'number')) {
+      this.syncSingleFx(key, value);
+      return;
+    }
     this.hud.querySelectorAll(`input[data-key="${key}"]`).forEach(el => {
       el.value = value;
     });
     this.setLabel(key, value);
+    this.markCustom();
+    saveSettingsSoon();
+  }
+
+  syncSingleFx(key, value) {
+    if (!State.fx) State.fx = {};
+    State.fx[key] = Math.min(1, Math.max(0, +value || 0));
+    this.syncFxRackUI();
     this.markCustom();
     saveSettingsSoon();
   }
@@ -754,8 +1671,8 @@ export class Hud {
       const sel = document.getElementById('dev-select');
       if (!sel) return;
       const current = sel.value;
-      sel.innerHTML = '<option value="">Dispositivo por defecto</option>' +
-        devs.map((d, i) => `<option value="${d.deviceId}">${d.label || 'Entrada ' + (i + 1)}</option>`).join('');
+      sel.replaceChildren(new Option('Dispositivo por defecto', ''),
+        ...devs.map((d, i) => new Option(d.label || 'Entrada ' + (i + 1), d.deviceId)));
       sel.value = current;
     } catch {
       // Sin permiso todavía: se completa cuando el usuario conecta el micrófono.
@@ -768,21 +1685,65 @@ export class Hud {
     if (now - this.meterLast < 33) return;
     this.meterLast = now;
 
-    const values = {
-      sub: analyzer.bands.sub,
-      bass: analyzer.bands.bass,
-      lowMid: analyzer.bands.lowMid,
-      mid: analyzer.bands.mid,
-      highMid: analyzer.bands.highMid,
-      air: analyzer.bands.air,
-      tension: analyzer.tension
-    };
-    for (const k in values) {
-      const v = Math.max(0.04, Math.min(1, values[k]));
+    for (let i = 0; i < METER_KEYS.length; i++) {
+      const k = METER_KEYS[i];
+      const raw = k === 'tension' ? analyzer.tension : analyzer.bands[k];
+      const v = Math.max(0.04, Math.min(1, raw));
       if (Math.abs(v - (this.meterValues[k] || 0)) < 0.005) continue;
       this.meterValues[k] = v;
       const el = document.getElementById('bar-' + k);
       if (el) el.style.transform = `scaleY(${v})`;
+    }
+  }
+
+  // BPM, calidad adaptativa y cuenta regresiva de la escena encolada (20 Hz).
+  updateTransport(minInterval = 50) {
+    if (State.isOutput) return;
+    const now = performance.now();
+    if (now - this.transportLast < minInterval) return;
+    this.transportLast = now;
+
+    const bpm = Math.round(State.bpm || 0);
+    const src = State.bpmSource === 'project' ? 'show' : State.bpmSource === 'tap' ? 'tap' : State.bpmSource === 'midi' ? 'midi' : 'auto';
+    const bpmText = `${bpm} BPM · ${src}`;
+    if (bpmText !== this.bpmText) {
+      this.bpmText = bpmText;
+      const meter = document.getElementById('bpm-meter');
+      if (meter) meter.textContent = bpmText;
+    }
+
+    const qText = State.autoQuality
+      ? `AUTO ${Math.round((State.renderScale || 1) * 100)}%${this.engine.adaptive?.bloomOff ? ' · sin bloom' : ''}`
+      : `MANUAL ${Math.round(State.quality * 100)}%`;
+    if (qText !== this.qualityText) {
+      this.qualityText = qText;
+      const meter = document.getElementById('quality-meter');
+      if (meter) meter.textContent = qText;
+    }
+
+    this.updatePendingUI();
+    this.syncMixerUI();
+    this.syncPlaylistUI();
+  }
+
+  updatePendingUI() {
+    if (!this.hud) return;
+    const pending = this.scheduler?.pending || null;
+    const idx = pending ? pending.idx : -1;
+    const btns = this.hud.querySelectorAll('[data-scene]');
+    if (idx !== this.pendingIdx) {
+      btns.forEach((b, i) => {
+        b.classList.toggle('pending', i === idx);
+        if (i !== idx) delete b.dataset.countdown;
+      });
+      this.pendingIdx = idx;
+    }
+    if (pending) {
+      const btn = btns[idx];
+      if (btn) {
+        const text = Math.max(0, pending.remaining).toFixed(1);
+        if (btn.dataset.countdown !== text) btn.dataset.countdown = text;
+      }
     }
   }
 

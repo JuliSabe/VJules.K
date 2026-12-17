@@ -1,5 +1,6 @@
 import { State } from './State.js';
 import { TEXT_MOTIONS } from '../config/text.js';
+import { FX_RACK, TRANSITION_MODES, defaultFxRack } from '../config/settings.js';
 
 export class OutputSync {
   constructor(engine, analyzer, onRemoteSceneChange) {
@@ -12,10 +13,13 @@ export class OutputSync {
     this.customSent = 0;
     this.lastSig = '';
     this.lastOvCheck = -Infinity;
+    this.lastSend = 0;
+    this.tempo = null;
 
     this.vjText = document.getElementById('vj-text');
     this.vjImage = document.getElementById('vj-image');
     this.strobe = document.getElementById('strobe-overlay');
+    this.blackoutEl = document.getElementById('blackout-overlay');
     this.canvas = document.getElementById('canvas-container');
   }
 
@@ -44,7 +48,10 @@ export class OutputSync {
 
     addEventListener('message', e => {
       if (!this.isTrustedMessage(e)) return;
-      if (e.data?.hello) this.ovSent = -1;
+      if (e.data?.hello && e.source === this.outWin) {
+        this.ovSent = -1;
+        this.customSent = 0;
+      }
     });
   }
 
@@ -59,6 +66,7 @@ export class OutputSync {
       return;
     }
     this.ovSent = -1;
+    this.customSent = 0;
     this.lastOvCheck = -Infinity;
     State.showPreview = false;
     this.canvas.style.visibility = 'hidden';
@@ -123,8 +131,13 @@ export class OutputSync {
       return;
     }
 
-    // Leer layout (innerText/offsetLeft) a 60 Hz fuerza reflows. Lo hacemos ~12 Hz.
+    // El estado se envía a ~30 Hz (suficiente para el render de salida) para
+    // no saturar el postMessage ni el hilo principal con trabajo duplicado.
     const now = performance.now();
+    if (now - this.lastSend < 30) return;
+    this.lastSend = now;
+
+    // Leer layout (innerText/offsetLeft) a 60 Hz fuerza reflows. Lo hacemos ~12 Hz.
     if (this.ovSent === -1 || now - this.lastOvCheck > 80) {
       this.lastOvCheck = now;
       const src = this.vjImage.getAttribute('src') || '';
@@ -132,7 +145,8 @@ export class OutputSync {
         this.vjText.innerText, this.vjText.style.fontFamily, this.vjText.style.color,
         this.vjText.style.fontSize, this.vjText.offsetLeft, this.vjText.offsetTop,
         this.vjText.style.display, src.length, src.slice(-48),
-        this.vjImage.style.display, this.vjImage.style.maxWidth, State.textPulse, innerWidth
+        this.vjImage.style.display, this.vjImage.style.maxWidth, this.vjImage.offsetLeft,
+        this.vjImage.offsetTop, State.textPulse, innerWidth, innerHeight
       ].join('|');
 
       if (sig !== this.lastSig) {
@@ -159,7 +173,15 @@ export class OutputSync {
       fps: State.fpsCap,
       tm: State.textMotion,
       tma: State.textMotionAmount,
-      mi: State.modelIndex
+      mi: State.modelIndex,
+      bpm: State.bpm,
+      bp: State.beatPhase,
+      brp: State.barPhase,
+      bt: State.beatCount,
+      bs: State.bpmSource,
+      blk: State.blackout,
+      mx: [State.sceneA, State.sceneB, State.crossfade, State.transitionMode],
+      fx: { ...State.fx }
     };
     a.trigOut = false;
 
@@ -177,6 +199,16 @@ export class OutputSync {
     } catch {
       this.handleClosed(onClosed);
     }
+  }
+
+  // Extrapola la fase de beat entre mensajes para que la salida no avance a saltos.
+  tickTempo() {
+    if (!this.tempo) return;
+    const beats = this.tempo.beats + ((performance.now() - this.tempo.at) / 1000) * (this.tempo.bpm / 60);
+    const beat = Math.floor(beats);
+    State.beatCount = beat;
+    State.beatPhase = beats - beat;
+    State.barPhase = (((beats % 4) + 4) % 4) / 4;
   }
 
   receiveState(d) {
@@ -197,14 +229,30 @@ export class OutputSync {
 
     if (d.p && typeof d.p === 'object') Object.assign(State.params, d.p);
     if (typeof d.ft === 'number' && Number.isFinite(d.ft)) State.flowTime = d.ft;
-    if (Number.isInteger(d.c) && d.c >= 0 && d.c < this.engine.scenes.length && d.c !== State.curScene) {
+    let mixerSynced = false;
+    if (Array.isArray(d.mx) && d.mx.length >= 3) {
+      this.engine.applyRemoteMix(d.mx[0], d.mx[1], d.mx[2]);
+      if (TRANSITION_MODES.some(m => m.id === d.mx[3])) State.transitionMode = d.mx[3];
+      if (Number.isInteger(d.c) && d.c >= 0 && d.c < this.engine.scenes.length) {
+        State.curScene = d.c;
+      }
+      mixerSynced = true;
+    }
+    if (!mixerSynced && Number.isInteger(d.c) && d.c >= 0 && d.c < this.engine.scenes.length && d.c !== State.curScene) {
       this.onRemoteSceneChange(d.c);
     }
     if (Array.isArray(d.pal)) d.pal.forEach((h, i) => State.palTgt[i]?.set(h));
+    if (d.fx && typeof d.fx === 'object') {
+      const fx = defaultFxRack();
+      for (const def of FX_RACK) {
+        if (Number.isFinite(+d.fx[def.key])) fx[def.key] = Math.min(1, Math.max(0, +d.fx[def.key]));
+      }
+      State.fx = fx;
+    }
     if (typeof d.bl === 'number' && Number.isFinite(d.bl)) State.bloomBase = d.bl;
     if (typeof d.ab === 'number' && Number.isFinite(d.ab)) State.abAmount = d.ab;
     if (typeof d.st === 'string') this.strobe.style.opacity = d.st;
-    document.body.style.filter = d.inv ? 'invert(1)' : 'none';
+    document.getElementById('stage').classList.toggle('inverted', !!d.inv);
     if (typeof d.q === 'number' && d.q > 0 && d.q !== State.quality) {
       State.quality = d.q;
       this.engine.applyQuality();
@@ -217,6 +265,17 @@ export class OutputSync {
       State.textMotionAmount = Math.min(2.5, Math.max(0, d.tma));
     }
     if (Number.isInteger(d.mi)) State.modelIndex = d.mi;
+    if (typeof d.bpm === 'number' && d.bpm > 0) {
+      State.bpm = d.bpm;
+      if (typeof d.bs === 'string') State.bpmSource = d.bs;
+      const beats = (Number.isFinite(d.bt) ? d.bt : 0) + (Number.isFinite(d.bp) ? d.bp : 0);
+      this.tempo = { bpm: d.bpm, beats, at: performance.now() };
+      this.tickTempo();
+    }
+    if (typeof d.blk === 'boolean') {
+      State.blackout = d.blk;
+      this.blackoutEl?.classList.toggle('on', d.blk);
+    }
     if (d.cm && d.cm.b) {
       State.customModel = d.cm.b;
       State.customModelName = d.cm.n || '';

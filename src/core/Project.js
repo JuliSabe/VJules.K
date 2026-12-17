@@ -1,0 +1,285 @@
+// Proyectos, snapshots y autosave de PulseVJ.
+// serializeProject/applyProject son funciones puras sobre State + hooks para
+// poder testearse sin DOM; el resto maneja localStorage y archivos.
+import { State, PALETTES } from './State.js';
+import { baseControls, sanitizeRoutes } from './Modulators.js';
+import { sanitizePlaylist } from './Playlist.js';
+import { QUANTIZE_BEATS } from './SceneScheduler.js';
+import {
+  PARAM_DEFS,
+  FX_DEFS,
+  FX_RACK,
+  PRESETS,
+  TRANSITION_BEATS,
+  TRANSITION_MODES,
+  SNAPSHOT_SLOTS,
+  defaultFxRack
+} from '../config/settings.js';
+import {
+  TEXT_FONTS,
+  TEXT_MOTIONS,
+  TEXT_POSITIONS
+} from '../config/text.js';
+
+export const PROJECT_VERSION = 1;
+export const SNAPSHOTS_KEY = 'pulsevj_snapshots_v1';
+export const AUTOSAVE_KEY = 'pulsevj_project_autosave_v1';
+
+const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
+const FONT_VALUES = new Set(TEXT_FONTS.map(f => f.value));
+const MOTION_IDS = new Set(TEXT_MOTIONS.map(m => m.id));
+const POSITION_IDS = new Set(TEXT_POSITIONS.map(p => p.id));
+
+function qualityValues() {
+  return (FX_DEFS.find(d => d.key === 'quality')?.options || []).map(o => +o.value);
+}
+
+function fpsValues() {
+  return (FX_DEFS.find(d => d.key === 'fpsCap')?.options || []).map(o => +o.value);
+}
+
+function storage() {
+  try {
+    return typeof localStorage !== 'undefined' ? localStorage : null;
+  } catch {
+    return null;
+  }
+}
+
+export function serializeProject(extra = {}) {
+  const controls = baseControls();
+  const fx = {};
+  for (const def of FX_RACK) {
+    fx[def.key] = clamp(+(extra.fx?.[def.key] ?? controls.fx[def.key]) || 0, 0, 1);
+  }
+  const data = {
+    version: PROJECT_VERSION,
+    name: typeof extra.name === 'string' ? extra.name : (State.projectName || 'PulseVJ Show'),
+    createdAt: extra.createdAt || new Date().toISOString(),
+    scene: State.curScene,
+    bpm: State.bpm,
+    params: controls.params,
+    paletteMode: State.paletteMode,
+    preset: State.preset,
+    quality: State.quality,
+    fpsCap: State.fpsCap,
+    bloomBase: controls.bloomBase,
+    abAmount: controls.abAmount,
+    autoQuality: State.autoQuality,
+    quantize: State.quantize,
+    transition: State.transition,
+    transitionMode: State.transitionMode,
+    fx,
+    text: {
+      content: State.textContent,
+      font: State.textFont,
+      colorMode: State.textColorMode,
+      color: State.textColor,
+      size: State.textSize,
+      motion: State.textMotion,
+      motionAmount: State.textMotionAmount,
+      position: State.textPosition,
+      x: State.textX,
+      y: State.textY
+    },
+    modulators: sanitizeRoutes(extra.modulators ?? State.modulators),
+    playlist: sanitizePlaylist(extra.playlist ?? State.playlist)
+  };
+  if (extra.midiMap) data.midiMap = extra.midiMap;
+  return data;
+}
+
+export function validateProject(data) {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return false;
+  if (data.version !== PROJECT_VERSION) return false;
+  if (data.params !== undefined && (typeof data.params !== 'object' || data.params === null)) return false;
+  if (data.fx !== undefined && (typeof data.fx !== 'object' || data.fx === null)) return false;
+  if (data.text !== undefined && (typeof data.text !== 'object' || data.text === null)) return false;
+  return true;
+}
+
+export function applyProject(data, hooks = {}) {
+  if (!validateProject(data)) return false;
+  hooks.beforeApply?.();
+
+  if (typeof data.name === 'string' && data.name.trim()) {
+    State.projectName = data.name.trim().slice(0, 60);
+  }
+
+  if (data.params && typeof data.params === 'object') {
+    for (const def of PARAM_DEFS) {
+      const value = data.params[def.key];
+      if (typeof value === 'number' && Number.isFinite(value)) {
+        State.params[def.key] = clamp(value, def.min, def.max);
+      }
+    }
+  }
+  if (typeof data.bloomBase === 'number' && Number.isFinite(data.bloomBase)) {
+    State.bloomBase = clamp(data.bloomBase, 0, 3);
+  }
+  if (typeof data.abAmount === 'number' && Number.isFinite(data.abAmount)) {
+    State.abAmount = clamp(data.abAmount, 0, 3);
+  }
+  if (qualityValues().includes(+data.quality)) State.quality = +data.quality;
+  if (fpsValues().includes(+data.fpsCap)) State.fpsCap = +data.fpsCap;
+  if (typeof data.autoQuality === 'boolean') State.autoQuality = data.autoQuality;
+  if (Object.prototype.hasOwnProperty.call(QUANTIZE_BEATS, data.quantize)) State.quantize = data.quantize;
+  if (Object.prototype.hasOwnProperty.call(TRANSITION_BEATS, data.transition)) State.transition = data.transition;
+  if (TRANSITION_MODES.some(m => m.id === data.transitionMode)) State.transitionMode = data.transitionMode;
+  if (data.preset === 'custom' || PRESETS[data.preset]) State.preset = data.preset;
+  if (typeof data.bpm === 'number' && Number.isFinite(data.bpm) && data.bpm > 0) {
+    hooks.onBpm?.(clamp(data.bpm, 50, 200));
+  }
+
+  if (data.fx && typeof data.fx === 'object') {
+    const fx = defaultFxRack();
+    for (const def of FX_RACK) {
+      const value = data.fx[def.key];
+      if (typeof value === 'number' && Number.isFinite(value)) fx[def.key] = clamp(value, 0, 1);
+    }
+    State.fx = fx;
+  }
+
+  const text = data.text;
+  if (text && typeof text === 'object') {
+    if (typeof text.content === 'string') State.textContent = text.content.slice(0, 80);
+    if (FONT_VALUES.has(text.font)) State.textFont = text.font;
+    if (text.colorMode === 'auto' || text.colorMode === 'manual') State.textColorMode = text.colorMode;
+    if (typeof text.color === 'string' && /^#[0-9a-f]{6}$/i.test(text.color)) State.textColor = text.color;
+    if (typeof text.size === 'number' && Number.isFinite(text.size)) State.textSize = clamp(text.size, 1.5, 10);
+    if (MOTION_IDS.has(text.motion)) State.textMotion = text.motion;
+    if (typeof text.motionAmount === 'number' && Number.isFinite(text.motionAmount)) {
+      State.textMotionAmount = clamp(text.motionAmount, 0, 2.5);
+    }
+    if (text.position === 'custom' || POSITION_IDS.has(text.position)) State.textPosition = text.position;
+    if (typeof text.x === 'number' && Number.isFinite(text.x)) State.textX = clamp(text.x, 0, 1);
+    if (typeof text.y === 'number' && Number.isFinite(text.y)) State.textY = clamp(text.y, 0, 1);
+  }
+
+  if (Array.isArray(data.modulators)) {
+    State.modulators = sanitizeRoutes(data.modulators);
+  } else if (data.modulators === undefined) {
+    State.modulators = [];
+  }
+  hooks.onModulators?.(State.modulators);
+
+  if (data.playlist && typeof data.playlist === 'object') {
+    State.playlist = sanitizePlaylist(data.playlist);
+  } else {
+    State.playlist = { items: [], loop: true };
+  }
+  hooks.onPlaylist?.(State.playlist);
+
+  if (data.midiMap && typeof data.midiMap === 'object') {
+    hooks.onMidiMap?.(data.midiMap);
+  }
+
+  if (data.paletteMode === 'auto' || PALETTES[data.paletteMode]) {
+    State.paletteMode = data.paletteMode;
+  }
+
+  const scene = Math.trunc(data.scene);
+  if (Number.isInteger(scene) && scene >= 0 && scene < 11) {
+    if (hooks.onScene) hooks.onScene(scene, { cut: data.transition === 'cut' });
+    else State.curScene = scene;
+  }
+  if (State.paletteMode !== 'auto') State.setPalette(State.paletteMode);
+  else if (!hooks.onScene) State.setPalette('oceano');
+
+  hooks.onText?.();
+  hooks.onSync?.();
+  hooks.onApplied?.();
+  return true;
+}
+
+// --- Snapshots y autosave ----------------------------------------------------
+
+export function readSnapshots() {
+  const ls = storage();
+  const slots = Array.from({ length: SNAPSHOT_SLOTS }, () => null);
+  if (!ls) return slots;
+  try {
+    const raw = JSON.parse(ls.getItem(SNAPSHOTS_KEY) || 'null');
+    if (Array.isArray(raw)) {
+      for (let i = 0; i < SNAPSHOT_SLOTS; i++) {
+        if (validateProject(raw[i])) slots[i] = raw[i];
+      }
+    }
+  } catch {
+    // Storage corrupto: devolvemos slots vacíos.
+  }
+  return slots;
+}
+
+export function saveSnapshot(slot, extra = {}) {
+  const i = Math.trunc(slot) - 1;
+  if (!Number.isInteger(i) || i < 0 || i >= SNAPSHOT_SLOTS) return null;
+  const data = serializeProject(extra);
+  const slots = readSnapshots();
+  slots[i] = data;
+  const ls = storage();
+  if (!ls) return null;
+  try {
+    ls.setItem(SNAPSHOTS_KEY, JSON.stringify(slots));
+  } catch {
+    return null;
+  }
+  return data;
+}
+
+export function loadSnapshot(slot) {
+  const i = Math.trunc(slot) - 1;
+  if (i < 0 || i >= SNAPSHOT_SLOTS) return null;
+  return readSnapshots()[i];
+}
+
+export function saveAutosave(extra = {}) {
+  const data = serializeProject(extra);
+  const ls = storage();
+  if (!ls) return null;
+  try {
+    ls.setItem(AUTOSAVE_KEY, JSON.stringify(data));
+  } catch {
+    return null;
+  }
+  return data;
+}
+
+export function loadAutosave() {
+  const ls = storage();
+  if (!ls) return null;
+  try {
+    const data = JSON.parse(ls.getItem(AUTOSAVE_KEY) || 'null');
+    return validateProject(data) ? data : null;
+  } catch {
+    return null;
+  }
+}
+
+export function downloadProjectFile(data, name = 'pulsevj-show.json') {
+  if (typeof document === 'undefined') return false;
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  return true;
+}
+
+export async function readProjectFile(file) {
+  const text = typeof file?.text === 'function'
+    ? await file.text()
+    : await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result || ''));
+      reader.onerror = () => reject(new Error('No se pudo leer el archivo.'));
+      reader.readAsText(file);
+    });
+  const data = JSON.parse(text);
+  if (!validateProject(data)) throw new Error('Proyecto inválido o versión no soportada.');
+  return data;
+}
