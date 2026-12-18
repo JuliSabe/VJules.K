@@ -148,8 +148,12 @@ export class Engine {
     const scene = this.scenes[index];
     if (!scene) return null;
     if (!scene._inited) {
-      scene.setProfile(graphics[State.profile]);
-      scene.init();
+      scene.setProfile(State.pressure?graphics.eco:graphics[State.profile]);
+      try { scene.init(); }
+      catch (error) {
+        try { scene.dispose(); } catch { scene.group.clear(); }
+        throw error;
+      }
       scene.registerClouds();
       scene._inited = true;
     }
@@ -172,10 +176,13 @@ export class Engine {
       if (this.disposed) return;
       const index = pending.shift();
       if (index === undefined) return;
-      const scene = this.ensureScene(index);
-      if (scene.generative && !this.contextLost && this.renderer.extensions.has('KHR_parallel_shader_compile')) {
-        this.renderer.compileAsync(this.sceneNodes[index],this.camera).catch(console.warn);
-      }
+      const failed=error=>this.onSceneError?.(index,error);
+      try {
+        const scene = this.ensureScene(index);
+        if (scene.generative && !this.contextLost && this.renderer.extensions.has('KHR_parallel_shader_compile')) {
+          this.renderer.compileAsync(this.sceneNodes[index],this.camera).catch(failed);
+        }
+      } catch (error) { failed(error); }
       if (pending.length) idle(step);
     };
     idle(step);
@@ -199,7 +206,7 @@ export class Engine {
     this.transition.progress = 0;
   }
 
-  setScene(idx, { immediate = false } = {}) {
+  setScene(idx, { immediate = false, beats: directedBeats } = {}) {
     const i = Math.trunc(idx);
     if (!Number.isInteger(i) || i < 0 || i >= this.scenes.length) return;
     this.ensureScene(i);
@@ -214,7 +221,7 @@ export class Engine {
       return;
     }
 
-    const beats = TRANSITION_BEATS[State.transition] ?? 0;
+    const beats = directedBeats ?? TRANSITION_BEATS[State.transition] ?? 0;
     if (immediate || beats <= 0 || this.scenes.length < 2) {
       this.hardCut(i);
       this.applyScenePalette(i);
@@ -305,9 +312,9 @@ export class Engine {
     }
     State.renderScale = this.adaptive.scale;
     const scale = State.autoQuality ? this.adaptive.scale : 1;
-    const profile = graphics[State.profile];
+    const profile = State.pressure?graphics.eco:graphics[State.profile];
     const pr = pixelRatio(innerWidth,innerHeight,devicePixelRatio,State.quality,scale,profile);
-    for (const scene of this.scenes) if (scene._inited) scene.setProfile(profile);
+    for (const scene of this.scenes) if (scene._inited) scene.setProfile(State.pressure?graphics.eco:profile);
     this.renderer.setPixelRatio(pr);
     if (this.composer.setPixelRatio) this.composer.setPixelRatio(pr);
     this.renderer.setSize(innerWidth, innerHeight);
@@ -398,10 +405,17 @@ export class Engine {
   updateRack(time) {
     const { chaos, air, energy } = State.visualMacros;
     const { impact, burst } = State.live;
-    const fx = Object.assign(this._rack ??= {},State.fx);
+    const fx = Object.assign(this._rack ??= {},State.visual.fx);
     fx.feedback = Math.min(1, State.fx.feedback + air * .48 + burst * .25);
     fx.kaleido = Math.min(1, State.fx.kaleido + chaos * .65);
     fx.zoomBlur = Math.min(1, State.fx.zoomBlur + energy * .12 + impact * .45 + burst * .72);
+    if (State.safety) {
+      const fixed=State.visual.fixedFx;
+      if (fixed) for (const key in fixed) if (fixed[key]) fx[key]=State.visual.fx[key];
+      for (const key in fx) if (key!=='strobe' && !State.safety.effects.includes(key)) fx[key]=0;
+    }
+    fx.strobe=Math.min(fx.strobe,State.safety?.strobe??State.strobeLimit??1);
+    if (State.pressure) fx.feedback=fx.zoomBlur=fx.kaleido=0;
     const on = this._enabled ??= {};
     for (const key in fx) on[key] = fx[key] > .01;
 
@@ -471,6 +485,7 @@ export class Engine {
 
     const pixelRatio = this.renderer.getPixelRatio();
     const ctx = this._ctx ??= {state:State};
+    ctx.state=State.visual;
     ctx.dt=dt;
     ctx.time=time;
     ctx.analyzer=analyzer;
@@ -484,7 +499,7 @@ export class Engine {
     const useB = !!sceneB && State.crossfade > 0;
     const onlyB = useB && State.crossfade === 1 &&
       (State.transitionMode === 'fade' || State.transitionMode === 'wipe');
-    const profile = graphics[State.profile];
+    const profile = State.pressure?graphics.eco:graphics[State.profile];
     const mixing = useB && !onlyB;
     ctx.cheap = !profile.bloom;
     // Reducir el trabajo progresivamente, evitando saltos de densidad al
@@ -513,7 +528,7 @@ export class Engine {
     const pulse = analyzer.kick * 0.35 + analyzer.tension * 0.18;
     const { drama, air, chaos } = State.visualMacros;
     const { impact, burst } = State.live;
-    const bloom = Math.min(3, State.bloomBase + drama * .48 + air * .36 + impact * .6 + burst * .85);
+    const bloom = Math.min(3, State.visual.bloomBase + drama * .48 + air * .36 + impact * .6 + burst * .85);
     this.bloomPass.strength = bloom + THREE.MathUtils.lerp(
       active.bloomPulse ?? pulse, sceneB?.bloomPulse ?? pulse, blend);
     this.bloomPass.enabled = profile.bloom && !(State.autoQuality && this.adaptive.bloomOff);
@@ -526,9 +541,10 @@ export class Engine {
     }
     this.strobePass.uniforms.uAmt.value *= THREE.MathUtils.lerp(
       active.strobe ?? 1, sceneB?.strobe ?? 1, blend);
+    this.strobePass.uniforms.uAmt.value=Math.min(State.safety?.strobe??State.strobeLimit??1,this.strobePass.uniforms.uAmt.value);
 
     this.rgbSplitPass.uniforms.uAb.value = 0.18 + analyzer.kick * 1.15 + analyzer.hat * 0.35;
-    const split = Math.min(3, State.abAmount + chaos * 1.6 + burst * 1.8);
+    const split = Math.min(3, State.visual.abAmount + chaos * 1.6 + burst * 1.8);
     this.rgbSplitPass.uniforms.uAmt.value = split * THREE.MathUtils.lerp(
       active.rgbSplit ?? 1, sceneB?.rgbSplit ?? 1, blend);
     this.finalPass.uniforms.uT.value = time;

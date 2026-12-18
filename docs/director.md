@@ -1,0 +1,81 @@
+# Auto Director 2.0
+
+## Preparar una fecha
+
+1. Seleccioná audio de línea/USB, sistema o micrófono. Verificá los medidores con una pista y con la sala en silencio. **DEMO** es una señal sintética cuando no hay captura.
+2. En **Escenas**, elegí Electrónica, Tropical / Cumbia, Cachengue, Multigénero, Eventos sociales, Ambiental o Personalizado. Cada uno tiene una configuración editable. Exportá un proyecto para conservar otra versión del mismo perfil.
+3. En **Dirección artística y controles**, elegí música y estética por separado. Por ejemplo, `cumbia` con `social` da prioridad a la percusión y los medios dentro de un lenguaje cromático más suave. El perfil musical es una decisión del operador. No hay identificación de instrumentos, tonalidad, voz ni clasificación automática de género.
+4. Revisá paletas, permisos temáticos, brillo, flash y estrobo. Los límites del director regulan la opacidad del escenario, el flash blanco y la cantidad del pase de estrobo. No miden luminancia física ni detectan todos los destellos de los shaders, videos o equipos externos. Probá el contenido completo antes de usarlo en público.
+5. Elegí **Asistido** para conservar la escena o pulsá **A** para iniciar **Autónomo** desde Manual. Abrí **Salida** y mantené la vista previa apagada. Si querés dirigir escenas con una playlist, iniciá la lista. En **Diagnóstico del director** se ven permisos, fatiga, confianza, presión gráfica, criterios y eventos recientes.
+
+## Auditoría y responsabilidades
+
+En `7ed6bf7`, `AutoDirector` sorteaba la escena y escribía parámetros en `State.params`. `Looks` podía desactivar AUTO, `MusicStructure` sumaba macros y `Modulators` trabajaba sobre las bases. `ShowControl` avanzaba cuatro secuencias deterministas; el mezclador y `OutputSync` ya resolvían A/B y proyección. La nueva integración conserva esas responsabilidades gráficas y coordina la decisión en el control.
+
+| Módulo | Responsabilidad |
+|---|---|
+| `core/AutoDirector.js` | Modos, acciones, activación de destinos, bitácora y respaldo. `State.auto` y `autoScenes` son la representación compatible de un único modo. |
+| `director/Profiles.js` | Catálogo con familias, materiales, movimientos, costo relativo estimado y perfiles validados. Escenas 8–13 se consideran temáticas. Si se excluyen los temas y sólo quedaban temas, se habilita Core Crystal. |
+| `director/Music.js` | Combina seis bandas, transitorios, energía, tensión, flujo espectral positivo y confianza de tempo. El flujo se estima con diferencias positivas de bins de la FFT existente. El peso grave/percusivo converge en unos diez segundos; Multigénero adapta ese peso manteniendo la estética. |
+| `director/Timeline.js` | Introducción, desarrollo, expansión, mutación, clímax, resolución, transición y ambiente. La fase informa al operador y regula objetivos mediante energía, duración y descanso. |
+| `director/Selection.js` | Filtros de compatibilidad, puntuación, preparación de semillas, paletas y memoria. |
+| `director/Controls.js` | Interpola una vista de render derivada. Las bases de presets, macros y FX permanecen editables. |
+| `director/Performance.js` | Vigila tiempos, cuadros, pérdidas y reportes de la proyección. `Engine` aplica el presupuesto. |
+| `ui/DirectorPanel.js` | Panel, controles rápidos, preferencias y diagnóstico. |
+
+### Tiempo y decisiones
+
+Los shaders y resortes conservan la respuesta inmediata. Los acentos de sección pasan por `MusicStructure.blend` una sola vez. El director integra energía rápida (0,45 s) y lenta (12 s), confirma la sección tras 0,65 s y acepta el drop preparado por `MusicStructure` con un período de espera adicional de 18 s. La fase del compás modifica gradualmente la velocidad de los relojes generativos. Una frase es una **aproximación de cuatro compases de 4/4**. Con confianza baja se usan ventanas en segundos. El tempo manual y MIDI tienen prioridad sobre la estimación automática.
+
+Las revisiones alternan look, paleta y efecto. Un drop puede cambiar el acento sin lanzar otra escena. La duración en minutos escala con energía y evolución. En una transición autónoma se usan 2 o 4 tiempos, 1 al forzar y corte bajo presión. La duración manual de looks y mezcla permanece intacta. El arco de horas dosifica la intensidad, incluye descansos y continúa al terminar el horizonte configurado. No hay un corte al cumplir las horas del perfil.
+
+La selección excluye la escena actual, las escenas fallidas y las incompatibles. Puntúa la cercanía a la energía objetivo, continuidad de universo, carga, exposición reciente y coincidencias de familia, material y movimiento. La fatiga decae exponencialmente con una escala de 150 s y conserva una penalización por frecuencia. Entre cinco semillas candidatas se prioriza la menor fatiga de composición, forma y cámara. Las escenas clásicas mantienen sus propios movimientos y materiales; sólo los cuatro generadores admiten mutación estructural completa.
+
+`memory.stats` conserva frecuencia, última aparición y tiempo acumulado al salir de cada recurso. Para recursos activos se suma el tiempo desde `since`. `journal` conserva las últimas 16.384 decisiones, `history` los últimos 80 eventos. Son datos de la sesión en memoria. Los proyectos conservan los perfiles, configuraciones base y relojes, sin rearmar el modo automático ni grabar toda la actuación.
+
+### Prioridades
+
+- Blackout cubre escenario y overlays, pausa las decisiones, el avance generativo, la cola y la mezcla automática. El reloj musical sigue corriendo. Congelar retiene la imagen; Mantener conserva la composición con respuesta musical.
+- Playlist, mezcla manual A/B, cambios encolados y bloqueos tienen prioridad sobre la selección autónoma. Las intervenciones explícitas pueden elegir contenido fuera de las preferencias del director. Una avería grave puede usar una escena de respaldo fuera del perfil si no hay otra opción liviana.
+- Los parámetros editados desde panel o MIDI quedan reservados 18 s; escenas y looks 30 s; ajustes generativos 120 s. La recuperación de controles continuos usa una constante de 4 s. Las rutas activas tienen prioridad en su destino. La paleta manual se mantiene fija. Los bloqueos del panel avanzado duran hasta liberarlos o restaurar autonomía.
+- `State.visual` expone parámetros, macros, FX y recetas efectivos al render y a `OutputSync`. Las decisiones se toman una sola vez. El proyector recibe los valores resueltos, semillas, relojes, mezcla, límites y presión gráfica. Puede existir un desfase del orden de un paquete más la latencia del navegador.
+- `dispatch(action,value)` admite `mode` (`manual`, `assist`, `auto`), `profile`, `configure`, `lock`, `next`, `hold`, `locked`, `force`, `impact`, `reduced`, `blackout` y `resume`. `snapshot()` expone estado serializable. No se abre ningún puerto. Un adaptador remoto futuro deberá autenticar y validar mensajes y limitar su frecuencia.
+
+### Recuperación
+
+Con pérdida de captura o silencio sostenido, el director baja la intensidad, conserva la escena y espera dos segundos de señal antes de recuperar el ritmo. Una pista finalizada puede requerir volver a autorizar la captura. Detener audio voluntariamente vuelve a DEMO.
+
+Tras cinco segundos de sobrecarga pasa a presupuestos Eco, suspende efectos caros y favorece escenas livianas. Exige 24 s de estabilidad para levantar la restricción y conserva el escalado progresivo de `Engine`. Si una escena falla durante la preparación se descarta. Un error de render o falta prolongada de cuadros puede disparar un corte de respaldo. La vigilancia detecta falta de avance de cuadros, no imágenes estáticas dentro de un render que sigue respondiendo.
+
+Si se interrumpe la sincronización, la salida atenúa la actividad, corta los flashes y conserva el último blackout. El control intenta habilitar la previa ante informes ausentes. La restauración de un contexto WebGL depende del navegador. Una pestaña cerrada, un proceso bloqueado o un driver que no se recupera pueden requerir intervención.
+
+## Validación reproducible
+
+### Simulación sin GPU
+
+En PowerShell, desde el proyecto:
+
+```powershell
+npm test
+$env:PULSE_HOURS = '8'
+node --test test/director.test.js
+Remove-Item Env:PULSE_HOURS
+```
+
+El ensayo usa una semilla fija y señales sintéticas a 8 Hz con `MusicStructure`, relojes y director. Electrónica usa 124 BPM, tropical 96 BPM y multigénero intercala ambos patrones. Comprueba permisos, cambios, historial y parámetros finitos. No mide captura, FFT real, calidad artística, GPU ni temperatura.
+
+### Navegador con audio real
+
+Compilá con `npm run build` y ejecutá `npm run preview -- --port 4173 --strictPort`. Para comparar tres sesiones, abrí **una sola URL por vez**:
+
+```text
+http://localhost:4173/?soak=28800&profile=eco&director=club&panel=1
+http://localhost:4173/?soak=28800&profile=eco&director=tropical&panel=1
+http://localhost:4173/?soak=28800&profile=eco&director=multi&panel=1
+```
+
+`panel=1` permite elegir la captura manualmente desde Ajustes. El ensayo inicia en DEMO hasta obtener permiso. Para ejecución desatendida sin audio real, quitá `panel=1`; los tres perfiles recibirán el mismo patrón DEMO. La semilla del director en navegador varía por sesión. Usá la misma lista de pistas para comparar versiones y registrá el instante de conexión. Incluí pausas, cambios de tempo, cinco minutos de silencio, pérdida y reconexión de entrada, intervención MIDI, blackout y retorno a autonomía.
+
+El informe de `soak` mide el render **local**. Mantené la pestaña visible y la vista previa activa durante este ensayo. Para medir la proyección sin duplicar carga, hacé una segunda corrida en la aplicación normal con la previa apagada y leé **Ajustes → Diagnóstico de render**. Usá 1280×720 o 1920×1080 en 16:9, alimentación de red y el mismo navegador, controlador y plan de energía. Repetí con Rekordbox activo y registrá cortes de audio, temperatura, RAM y memoria GPU con las herramientas del equipo.
+
+Al finalizar, esperá `body[data-soak="done"]` y exportá `copy(JSON.stringify(window.pulseSoak))` desde DevTools. Revisá `steady`, `slow`, `peakMs`, `errors`, `director` y `samples`. En este modo los ciclos son ventanas de muestreo: las escenas las elige el director. El crecimiento inicial de cachés al estrenar escenas puede disparar `growth`; compará la misma escena, perfil y resolución tras calentar todo el catálogo. Para aislar recursos usá además la [rotación fija de 13 escenas](generacion.md).

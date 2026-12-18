@@ -33,7 +33,17 @@ export class ShowControl {
     m.hit=source.kick>.5 && this.lastKick<=.5;
     this.lastKick=source.kick;
     state.shockAge=m.hit ? 0 : Math.min(10,state.shockAge+dt);
-    for (const spec of generators) state[spec.clock]=(state[spec.clock]+dt)%86400;
+    const rate=state.auto?state.directorRate:state.manualMotion===false?0:1;
+    const cue=state.directorCue;
+    for (const spec of generators) {
+      if (cue?.clock===spec.clock) {
+        if (rate===0) continue;
+        cue.elapsed+=dt;
+        const f=Math.min(1,cue.elapsed/cue.duration);
+        state[spec.clock]=(cue.start+cue.span*f*f*(3-2*f))%86400;
+        if (f===1) state.directorCue=null;
+      } else state[spec.clock]=(state[spec.clock]+dt*rate)%86400;
+    }
     const spec=byScene.get(state.curScene);
     const command=spec && this.director?.decide(m,state[spec.id],spec);
     if (command) applyCommand(state,command);

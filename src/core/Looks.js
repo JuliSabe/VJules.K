@@ -86,9 +86,9 @@ export function captureLook(name) {
 
 // Los ajustes de base se interpolan antes de aplicar las rutas de modulación.
 export class Looks {
-  start(to) {
+  start(to, keepDirector=false) {
     if (!to) return;
-    State.auto = false;
+    if (!keepDirector) State.auto = false;
     State.autoPalette = null;
     State.preset = 'custom';
     const from = captureLook('Inicio');

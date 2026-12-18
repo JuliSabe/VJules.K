@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { library } from '../director/Profiles.js';
 import { restoreGenerators } from '../generative/Composition.js';
 import { macros, liveState } from '../config/performance.js';
 import { defaultParams, defaultFxRack } from '../config/settings.js';
@@ -40,6 +41,9 @@ export function houseFlag(value) {
 }
 
 export const State = {
+  shows:library(null,Object.keys(PALETTES)),
+  directed:null, directorRate:1, pressure:false, manualMotion:true,
+  get visual() { return this.directed ?? this; },
   profile: 'balanced',
   shockAge: 10,
   macros: macros(),
@@ -47,6 +51,7 @@ export const State = {
   musicAmount: .65,
   musicMacros: null,
   get visualMacros() {
+    if (this.directed) return this.directed.macros;
     return this.followMusic && this.musicMacros ? this.musicMacros : this.macros;
   },
   live: liveState(),
@@ -149,7 +154,7 @@ export const State = {
       this.colors[i].getHSL(hsl);
       this.colors[i].setHSL(
         (hsl.h + this.params.hue / 360 + this.hueAuto) % 1,
-        Math.min(1, hsl.s * this.params.sat),
+        Math.min(1, hsl.s * this.visual.params.sat),
         hsl.l
       );
     }

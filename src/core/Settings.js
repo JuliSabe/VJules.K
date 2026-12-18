@@ -2,6 +2,7 @@ import { State, PALETTES, SCENE_PALETTES, houseFlag, patioLevel } from './State.
 import { reliefConfig } from '../config/relief.js';
 import { generatorState, restoreGenerators } from '../generative/Composition.js';
 import { profileKey } from '../config/graphics.js';
+import { library } from '../director/Profiles.js';
 import { QUANTIZE_BEATS } from './SceneScheduler.js';
 import { baseControls, sanitizeRoutes } from './Modulators.js';
 import { sanitizePlaylist } from './Playlist.js';
@@ -81,6 +82,8 @@ export function applyPreset(id) {
 export function resetSettings() {
   State.macros = macros();
   State.followMusic = false;
+  State.shows=library(null,Object.keys(PALETTES));
+  State.manualMotion=true;
   State.musicAmount = .65;
   State.musicMacros = null;
   State.live = liveState();
@@ -149,6 +152,7 @@ export function saveSettings() {
       playlist: State.playlist,
       macros: State.macros,
       followMusic: State.followMusic,
+      shows:State.shows,manualMotion:State.manualMotion,
       musicAmount: State.musicAmount,
       looks: State.looks,
       vasoDance: State.vasoDance,
@@ -197,6 +201,8 @@ export function loadSettings() {
     if (!data || data.v !== 1) return false;
     State.macros = macros(data.macros);
     State.followMusic = data.followMusic === true;
+    State.shows=library(data.shows,Object.keys(PALETTES));
+    State.manualMotion=data.manualMotion!==false;
     State.musicAmount = Number.isFinite(data.musicAmount) ? clamp(data.musicAmount, 0, 1) : .65;
     State.looks = sanitizeLooks(data.looks);
 

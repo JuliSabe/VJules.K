@@ -9,6 +9,7 @@ import { sanitizePlaylist, SCENE_COUNT } from './Playlist.js';
 import { reliefConfig } from '../config/relief.js';
 import { generatorState, restoreGenerators } from '../generative/Composition.js';
 import { profileKey } from '../config/graphics.js';
+import { library } from '../director/Profiles.js';
 import { QUANTIZE_BEATS } from './SceneScheduler.js';
 import {
   PARAM_DEFS,
@@ -62,6 +63,7 @@ export function serializeProject(extra = {}) {
     version: PROJECT_VERSION,
     macros: macros(State.macros),
     followMusic: State.followMusic,
+    shows:library(State.shows,Object.keys(PALETTES)),manualMotion:State.manualMotion,
     musicAmount: State.musicAmount,
     looks: sanitizeLooks(State.looks),
     name: typeof extra.name === 'string' ? extra.name : (State.projectName || 'PulseVJ Show'),
@@ -128,6 +130,8 @@ export function applyProject(data, hooks = {}) {
   State.musicMacros = null;
   if (!snapshot) {
     State.followMusic = data.followMusic === true;
+    if (data.shows) State.shows=library(data.shows,Object.keys(PALETTES));
+    State.manualMotion=data.manualMotion!==false;
     State.musicAmount = Number.isFinite(data.musicAmount) ? clamp(data.musicAmount, 0, 1) : .65;
   }
   if (!snapshot && data.looks !== undefined) State.looks = sanitizeLooks(data.looks);

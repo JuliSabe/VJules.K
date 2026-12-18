@@ -35,6 +35,7 @@ export class AudioCapture {
   }
 
   stop() {
+    this.interrupted=false;
     this.releaseSource();
     this.freqData = null;
     this.timeData = null;
@@ -77,10 +78,18 @@ export class AudioCapture {
     this.mode = mode;
     this.sourceId += 1;
     this.ready = true;
+    this.interrupted=false;
     this.sourceLabel = label;
 
+    const mute=()=>{
+      if (this.keepAlive===stream) this.interrupted=tracks[0].muted===true;
+    };
+    tracks[0].addEventListener('mute',mute);
+    tracks[0].addEventListener('unmute',mute);
+    mute();
     tracks[0].addEventListener('ended', () => {
       if (this.keepAlive !== stream) return;
+      this.interrupted=true;
       this.releaseSource();
       this.onStatus?.('AUDIO CORTADO', '#ff5555');
     });

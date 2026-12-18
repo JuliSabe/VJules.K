@@ -26,7 +26,8 @@ export class GenerativeScene extends BaseScene {
     const keys=u.primary ? neonKeys : fieldKeys;
     for (let i=0;i<3;i++) {
       const color=u[keys[i]].value.copy(state.colors[i+1]);
-      if (seq && state.paletteMode==='auto') {
+      if (seq && state.paletteMode==='auto' && (!state.safety ||
+          (state.safety.palettes.includes(seq.from.palette) && state.safety.palettes.includes(seq.to.palette)))) {
         this.tint.lerpColors(palettes[seq.from.palette][i+1],palettes[seq.to.palette][i+1],seq.mix);
         color.lerp(this.tint,.55);
       }

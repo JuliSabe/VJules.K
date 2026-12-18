@@ -2,6 +2,24 @@
 
 Motor de visuales reactivo al audio para VJ en vivo, hecho con Three.js, shaders GLSL y Vite.
 
+## Auto Director 2.0 · Inicio rápido
+
+1. En **Ajustes**, seleccioná la entrada de audio y el perfil gráfico. En una notebook con gráfica integrada empezá con **Eco**.
+2. En **Escenas**, elegí un **Perfil de show**. En **Dirección artística y controles** podés combinar, por ejemplo, música de cumbia y estética electrónica. Los cambios se guardan por perfil.
+3. Pulsá **Iniciar AUTO** o **A**. Para volver a Manual, pulsá **A** otra vez. El programa arranca en Manual incluso al abrir un proyecto guardado.
+
+| Modo | Quién elige la escena | Qué controla el director |
+|---|---|---|
+| Manual | Vos o la playlist | Ninguna decisión artística. Podés reproducir o pausar las secuencias y activar los acentos de sección. |
+| Asistido | Vos o la playlist | Movimiento interno, variaciones, paleta automática, intensidad, macros y FX. |
+| Autónomo | Director, salvo intervenciones, playlist o mezcla manual | También selecciona escenas, prepara composiciones y decide el momento y la duración del cambio. |
+
+**Variar ahora** avanza a la próxima forma en las escenas generativas y revisa el look. **Mantener** retiene la composición, con el audio y la animación interna activos. **Fijar universo** conserva la escena y permite variaciones. **Forzar transición** pide un cambio si el director tiene permiso. **Bajar intensidad** reduce el objetivo al 45 %. **Restaurar autonomía** libera bloqueos, detiene la playlist, vuelve a paleta automática y cierra la mezcla manual. **B** da prioridad al blackout. **I** dispara un impacto.
+
+En **Permisos, tiempos y seguridad** podés limitar escenas por universo, temas, paletas, efectos y brillo. En Asistido y Autónomo, el estrobo comienza limitado a cero y el flash manual al 18 %. Revisá estos controles antes de proyectar. Al volver a Manual, el estrobo del rack queda acotado al último límite del perfil hasta que lo edites directamente. Revisá también las rutas de modulación activas.
+
+[Arquitectura, prioridades, diagnóstico y ensayos de ocho horas](docs/director.md).
+
 ## Generación por escena y rendimiento
 
 Abrí **Escenas → Generación por escena**. Con **Editar sin lanzar** podés preparar otra escena sin cambiar la mezcla. Cada generador tiene su propia semilla, duración por forma (15–120 segundos) y estética: electrónica, cumbia, tropical, urbano, retro o eventos sociales. **Original** recupera la estructura clásica y se usa al importar proyectos que no tenían esa configuración.
@@ -31,7 +49,7 @@ Se conserva la proporción de la ventana. La escala manual y la adaptativa opera
 
 La franja superior muestra la sección estimada, la energía de la señal y los cuatro tiempos del compás. El primer tiempo se ilumina en amarillo. La estimación usa el contraste entre graves, agudos y golpes durante varios tiempos. Puede confundirse con cortes bruscos, música sin pulso regular o ruido de sala.
 
-**Seguir música** está apagado por defecto. Activalo y ajustá **Looks → Seguir música · intensidad** para definir cuánto se suman las macros al look actual:
+En Manual, **Seguir música** está apagado por defecto. Activalo en **Looks → Respuesta musical y ensayo** para definir cuánto se suman las macros al look actual:
 
 | Sección | Respuesta visual |
 |---|---|
@@ -44,16 +62,16 @@ La franja superior muestra la sección estimada, la energía de la señal y los 
 
 La intensidad y el interruptor viajan con el proyecto. Los looks y snapshots conservan los valores manuales de las macros y dejan el seguimiento como está. El proyector recibe la combinación final. **Esc** apaga el seguimiento.
 
-**Ensayo sin equipo:** en modo DEMO, abrí **Looks → Seguir música · intensidad → Ensayar ciclo de 8 compases**. El patrón de 124 BPM repite cuatro compases de ritmo, uno de pausa, dos de subida y uno de regreso del bombo. Se desactiva al conectar audio real.
+**Ensayo sin equipo:** en modo DEMO, abrí **Looks → Respuesta musical y ensayo → Ensayar ciclo de 8 compases**. El patrón de 124 BPM repite cuatro compases de ritmo, uno de pausa, dos de subida y uno de regreso del bombo. Se desactiva al conectar audio real.
 
-**AUTO** usa el detector aunque el seguimiento de macros esté apagado. Espera durante el silencio y la calibración, evita cambios periódicos durante una subida y puede cambiar en el drop si pasó un compás desde el último cambio. La playlist activa mantiene el control de las escenas.
+Asistido y Autónomo usan **Reactividad musical** del perfil. En silencio sostenido bajan la intensidad; las subidas aplazan las revisiones periódicas y un drop puede acentuar los efectos. La playlist activa mantiene el control de las escenas.
 
 ## Looks y actuación en vivo
 
 En **Escenas**, elegí una escena. Abrí **Looks** para probar sus tres variantes o guardar una combinación propia. Hay cuatro espacios por escena. Elegí el número, escribí un nombre y pulsá **Guardar**. La biblioteca se guarda en el navegador y viaja en el JSON y el autosave del show. Cargar un snapshot conserva la biblioteca.
 
 - **Duración A/B y looks** comparte el ajuste del mezclador: corte, 1 o 2 tiempos, o 1 compás. El cambio comienza al pulsar el botón y sigue el BPM. Un segundo look empieza desde la mezcla visual actual.
-- Cada look aplica paleta, movimiento, color, bloom, aberración, macros y rack de FX excepto el estrobo. También recuerda el baile del Vaso, el nivel del Patio o los ajustes del relieve según la escena. Los ajustes globales afectan ambos canales. AUTO se desactiva; la playlist, los moduladores, la entrada de audio, el reloj y el fader siguen funcionando.
+- Cada look aplica paleta, movimiento, color, bloom, aberración, macros y rack de FX excepto el estrobo. También recuerda el baile del Vaso, el nivel del Patio o los ajustes del relieve según la escena. Los ajustes globales afectan ambos canales. Lanzar un look en el panel le da prioridad por 30 segundos; la paleta manual queda fija.
 - **Macros**: Energía acelera el movimiento y acerca la cámara; Dramatismo acerca el encuadre y aumenta el brillo; Caos combina caleidoscopio y separación de color; Atmósfera suma estelas y luz difusa. **A cero** elimina esos aportes.
 
 | Control | Tecla | MIDI |
@@ -248,7 +266,7 @@ La salida recibe análisis de audio, paleta, parámetros, escena, mezclador A/B,
 ## Tempo, cuantización y calidad adaptativa
 
 - **Tempo**: en modo demo el reloj corre a 124 BPM; con audio activo el BPM se estima a partir de los kicks y se va afinando con confianza. **Tap tempo** (`T` o botón en Escenas) y **MIDI clock** (`0xF8`/`0xFA`/`0xFB`/`0xFC`, 24 ppqn) fijan el BPM manualmente; al dejar de recibir reloj MIDI o pulsar **BPM automático** se vuelve al modo automático. El BPM y la fase de beat se comparten con la ventana de salida.
-- **Lanzamiento de escenas**: el selector *Cambio de escena* ofrece `Inmediato`, `1/4 de compás`, `1/2 compás`, `1 compás` y `4 compases`. La escena pedida queda encolada (botón en ámbar con cuenta regresiva) y se aplica en el próximo punto; `Shift` + botón/tecla cambia al instante. El modo AUTO cambia de escena en compases completos (o en un drop) y la duración en segundos se redondea a compases de 4/4.
+- **Lanzamiento de escenas**: el selector *Cambio de escena* ofrece `Inmediato`, `1/4 de compás`, `1/2 compás`, `1 compás` y `4 compases`. La escena pedida queda encolada (botón en ámbar con cuenta regresiva) y se aplica en el próximo punto; `Shift` + botón/tecla cambia al instante. El director respeta la cola manual y prioriza las frases estimadas cuando hay confianza de tempo.
 - **Resolución adaptativa**: activada por defecto. El motor mide el tiempo de frame (ventana de ~2 s) y baja el `renderScale` de 100% a 60% en pasos de 10%; si aún no alcanza el objetivo de FPS apaga el bloom. Tras tres ventanas estables recupera un paso. El objetivo es `fpsCap` o 60 FPS y hay un tope de ~2560×1440 de píxeles efectivos. Se puede prender/apagar desde **Ajustes → Resolución adaptativa**.
 - **Proyector**: con la salida abierta, el indicador superior muestra sus FPS y Ajustes muestra su calidad. Si pasan 3 segundos sin recibir mediciones, aparece «Salida: sin datos». Control y salida comparten la configuración y adaptan la resolución según su carga local.
 - **Blackout / reset**: `B` tapa control y salida con un overlay negro sincronizado; `Esc` aplica el preset Club, limpia la cola, apaga flash/inversión/blackout, muestra el HUD y el texto.
@@ -331,7 +349,7 @@ test/         Tests de configuración, estado, texto, física, tempo, scheduler,
 
 - Usá **Resolución de render** al 75% o 50% si el proyector va a 4K.
 - El **Bloom** y la **aberración cromática** son los efectos más caros; bajalos primero.
-- El modo AUTO cambia paleta/escena cada `autoEvery` segundos, o antes si detecta un drop.
+- `autoEvery` conserva el intervalo base de revisión artística. El tiempo orientativo por escena se configura en minutos por perfil.
 - Las escenas se inicializan de forma perezosa: la activa arranca al instante y el resto se prepara en tiempos libres.
 - La ventana de control y la de salida tienen contextos WebGL separados; cerrá la salida cuando no la uses.
 

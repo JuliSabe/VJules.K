@@ -106,7 +106,7 @@ if (import.meta.env.DEV) {
 const midi = new MidiController({
   onSceneChange: idx => hud?.selectScene(idx),
   onParamChange: (key, val) => hud?.syncSingleParam(key, val),
-  onFlash: on => (strobe.style.opacity = on ? 0.6 : 0),
+  onFlash: on => (strobe.style.opacity = on && !State.blackout ? State.safety?.flash??.6 : 0),
   onStatus: msg => {
     const el = document.getElementById('midi-status');
     if (el) el.innerText = msg;
@@ -120,15 +120,33 @@ hud = new Hud({ capture, analyzer, engine, outputSync, midi, tempo, scheduler, m
 const autoDirector = new AutoDirector(
   analyzer,
   // AutoDirector ya decide el momento (compás o drop): aplicamos sin esperar otra cola.
-  idx => hud?.selectScene(idx, { immediate: true }),
-  () => hud?.syncSliders(),
-  idx => scenes[idx]?.paletteVariants || null
+  (idx,opts) => hud.applyScene(idx,opts),
+  () => { hud.syncSceneButtons(); hud.syncMixerUI(); hud.syncGenerator(); },
+  idx => scenes[idx]?.paletteVariants || null,
+  {engine,tempo,modulators,scheduler,playlist,output:outputSync,
+    blackout:on=>hud.setBlackout(on),impact:()=>hud.lookPanel.trigger('impact'),
+    resume:()=>{
+      scheduler.cancel();
+      playlist.stop();
+      hud.lookPanel.cancel();
+      if (!State.mixAnimating && State.sceneB>=0) engine.hardCut(State.crossfade>.5?State.sceneB:State.sceneA);
+      hud.syncPlaylistUI();
+      hud.syncPaletteSelect();
+    },
+    preview:()=>{ if (!State.showPreview) document.getElementById('btn-prev').click(); }
+  }
 );
+hud.director=autoDirector;
+engine.onSceneError=(index,error)=>{
+  autoDirector.failed.add(index);
+  autoDirector.note(`Precarga ${index+1}: ${String(error).slice(0,100)}`);
+};
+if (import.meta.env.DEV) window.__pulse.director=autoDirector;
 
 hud.init();
 outputSync.init();
-const measure = soak && startSoak(engine,State,soak);
-if (soak) document.getElementById('hud').style.display='none';
+const measure = soak && startSoak(engine,State,soak,autoDirector);
+if (soak && !soak.panel) document.getElementById('hud').style.display='none';
 
 if (!State.isOutput) {
   const show = new ShowControl();
@@ -138,7 +156,12 @@ if (!State.isOutput) {
     const dt = Math.min(0.1, (now - last) / 1000);
     last = now;
 
-    analyzer.update(dt, State.params);
+    try { analyzer.update(dt, State.params); }
+    catch (err) {
+      capture.releaseSource();
+      capture.interrupted=true;
+      autoDirector.note(`Audio interrumpido: ${err}`);
+    }
     hud.lookPanel.tick(dt);
     relief.advanceLight(dt, State, analyzer);
     // Tempo y fase de beat (tap/MIDI/kicks; en demo sigue el reloj de 124 BPM).
@@ -152,23 +175,24 @@ if (!State.isOutput) {
     State.barPhase = tempo.barPhase;
     State.beatCount = tempo.beat;
     analyzer.structure.update(dt, State.bpm, analyzer);
-    show.advance(dt,State,analyzer);
-    State.musicMacros = State.followMusic
+    if (!State.blackout) show.advance(dt,State,analyzer);
+    State.musicMacros = !State.auto && State.followMusic
       ? analyzer.structure.blend(dt, State.macros, State.musicAmount) : null;
     // Las transiciones A/B avanzan con el audio aunque la vista previa esté oculta.
-    engine.updateTransition(dt);
+    if (!State.blackout) engine.updateTransition(dt);
     // Los colores se actualizan con el audio, no con el render, para que el
     // texto automático siga la escena aunque la vista previa esté oculta.
     State.updateColors(dt);
     // El tiempo del show avanza con el audio, no con el render: así la salida
     // sigue animándose aunque la ventana de control oculte la vista previa.
-    State.flowTime += dt * State.params.speed * (1 + State.visualMacros.energy * .85) *
-      (1 + (analyzer.kick * 2.0 + analyzer.energy * 0.7) * State.params.motion);
-    scheduler.update(dt, State.bpm);
-    autoDirector.update(dt, scenes.length, playlist.playing);
-    // Moduladores después del director: pisan el valor final de cada frame.
+    State.flowTime += dt * State.visual.params.speed * (1 + State.visualMacros.energy * .85) *
+      (1 + (analyzer.kick * 2.0 + analyzer.energy * 0.7) * State.visual.params.motion);
+    if (!State.blackout) scheduler.update(dt, State.bpm);
     modulators.update({ beats: tempo.beats, analyzer, state: State });
-    playlist.update(tempo.beats);
+    if (!State.blackout) playlist.update(tempo.beats);
+    // La vista dirigida incorpora las rutas activas sin modificar sus bases.
+    try { autoDirector.update(dt,scenes.length,playlist.playing); }
+    catch (err) { autoDirector.recover(err); }
     // Con la salida abierta y la vista previa oculta no hace falta refrescar
     // los medidores del HUD a 60 Hz; el transporte queda en 4 Hz.
     const uiVisible = !outputSync.outWin || State.showPreview;
@@ -237,11 +261,24 @@ function animate() {
 
   // La salida no tiene audioTick: actualiza colores y fase de beat en cada frame.
   if (State.isOutput) {
+    if (outputSync.lastPacket && now-outputSync.lastPacket>2500) {
+      strobe.style.opacity=0;
+      State.fx.strobe=0;
+      State.flowTime+=dt*.25;
+      analyzer.kick=analyzer.snare=analyzer.hat=0;
+    }
     State.updateColors(dt);
     outputSync.tickTempo();
   }
   // Congelar sólo la imagen 3D: reloj, mezcla, seguridad y overlays siguen activos.
-  engine.render(dt, State.flowTime, analyzer);
+  const brightness=String(State.safety?.brightness??1);
+  if (outputSync.stage.style.opacity!==brightness) outputSync.stage.style.opacity=brightness;
+  if (State.safety && +strobe.style.opacity>State.safety.flash) strobe.style.opacity=State.safety.flash;
+  try { engine.render(dt, State.flowTime, analyzer); }
+  catch (err) {
+    engine.metrics.fault=String(err).slice(0,120);
+    if (!State.isOutput) autoDirector.recover(err);
+  }
   if (measure) measure(now);
   applyTextMotion(vjText, vjImage, analyzer, State);
 

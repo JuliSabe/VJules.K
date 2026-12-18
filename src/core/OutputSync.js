@@ -45,7 +45,10 @@ export class OutputSync {
 
       addEventListener('dblclick', () => document.documentElement.requestFullscreen?.());
       addEventListener('message', e => {
-        if (this.isTrustedMessage(e)) this.receiveState(e.data);
+        if (this.isTrustedMessage(e)) {
+          try { this.receiveState(e.data); }
+          catch (error) { this.engine.metrics.fault=String(error).slice(0,120); }
+        }
       });
       window.opener?.postMessage({ hello: 1 }, this.targetOrigin);
       return;
@@ -177,7 +180,8 @@ export class OutputSync {
       k: [a.kick, a.snare, a.hat, a.energy, a.tension],
       sp: [a.springs.zoom.pos, a.springs.punch.pos, a.springs.swayX.pos, a.springs.swayY.pos],
       t: a.trigOut,
-      p: State.params,
+      p: State.visual.params,
+      safety:State.safety, pressure:State.pressure, fixedFx:State.visual.fixedFx,strobeLimit:State.strobeLimit,
       ft: State.flowTime,
       shockAge: State.shockAge,
       profile: State.profile, paletteMode: State.paletteMode, hueAuto: State.hueAuto,
@@ -187,8 +191,8 @@ export class OutputSync {
       c: State.curScene,
       pal: State.palTgt.map(c => '#' + c.getHexString()),
       palKey: State.paletteKey,
-      bl: State.bloomBase,
-      ab: State.abAmount,
+      bl: State.visual.bloomBase,
+      ab: State.visual.abAmount,
       st: this.strobe.style.opacity,
       inv: State.inverted,
       q: State.quality,
@@ -212,10 +216,10 @@ export class OutputSync {
       bs: State.bpmSource,
       blk: State.blackout,
       mx: [State.sceneA, State.sceneB, State.crossfade, State.transitionMode],
-      fx: { ...State.fx }
+      fx: { ...State.visual.fx }
     };
     for (const {id,clock} of generators) {
-      msg[id]=State[id];
+      msg[id]=State.visual[id];
       msg[clock]=State[clock];
     }
     a.trigOut = false;
@@ -244,6 +248,20 @@ export class OutputSync {
 
   receiveState(d) {
     if (!d?.b) return;
+    this.lastPacket=performance.now();
+    if (typeof d.blk==='boolean') {
+      State.blackout=d.blk;
+      this.blackoutEl?.classList.toggle('on',d.blk);
+    }
+    if (State.isOutput) {
+      State.fixedFx=d.fixedFx;
+      State.strobeLimit=d.strobeLimit;
+      State.safety=Array.isArray(d.safety?.effects)?d.safety:null;
+      if (State.pressure!==!!d.pressure) {
+        State.pressure=!!d.pressure;
+        this.engine.applyQuality();
+      }
+    }
     Object.assign(this.analyzer.bands, d.b);
     if (Array.isArray(d.k) && d.k.length >= 5) {
       [this.analyzer.kick, this.analyzer.snare, this.analyzer.hat, this.analyzer.energy, this.analyzer.tension] = d.k;
@@ -331,10 +349,6 @@ export class OutputSync {
       const beats = (Number.isFinite(d.bt) ? d.bt : 0) + (Number.isFinite(d.bp) ? d.bp : 0);
       this.tempo = { bpm: d.bpm, beats, at: performance.now() };
       this.tickTempo();
-    }
-    if (typeof d.blk === 'boolean') {
-      State.blackout = d.blk;
-      this.blackoutEl?.classList.toggle('on', d.blk);
     }
     if (d.ov) this.applyOverlay(d.ov);
   }

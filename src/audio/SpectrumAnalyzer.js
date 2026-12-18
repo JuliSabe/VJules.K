@@ -238,6 +238,7 @@ export class SpectrumAnalyzer {
 
   update(dt, params) {
     this.syncSource();
+    if (!this.capture.ready) this.flux=0;
     const raw = this.raw;
     raw.sub = raw.bass = raw.lowMid = raw.mid = raw.highMid = raw.air = 0;
     const micMode = this.micMode;
@@ -282,6 +283,17 @@ export class SpectrumAnalyzer {
       }
 
       this.capture.analyser.getByteFrequencyData(fd);
+      // Flujo espectral positivo, muestreado hasta Nyquist sin otra FFT.
+      if (this.fluxSource!==fd) {
+        this.fluxSource=fd;
+        this.previousBins=fd.slice();
+      }
+      let flux=0;
+      for (let i=0;i<fd.length;i+=4) {
+        flux+=Math.max(0,fd[i]-this.previousBins[i]);
+        this.previousBins[i]=fd[i];
+      }
+      this.flux=silent?0:Math.min(1,flux*4/(fd.length*16));
       if (micMode) {
         this.ensureBinRanges(fd, sr, MIC_BAND_DEFS);
         for (let i = 0; i < MIC_BAND_DEFS.length; i++) {
@@ -302,7 +314,7 @@ export class SpectrumAnalyzer {
           raw[k] = Math.min(1, Math.pow(raw[k] / headroom, 1.35));
         }
       }
-    } else {
+    } else if (!this.capture.interrupted) {
       const s = performance.now() / 1000;
       const phase = (s * (124 / 60)) % 1;
       const k = Math.pow(Math.max(0, 1 - phase * 3.2), 3);

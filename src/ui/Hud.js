@@ -4,6 +4,7 @@ import { applyCommand } from '../generative/ShowControl.js';
 import { styles } from '../generative/styles.js';
 import { graphics } from '../config/graphics.js';
 import { LookPanel, looksHTML } from './LookPanel.js';
+import { DirectorPanel, directorHTML } from './DirectorPanel.js';
 import { SECTIONS } from '../audio/MusicStructure.js';
 import { RELIEF_SLIDERS, RELIEF_SOURCES, RELIEF_VARIANT_LABELS, reliefConfig } from '../config/relief.js';
 import {
@@ -92,6 +93,7 @@ export class Hud {
     State.updateColors(0.016);
     this.renderHTML();
     this.lookPanel = new LookPanel(this);
+    this.direction = new DirectorPanel(this);
     this.bindEvents();
     this.makeDraggable(this.vjText, () => {
       State.textPosition = 'custom';
@@ -299,7 +301,7 @@ export class Hud {
         <b id="section-name" title="Sección musical estimada">Silencio</b>
         <div id="section-level" title="Energía musical"><i></i></div>
         <div id="section-beats" aria-label="Tiempo del compás"><i></i><i></i><i></i><i></i></div>
-        <button id="btn-follow" title="Adaptar macros a la sección musical. Intensidad en Looks.">Seguir música</button>
+        <button id="btn-auto" title="Iniciar Autónomo o volver a Manual (A)"></button>
       </div>
       <button id="btn-prev" style="display:none">Vista previa: OFF</button>
       <nav class="tabs" aria-label="Panel de control">
@@ -328,6 +330,7 @@ export class Hud {
       </div>
 
       <div id="tab-scenes" class="tab-content active">
+        ${directorHTML(this.engine.scenes,this.sliderHTML(ALL_BY_KEY.get('autoEvery'),'param'))}
         <div class="section-label">Escenas <span>Shift + clic: sin espera</span></div>
         <div class="btn-grid" id="scene-btns">
           ${this.engine.scenes.map((s, i) => `<button class="${i === State.curScene ? 'active' : ''}" data-scene="${i}" data-learn="scene:${i}">
@@ -343,6 +346,7 @@ export class Hud {
               `<select data-gen="${key}">${p.options.map(k=>`<option value="${k}">${styles[k]?.label ?? 'Original'}</option>`).join('')}</select>` :
               `<input type="number" data-gen="${key}" min="${p.min}" max="${p.max}" step="1">`}</label>`).join('')}
           <button id="generator-reset">Reiniciar esta secuencia</button>
+          <label><input id="manual-motion" type="checkbox"> Reproducir secuencias en Manual</label>
           <div class="hint">La paleta automática combina los colores del show con los del estilo. Elegí una paleta manual para fijarla.</div>
         </details>
         <details class="adv-group"><summary>MaradonaRelief · Luz y material</summary>
@@ -390,10 +394,6 @@ export class Hud {
           <button id="btn-mix-swap">⇄ Invertir A/B</button>
           <button id="btn-mix-reset">↺ Cortar a A</button>
         </div>
-        </details>
-        <details class="adv-group"><summary>Modo automático</summary>
-          <div class="btn-grid"><button id="btn-auto"></button><button id="btn-autosc"></button></div>
-          ${this.sliderHTML(ALL_BY_KEY.get('autoEvery'), 'param')}
         </details>
         <details class="adv-group"><summary>Bandera · Casa Nocturna</summary>
           <label class="control-row"><span><input type="checkbox" id="flag-visible"> Colgar en el tapial</span></label>
@@ -579,16 +579,24 @@ export class Hud {
     document.getElementById('btn-blackout').addEventListener('click', () => this.setBlackout(!State.blackout));
     document.getElementById('btn-panic').addEventListener('click', () => this.panicReset());
     this.generator=document.getElementById('generator-id');
+    document.getElementById('manual-motion').onchange=e=>{
+      State.manualMotion=e.target.checked;
+      saveSettingsSoon();
+    };
     this.generator.onchange=()=>this.syncGenerator();
     this.genInputs = this.hud.querySelectorAll('[data-gen]');
     for (const el of this.genInputs) el.onchange=()=>{
+      this.director.touch(this.generator.value,120);
       applyCommand(State,{id:this.generator.value,type:'configure',values:{
         [el.dataset.gen]:el.tagName==='SELECT' ? el.value : el.valueAsNumber
       }});
       this.syncGenerator();
       saveSettingsSoon();
     };
-    document.getElementById('generator-reset').onclick=()=>applyCommand(State,{id:this.generator.value,type:'restart'});
+    document.getElementById('generator-reset').onclick=()=>{
+      this.director.touch(this.generator.value,120);
+      applyCommand(State,{id:this.generator.value,type:'restart'});
+    };
     document.getElementById('graphics-profile').onchange=e=>{
       State.profile=e.target.value;
       State.fpsCap=graphics[State.profile].fps;
@@ -660,6 +668,7 @@ export class Hud {
     // --- Rack de FX ---
     this.hud.addEventListener('click', e => {
       const btn = e.target?.closest?.('[data-fx-toggle]');
+      if (btn) this.director.touch('fx.'+btn.dataset.fxToggle);
       if (!btn) return;
       const key = btn.dataset.fxToggle;
       this.lookPanel.cancel();
@@ -867,6 +876,7 @@ export class Hud {
         const key = el.dataset.key;
         const value = +el.value;
         const kind = el.dataset.kind;
+        this.director.touch(kind==='fxrack'?'fx.'+key:key);
         if (kind !== 'mix') this.lookPanel.cancel();
         if (kind === 'param') {
           State.params[key] = value;
@@ -991,7 +1001,7 @@ export class Hud {
 
     const strobe = this.strobe;
     const flashBtn = document.getElementById('btn-flash');
-    const flashOn = () => (strobe.style.opacity = this.flashOpacity);
+    const flashOn = () => (strobe.style.opacity = State.blackout?0:State.safety?.flash??this.flashOpacity);
     const flashOff = () => (strobe.style.opacity = 0);
     flashBtn.addEventListener('pointerdown', flashOn);
     flashBtn.addEventListener('pointerup', flashOff);
@@ -1104,7 +1114,6 @@ export class Hud {
       this.analyzer.structure.reset(this.analyzer.sourceKey);
       this.syncMusic();
     };
-    document.getElementById('btn-autosc').addEventListener('click', () => this.toggleAutoScenes());
 
     addEventListener('keydown', e => {
       const tag = e.target?.tagName;
@@ -1138,7 +1147,7 @@ export class Hud {
           return;
         case 'Space':
           e.preventDefault();
-          strobe.style.opacity = this.flashOpacity;
+          strobe.style.opacity = State.blackout?0:State.safety?.flash??this.flashOpacity;
           return;
         case 'KeyF':
           document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
@@ -1172,7 +1181,7 @@ export class Hud {
     this.lookPanel.cancel();
     this.modulators?.restore(State);
     if (!applyPreset(id)) return;
-    State.auto = false;
+    this.director.touch('look',30);
     State.autoPalette = null;
     if (State.paletteMode === 'auto') this.engine.setScene(State.curScene);
     this.engine.applyQuality();
@@ -1180,23 +1189,9 @@ export class Hud {
   }
 
   toggleAuto() {
-    this.lookPanel.cancel();
-    State.auto = !State.auto;
-    if (State.auto) {
-      this.markCustom();
-    } else {
-      State.autoPalette = null;
-      if (State.paletteMode === 'auto') this.engine.setScene(State.curScene);
-      else State.setPalette(State.paletteMode);
-    }
+    this.director.dispatch('mode',State.auto?'manual':'auto');
     this.syncAutoButtons();
-    saveSettingsSoon();
-  }
-
-  toggleAutoScenes() {
-    State.autoScenes = !State.autoScenes;
-    this.syncAutoButtons();
-    saveSettingsSoon();
+    this.syncMusic();
   }
 
   // Auto-transición a la próxima escena (tecla X / pad MIDI).
@@ -1245,6 +1240,7 @@ export class Hud {
     // Acciones de parámetros especiales por MIDI (norm 0..1).
     if (action.startsWith('fx:') && val !== undefined) {
       const key = action.slice(3);
+      this.director.touch('fx.'+key);
       State.fx[key] = Math.min(1, Math.max(0, +val || 0));
       this.syncFxRackUI();
       return;
@@ -1337,11 +1333,16 @@ export class Hud {
       }
     };
     const ok = applyProject(data, hooks);
-    if (ok) saveSettingsSoon();
+    if (ok) {
+      this.director?.touch('look',30);
+      this.director?.touch('scene',30);
+      saveSettingsSoon();
+    }
     return ok;
   }
 
   selectScene(idx, { immediate = false } = {}) {
+    this.director.touch('scene',30);
     if (!Number.isInteger(idx) || idx < 0 || idx >= this.engine.scenes.length) return;
     if (immediate || !this.scheduler) {
       this.scheduler?.cancel();
@@ -1403,6 +1404,7 @@ export class Hud {
 
   setBlackout(on) {
     State.blackout = !!on;
+    if (on) this.strobe.style.opacity=0;
     this.blackoutEl?.classList.toggle('on', State.blackout);
     const btn = document.getElementById('btn-blackout');
     if (btn) {
@@ -1412,6 +1414,7 @@ export class Hud {
   }
 
   panicReset() {
+    this.director.dispatch('mode','manual');
     State.followMusic = false;
     State.musicMacros = null;
     this.analyzer.sectionDemo = false;
@@ -1806,14 +1809,7 @@ export class Hud {
   }
 
   syncAutoButtons() {
-    const autoBtn = document.getElementById('btn-auto');
-    if (autoBtn) {
-      autoBtn.innerText = 'Modo AUTO: ' + (State.auto ? 'ON' : 'OFF');
-      autoBtn.classList.toggle('active', State.auto);
-    }
-    const btn = document.getElementById('btn-autosc');
-    btn.innerText = 'Auto escenas: ' + (State.autoScenes ? 'ON' : 'OFF');
-    btn.classList.toggle('active', State.autoScenes);
+    this.direction?.sync();
   }
 
   markCustom() {
@@ -1829,6 +1825,7 @@ export class Hud {
   }
 
   syncSingleParam(key, value) {
+    this.director.touch(key);
     if (key.startsWith('macro.')) return this.lookPanel.edited();
     if (key !== 'crossfade' && !key.startsWith('mod:')) this.lookPanel.cancel();
     if (key === 'crossfade') {
@@ -1866,6 +1863,7 @@ export class Hud {
   }
 
   syncSingleFx(key, value) {
+    this.director.touch('fx.'+key);
     if (!State.fx) State.fx = {};
     State.fx[key] = Math.min(1, Math.max(0, +value || 0));
     this.syncFxRackUI();
@@ -1910,6 +1908,7 @@ export class Hud {
     const now = performance.now();
     if (now - this.transportLast < minInterval) return;
     this.transportLast = now;
+    this.direction.tick(now);
     this.updateMusic();
 
     const bpm = Math.round(State.bpm || 0);

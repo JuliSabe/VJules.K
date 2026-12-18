@@ -1,102 +1,300 @@
 import { State, PALETTES } from './State.js';
-
-const PALETTE_KEYS = Object.keys(PALETTES);
+import { factoryLooks } from './Looks.js';
+import { randomStream, byScene, Sequence } from '../generative/Composition.js';
+import { MusicReading } from '../director/Music.js';
+import { VisualMemory, identity, composition, rank, paletteFor, prepare } from '../director/Selection.js';
+import { Controls, locks } from '../director/Controls.js';
+import { PerformanceGuard } from '../director/Performance.js';
+import { advanceTimeline } from '../director/Timeline.js';
+import { catalog, shows, profile } from '../director/Profiles.js';
 
 export class AutoDirector {
-  constructor(analyzer, onSceneChange, onSyncUI, variantsFor = null) {
-    this.analyzer = analyzer;
-    this.onSceneChange = onSceneChange;
-    this.onSyncUI = onSyncUI;
-    // Devuelve las variantes de paleta de una escena (o null si usa las generales).
-    this.variantsFor = variantsFor;
-    // Tiempo desde el último cambio, medido en beats para cambiar en compases.
-    this.timer = 0;
-    this.prevBarPhase = 0;
-    this.syncTimer = 0;
-    this.targets = null;
+  memory=new VisualMemory();
+  music=new MusicReading();
+  guard=new PerformanceGuard();
+  controls=new Controls();
+  failed=new Set();
+  sequences=new Map();
+  recipes=new Map();
+  timer=0; now=0; age=0; universeSince=0; lastTheme=-360; lastRest=0;
+  intensity=.2; phase='Introducción'; rate=1; pressure=false;
+  hold=false; locked=false; reduced=false; forced=false; ranking=[];
+  reason='Control manual'; effect=''; next=0; barRate=1;
+  lastDrop=-30; elapsed=0; variation=0;
+
+  constructor(analyzer,onSceneChange,onSyncUI,variantsFor=null,services={}) {
+    Object.assign(this,{analyzer,onSceneChange,onSyncUI,variantsFor,services});
+    this.state=services.state??State;
+    this.rand=randomStream(services.seed??Date.now());
   }
-
-  pickTargets(sceneCount, playlistPlaying = false) {
-    const R = (a, b) => a + Math.random() * (b - a);
-    this.targets = {
-      sensitivity: R(0.95, 2.2),
-      punch: R(0.7, 2.2),
-      turb: R(0.6, 2.3),
-      psize: R(0.75, 1.65),
-      zoom: R(0.3, 1.5),
-      shake: R(0.3, 1.4),
-      hueSpd: R(0, 0.035),
-      attack: R(0.65, 0.95),
-      release: R(0.1, 0.32)
-    };
-
-    let nextScene = State.curScene;
-    if (!playlistPlaying && State.autoScenes && sceneCount > 1) {
-      do {
-        nextScene = (Math.random() * sceneCount) | 0;
-      } while (nextScene === State.curScene);
-      this.onSceneChange(nextScene);
-    }
-
-    // Si la escena declara variantes propias (MaradonaRelief), AUTO elige una
-    // de ellas: nunca le impone una paleta que rompa su material.
-    const variants = this.variantsFor?.(nextScene);
-    const pool = Array.isArray(variants) && variants.length ? variants : PALETTE_KEYS;
-    const nextPal = pool[(Math.random() * pool.length) | 0];
-    // Guardamos la elección automática aparte para no desactivar la paleta
-    // por escena cuando el usuario apaga el modo AUTO.
-    State.autoPalette = nextPal;
-    State.setPalette(nextPal);
+  get p() {
+    const lib=this.state.shows;
+    return lib.profiles[lib.selected];
   }
-
-  update(dt, sceneCount, playlistPlaying = false) {
-    const music = this.analyzer.structure;
-    if (!State.auto) {
-      this.timer = 0;
-      this.targets = null;
-      this.prevBarPhase = State.barPhase;
-      return;
+  get mode() {
+    return !this.state.auto?'manual':this.state.autoScenes?'auto':'assist';
+  }
+  blocked(key) { return (this.controls.until.get(key)??0)>this.now; }
+  touch(key,seconds=18) {
+    if (key==='fx.strobe' && !this.state.auto) this.state.strobeLimit=null;
+    if (key==='look' || key==='scene' || this.state.directorCue?.clock===key+'Time') this.state.directorCue=null;
+    if (key==='look') this.recipes.clear();
+    else this.recipes.delete(key);
+    if (this.state.auto && locks.includes(key) && this.controls.until.get(key)!==Infinity)
+      this.controls.until.set(key,this.now+seconds);
+  }
+  note(reason) {
+    this.reason=reason;
+    this.memory.log(this.now,reason);
+  }
+  // Única superficie de acciones para el panel y futuros transportes.
+  dispatch(action,value) {
+    const s=this.state;
+    if (action==='profile' && typeof value==='string' && Object.hasOwn(shows,value)) {
+      s.shows.selected=value;
+      this.targets=null;
+      return true;
     }
-    if (music && (music.section === 'calibrating' || music.section === 'silence' ||
-        (music.section === 'intro' && music.active < 2))) {
-      this.prevBarPhase = State.barPhase;
-      return;
+    if (action==='configure' && value && typeof value==='object') {
+      const id=s.shows.selected;
+      s.shows.profiles[id]=profile(id,{...this.p,...value},Object.keys(PALETTES));
+      if ('music' in value || 'style' in value || 'scenes' in value || 'palettes' in value ||
+          'effects' in value || 'themes' in value) this.targets=null;
+      return true;
     }
-
-    const bpm = State.bpm > 0 ? State.bpm : 124;
-    const beatsPerSec = bpm / 60;
-    this.timer += dt * beatsPerSec; // beats desde el último cambio
-    if (!this.targets) this.pickTargets(sceneCount, playlistPlaying);
-
-    const barPhase = State.barPhase || 0;
-    const barWrapped = barPhase < this.prevBarPhase - 0.5;
-    this.prevBarPhase = barPhase;
-
-    // La duración en segundos se redondea a compases completos de 4/4.
-    const targetBeats = Math.max(4, Math.round((State.params.autoEvery * beatsPerSec) / 4) * 4);
-    const timeExpired = barWrapped && this.timer >= targetBeats && this.analyzer.kick > 0.58;
-    const dropImpact = music?.dropNow && this.timer >= 4;
-    // Si no hay kicks (intros, ambientes), igual cambiamos para no quedar trabados.
-    const hardExpired = this.timer >= targetBeats * 2.5;
-
-    if (dropImpact || (music?.section !== 'build' && (timeExpired || hardExpired))) {
-      this.timer = 0;
-      this.pickTargets(sceneCount, playlistPlaying);
+    if (action==='blackout') {
+      this.services.blackout?.(!!value);
+      s.blackout=!!value;
+      return true;
     }
-
-    // Interpolación suave hacia los objetivos + adaptación dinámica al volumen
-    const rate = Math.min(1, dt * 0.9);
-    const volAdapt = Math.min(1.5, Math.max(0.65, 0.45 / (this.analyzer.avg.bass + 0.1)));
-
-    for (const k in this.targets) {
-      const goal = k === 'sensitivity' ? this.targets[k] * volAdapt : this.targets[k];
-      State.params[k] += (goal - State.params[k]) * rate;
+    if (action==='mode' && ['manual','assist','auto'].includes(value)) {
+      const previous=s.safety;
+      s.auto=value!=='manual';
+      s.autoScenes=value==='auto';
+      s.safety=s.auto?this.p:null;
+      this.hold=this.locked=this.reduced=this.forced=false;
+      this.targets=null;
+      s.directorCue=null;
+      this.timer=this.age=0;
+      this.phase=s.auto?'Introducción':'Manual';
+      this.controls.gains.clear();
+      this.recipes.clear();
+      s.directed=null;
+      s.autoPalette=null;
+      s.musicMacros=null;
+      s.directorRate=1;
+      this.effect='';
+      if (!s.auto) {
+        // Al detener AUTO nunca rearmar un estrobo que el perfil ocultaba.
+        if (previous) s.strobeLimit=previous.strobe;
+        this.setPressure(false);
+        for (const key of this.memory.active.keys()) this.memory.record({[key]:null},this.now);
+        this.scene=undefined;
+        this.services.engine?.applyScenePalette(s.curScene);
+      }
+      this.note(s.auto?'Inicio de dirección':'Control manual');
+      return true;
     }
-
-    this.syncTimer += dt;
-    if (this.syncTimer > 0.25) {
-      this.syncTimer = 0;
+    if (action==='lock' && locks.includes(value)) {
+      this.recipes.delete(value);
+      const map=this.controls.until;
+      if (map.get(value)===Infinity) map.delete(value);
+      else map.set(value,Infinity);
+      return true;
+    }
+    if (s.blackout) return false;
+    if (action==='impact') { this.services.impact?.(); return true; }
+    if (action==='resume') {
+      this.controls.until.clear();
+      s.paletteMode='auto';
+      this.services.resume?.();
+      const result=this.dispatch('mode','auto');
       this.onSyncUI?.();
+      return result;
     }
+    if (!s.auto) return false;
+    if (action==='force' && (!s.autoScenes || this.locked || this.blocked('scene') ||
+      this.services.playlist?.playing || s.sceneB>=0)) {
+      this.note('Transición retenida por el control de escena');
+      return false;
+    }
+    if (['hold','locked','reduced'].includes(action)) this[action]=!this[action];
+    else if (action==='next' || action==='force') {
+      if (s.live.frozen || s.mixAnimating || this.services.scheduler?.pending) return false;
+      this.hold=false;
+      if (action==='next') {
+        const spec=byScene.get(s.curScene);
+        if (spec && s.visual[spec.id].style!=='original' && !this.blocked(spec.id)) {
+          const seconds=s.visual[spec.id].seconds, start=s[spec.clock];
+          s.directorCue={clock:spec.clock,start,span:seconds-start%seconds,elapsed:0,
+            duration:Math.max(1,240/(s.bpm||120))};
+        }
+      }
+      this.forced=action==='force';
+      try { this.pickTargets(catalog.length,!!this.services.playlist?.playing,action==='next'); }
+      catch (error) { this.recover(error); }
+      finally { this.forced=false; }
+    } else return false;
+    return true;
+  }
+  snapshot() {
+    const {mode,phase,reason,next,intensity,pressure,hold,locked,reduced,music,memory,state:s}=this;
+    return {mode,phase,reason,next,intensity,pressure,hold,locked,reduced,scene:s.curScene,
+      section:music.section,confidence:music.confidence,blackout:s.blackout,
+      profile:s.shows.selected,look:this.targets?.name,effect:this.effect,
+      nextScene:this.nextScene,decisions:memory.writes,locks:locks.filter(k=>this.blocked(k)),
+      history:memory.history.slice(-10),ranking:this.ranking.slice()};
+  }
+  setPressure(on) {
+    if (this.state.pressure===on) return;
+    this.pressure=this.state.pressure=on;
+    this.services.engine?.applyQuality();
+    this.note(on?'Carga alta: ahorro gráfico':'Carga estable: recuperación');
+  }
+  recover(error) {
+    const s=this.state;
+    if (this.now<(this.retryAt??0)) return;
+    this.retryAt=this.now+8;
+    this.note(`Respaldo: ${String(error).slice(0,110)}`);
+    if (!s.auto || s.blackout || s.live.frozen) return;
+    this.failed.add(s.curScene);
+    this.setPressure(true);
+    const safe=[6,0,2,3].find(i=>!this.failed.has(i) && this.p.scenes.includes(i))??
+      [6,0,2,3].find(i=>!this.failed.has(i));
+    if (safe==null) return;
+    try {
+      this.services.engine?.hardCut(safe);
+      this.age=this.timer=0;
+      this.targets=null;
+      this.onSyncUI?.();
+    } catch (err) {
+      this.failed.add(safe);
+      this.note(`Fallo de respaldo: ${err}`);
+    }
+  }
+  observe() {
+    const s=this.state,i=s.curScene;
+    if (this.scene!==i) {
+      if (this.scene!=null) s.directorCue=null;
+      if (catalog[this.scene]?.[0]!==catalog[i][0]) this.universeSince=this.now;
+      this.scene=i;
+      if (i>=7) this.lastTheme=this.now;
+      this.age=0;
+      this.observed=null;
+      this.memory.record({...identity(i),shape:null,camera:null,composition:null,pattern:null,seed:null,mutation:null},this.now);
+    }
+    if (this.memory.active.get('palette')?.value!==s.paletteKey)
+      this.memory.record({palette:s.paletteKey},this.now);
+    const spec=byScene.get(i);
+    if (!spec) return;
+    const config=this.recipes.get(spec.id)??s[spec.id], time=s[spec.clock];
+    if (this.observed===config && this.step===Math.floor(time/config.seconds)) {
+      this.sequences.get(i).sample(config,time);
+      return;
+    }
+    this.observed=config;
+    this.step=Math.floor(time/config.seconds);
+    if (!this.sequences.has(i)) this.sequences.set(i,new Sequence(spec));
+    const seq=this.sequences.get(i).sample(config,time);
+    if (seq) this.memory.decision(this.now,{scene:i,...composition(spec,seq.from,config.seed),
+      mutation:spec.shapes[seq.to.shape],palette:s.paletteKey});
+    this.memory.record(seq?{...composition(spec,seq.from,config.seed),
+      mutation:`${spec.shapes[seq.from.shape]} → ${spec.shapes[seq.to.shape]}`}:
+      {composition:'Original',shape:null,seed:null,camera:null,mutation:null,pattern:null},this.now);
+  }
+  pickTargets(count,playlist=false,internal=false) {
+    const s=this.state,p=this.p;
+    let i=s.curScene;
+    const previous=i;
+    const free=s.autoScenes && !playlist && !this.locked && !internal && !s.mixAnimating &&
+      s.sceneB<0 && !this.services.scheduler?.pending && !this.blocked('scene');
+    if (free) {
+      const choice=rank(this,count);
+      if (choice!=null) {
+        i=choice;
+        prepare(this,i);
+        const beats=this.pressure?0:this.forced?1:this.intensity>.68?2:4;
+        try { this.onSceneChange?.(i,{beats,immediate:beats===0}); }
+        catch (err) {
+          this.failed.add(i);
+          this.note(`Escena ${i+1} descartada: ${String(err).slice(0,100)}`);
+          this.timer=0;
+          return;
+        }
+        this.age=0;
+      }
+    }
+    const spec=byScene.get(i);
+    if (spec && !this.blocked(spec.id) && !this.blocked('look') && s[spec.id].style!=='original') {
+      const config=this.recipes.get(spec.id)??s[spec.id];
+      if (config.style!==p.style) this.recipes.set(spec.id,{...config,style:p.style});
+    }
+    // Alternar cambios internos: en un drop acentuar sin lanzar otro
+    // universo; durante el fundido conservar el FX del canal saliente.
+    const stagger=internal && this.targets && !this.forced;
+    const lane=stagger?(this.music.drop?2:this.variation++%3):-1;
+    const looks=factoryLooks(i);
+    const target=this.intensity<.29?0:this.intensity>.6?2:1;
+    let best=-Infinity;
+    if (lane<1) {
+      for (const [n,look] of looks.entries()) {
+        const score=-Math.abs(n-target)*.6-this.memory.fatigue('look',look.name,this.now)*p.creativity+
+          this.rand()*.24;
+        if (score>best) { best=score; this.targets=look; }
+      }
+    }
+    const pool=p.effects.filter(k=>!this.pressure || k==='mirror'||k==='pixelate');
+    if (this.intensity<.24 || this.phase==='Resolución' || !pool.includes(this.effect)) this.effect='';
+    if (previous===i && (lane===2 || lane===-1) && this.intensity>=.24 && this.phase!=='Resolución') {
+      this.effect=pool.sort((a,b)=>this.memory.fatigue('effect',a,this.now)-
+        this.memory.fatigue('effect',b,this.now))[0]??'';
+    }
+    if ((lane===1 || lane===-1) && !this.blocked('palette') && !this.blocked('look') && s.paletteMode==='auto') {
+      s.autoPalette=paletteFor(this,i);
+      s.setPalette(s.autoPalette);
+    }
+    this.memory.record({look:this.targets.name,effect:this.effect,palette:s.paletteKey},this.now);
+    this.memory.decision(this.now,{...identity(i),look:this.targets.name,effect:this.effect,
+      palette:s.paletteKey,phase:this.phase});
+    this.note(free && this.ranking[0]?.i===i && this.ranking[0]?.score!=null ?
+      `Escena ${i+1} · ${this.ranking[0].reason}`:`Variación · ${this.targets.name} · ${s.paletteKey}`);
+    this.timer=0;
+    this.onSyncUI?.();
+  }
+  update(dt,count,playlist=false) {
+    const s=this.state, p=this.p, svc=this.services;
+    this.now+=dt;
+    if (!s.auto) {
+      if (s.directed || s.safety) this.dispatch('mode','manual');
+      return;
+    }
+    s.safety=p;
+    if (s.blackout || s.live.frozen) { s.directorRate=0; return; }
+    this.elapsed+=dt;
+    const error=this.guard.update(dt,s,svc.engine,svc.output);
+    if (error) { this.recover(error); return; }
+    const lost=!!(svc.engine?.contextLost || svc.output?.outWin && svc.output.performanceReport?.lost);
+    if (lost!==!!this.lost) {
+      this.lost=lost;
+      this.note(lost?'Contexto WebGL perdido':'Contexto WebGL recuperado');
+      if (lost) svc.preview?.();
+    }
+    const stale=this.guard.stale>3;
+    if (stale!==!!this.stale) {
+      this.stale=stale;
+      this.note(stale?'Salida sin respuesta · vista local':'Salida disponible');
+      if (stale) svc.preview?.();
+    }
+    this.setPressure(this.guard.pressure || this.now<(this.retryAt??0));
+    this.routes=svc.modulators?.routes;
+    const m=this.music.update(dt,this.analyzer,s,p,svc.tempo);
+    const wasAmbient=!!this.ambient;
+    if (m.silence>2 || this.analyzer.capture?.interrupted) this.ambient=true;
+    if (m.signal>2) this.ambient=false;
+    if (wasAmbient!==!!this.ambient) this.note(this.ambient?'Sin señal: ambiente':'Señal recuperada');
+    this.observe();
+    const action=advanceTimeline(this,dt);
+    if (action) this.pickTargets(count,playlist,action==='variation');
+    s.directed=this.controls.resolve(this,dt);
   }
 }

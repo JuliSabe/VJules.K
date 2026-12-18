@@ -48,6 +48,14 @@ body { background: #05010c; color: #fff; font-family: 'Segoe UI', sans-serif; ov
 #section-beats .lit { background:var(--accent); }
 #section-beats .lit:first-child { background:#ffdb91; }
 #btn-follow { padding:4px 8px; font-size:.7rem; }
+#btn-auto { padding:5px 9px; font-size:.73rem; }
+#director { display:grid; gap:8px; min-width:0; }
+#director .section-label { margin:0; }
+#dir-status,#dir-log { white-space:pre-line; overflow-wrap:anywhere; }
+#dir-phase { color:var(--accent); }
+.dir-check { display:flex; gap:7px 12px; flex-wrap:wrap; font-size:.74rem; }
+.dir-check b { width:100%; color:var(--accent); }
+#director input[type=checkbox] { accent-color:var(--accent); vertical-align:middle; }
 #bpm-meter { margin-left: auto; }
 #fps-meter { padding-left: 7px; border-left: 1px solid #414961; }
 .live-actions { border-top: 1px solid var(--line); padding-block: 11px; background: #101522; }

@@ -21,10 +21,13 @@ export function looksHTML(options) {
         <span>${d.label}<b id="macro-${d.key}"></b></span>
         <input type="range" min="0" max="100" data-macro="${d.key}" data-learn="macro.${d.key}" aria-label="${d.label}">
       </label>`).join('')}</div>
-    <details class="adv-group"><summary>Seguir música · intensidad</summary>
+    <details class="adv-group"><summary>Respuesta musical y ensayo</summary>
+      <div id="manual-music">
+      <button id="btn-follow">Seguir música</button>
       <label class="control-row"><span>Respuesta de las macros<b id="music-value"></b></span>
         <input id="music-amount" type="range" min="0" max="100" aria-label="Respuesta de las macros"></label>
-      <div class="hint">Activá Seguir música arriba. Las pausas suman atmósfera, las subidas aumentan el dramatismo y los drops refuerzan energía y caos. Los valores guardados se conservan.</div>
+      </div>
+      <div class="hint">En Manual podés sumar acentos de sección. En Asistido y Autónomo usá Reactividad musical del perfil.</div>
       <button id="section-demo">Ensayar ciclo de 8 compases</button>
     </details>
     <div class="section-label">Mis looks <span>Por escena</span></div>
@@ -35,7 +38,7 @@ export function looksHTML(options) {
       <button id="look-save">Guardar</button>
     </div>
     <div class="hint" id="look-status" role="status"></div>
-    <div class="hint">Un look ajusta color, movimiento, macros y FX de la mezcla. Desactiva AUTO y conserva el estrobo. Congelar pausa la imagen 3D; el reloj continúa.</div>
+    <div class="hint">Un look toma prioridad por 30 s. La paleta elegida queda fija hasta volver a Original por escena o restaurar autonomía.</div>
   </div>`;
 }
 
@@ -55,10 +58,12 @@ export class LookPanel {
     for (const pad of this.pads) pad.onclick = () => this.trigger(pad.dataset.live);
     this.buttons.forEach((b, i) => { b.onclick = () => this.launch(i); });
     for (const input of this.sliders) input.oninput = () => {
+      hud.director.touch('macro.'+input.dataset.macro);
       State.macros[input.dataset.macro] = +input.value / 100;
       this.edited();
     };
     byId('macro-reset').onclick = () => {
+      for (const m of MACROS) hud.director.touch('macro.'+m.key);
       State.macros = macros();
       this.edited();
     };
@@ -98,7 +103,9 @@ export class LookPanel {
     const item = this.items[i];
     if (!item) return;
     this.hud.modulators.restore(State);
-    this.looks.start(item);
+    this.hud.director.touch('look',30);
+    this.hud.director.memory.record({look:item.name},this.hud.director.now);
+    this.looks.start(item,true);
     this.hud.syncGenerator();
     this.hud.syncSceneButtons();
     this.hud.syncAutoButtons();

@@ -29,7 +29,7 @@ export const PARAM_DEFS = [
   { key: 'hue', label: 'Rotar matiz', group: 'color', min: 0, max: 360, step: 5, def: 0, cc: 6 },
   { key: 'sat', label: 'Saturación', group: 'color', min: 0, max: 1.5, step: 0.05, def: 1, cc: 10 },
   { key: 'hueSpd', label: 'Ciclo automático de color', group: 'color', min: 0, max: 0.1, step: 0.005, def: 0 },
-  { key: 'autoEvery', label: 'Cambio AUTO cada (seg)', group: 'color', min: 5, max: 60, step: 1, def: 16 }
+  { key: 'autoEvery', label: 'Revisión artística (s base)', group: 'color', min: 5, max: 60, step: 1, def: 16 }
 ];
 
 // Ajustes que no viven en State.params pero afectan cómo se ve el show.

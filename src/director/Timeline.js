@@ -1,0 +1,43 @@
+import { byScene } from '../generative/Composition.js';
+
+// La sección musical describe el audio. La fase describe la intención visual.
+// Un silencio o un acento puede alterar el clima sin cambiar de escena.
+export function advanceTimeline(d,dt) {
+  const {state:s,music:m,p}=d;
+  const spec=byScene.get(s.curScene);
+  const seq=spec && d.sequences.get(s.curScene);
+  const rest=d.elapsed-d.lastRest;
+  if (rest>258) d.lastRest=d.elapsed;
+  const calm=d.ambient || rest>240 || m.section==='break';
+  const progress=Math.min(1,d.elapsed/(3600*p.hours));
+  const arc=.68+.32*Math.sin(progress*Math.PI);
+  const energy=.48+p.response*(m.energy*1.12+m.level*.52-.31);
+  const accent=m.section==='drop' ? .36 : m.section==='build' ? .18 : 0;
+  const goal=(d.reduced ? .45 : 1)*p.intensity*(calm ? .16 : Math.min(1,arc*energy+accent));
+  d.intensity=Math.min(p.intensity,d.intensity+(goal-d.intensity)*(1-Math.exp(-dt/(calm?1.3:3))));
+  d.phase=s.mixAnimating?'Transición':d.ambient?'Ambiental':calm?'Resolución':
+    d.age<8?'Introducción':m.section==='drop'?'Clímax':m.section==='build'?'Expansión':
+    seq?.mix>0 && d.observed?.style!=='original'?'Mutación':'Desarrollo';
+  if (m.bar) d.barRate=.9+.22*d.rand();
+  d.rate+=((calm ? .28 : d.barRate*(.65+d.intensity))*p.speed-d.rate)*Math.min(1,dt*.6);
+  s.directorRate=d.hold?0:d.rate;
+
+  const pace=p.speed*(.8+d.intensity*.5);
+  const duration=p.minutes*60/pace;
+  const interval=s.params.autoEvery/pace;
+  d.next=Math.max(0,interval-d.timer);
+  d.nextScene=Math.max(0,duration-d.age);
+  if (d.hold || m.signal===0 || d.ambient || d.stale || d.lost) return;
+  d.timer+=dt;
+  d.age+=dt;
+  if (s.mixAnimating || d.blocked('look')) return;
+  const due=d.timer>=interval && (m.phrase || (m.confidence<.45 && d.timer>=interval*1.15)
+    || d.timer>interval+12);
+  const drop=m.drop && d.timer>=4 && d.now-d.lastDrop>18;
+  if (drop) d.lastDrop=d.now;
+  if (d.targets && !drop && (m.candidate==='build' || !due)) return;
+  const excluded=!p.scenes.includes(s.curScene) || (!p.themes && s.curScene>=7);
+  const change=d.age>=duration && !drop && !calm &&
+    (m.phrase || m.confidence<.45 || d.age>duration+16);
+  return excluded || change?'scene':'variation';
+}
