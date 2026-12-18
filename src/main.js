@@ -140,6 +140,9 @@ if (!State.isOutput) {
     State.beatPhase = tempo.phase;
     State.barPhase = tempo.barPhase;
     State.beatCount = tempo.beat;
+    analyzer.structure.update(dt, State.bpm, analyzer);
+    State.musicMacros = State.followMusic
+      ? analyzer.structure.blend(dt, State.macros, State.musicAmount) : null;
     // Las transiciones A/B avanzan con el audio aunque la vista previa esté oculta.
     engine.updateTransition(dt);
     // Los colores se actualizan con el audio, no con el render, para que el
@@ -147,7 +150,7 @@ if (!State.isOutput) {
     State.updateColors(dt);
     // El tiempo del show avanza con el audio, no con el render: así la salida
     // sigue animándose aunque la ventana de control oculte la vista previa.
-    State.flowTime += dt * State.params.speed * (1 + State.macros.energy * .85) *
+    State.flowTime += dt * State.params.speed * (1 + State.visualMacros.energy * .85) *
       (1 + (analyzer.kick * 2.0 + analyzer.energy * 0.7) * State.params.motion);
     scheduler.update(dt, State.bpm);
     autoDirector.update(dt, scenes.length, playlist.playing);

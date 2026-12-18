@@ -365,7 +365,7 @@ export class Engine {
   }
 
   updateRack(time) {
-    const { chaos, air, energy } = State.macros;
+    const { chaos, air, energy } = State.visualMacros;
     const { impact, burst } = State.live;
     const fx = {
       ...State.fx,
@@ -411,7 +411,7 @@ export class Engine {
       scene.camBase.z
     );
     this.camera.lookAt(scene.camLook);
-    const push = State.macros.drama * 7 + State.macros.energy * 3 + State.live.impact * 14;
+    const push = State.visualMacros.drama * 7 + State.visualMacros.energy * 3 + State.live.impact * 14;
     this.camera.fov = Math.max(35, Math.min(85, 60 - zoom.pos * motion - push));
     this.camera.updateProjectionMatrix();
   }
@@ -469,7 +469,7 @@ export class Engine {
     // Bloom controlado para mantener contraste y saturación limpia
     const blend = useB ? State.crossfade : 0;
     const pulse = analyzer.kick * 0.35 + analyzer.tension * 0.18;
-    const { drama, air, chaos } = State.macros;
+    const { drama, air, chaos } = State.visualMacros;
     const { impact, burst } = State.live;
     const bloom = Math.min(3, State.bloomBase + drama * .48 + air * .36 + impact * .6 + burst * .85);
     this.bloomPass.strength = bloom + THREE.MathUtils.lerp(

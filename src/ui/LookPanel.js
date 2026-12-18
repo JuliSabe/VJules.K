@@ -9,7 +9,7 @@ const button = i => `<button data-look="${i}" data-learn="look:${i}"></button>`;
 
 export function looksHTML(options) {
   return `<div id="tab-looks" class="tab-content">
-    <div class="section-label">En vivo <span>3.2</span></div>
+    <div class="section-label">En vivo <span>3.3</span></div>
     <div class="live-pads">${actions.map(([key, label, shortcut]) =>
       `<button data-live="${key}" data-learn="live:${key}">${label} <kbd>${shortcut}</kbd></button>`).join('')}</div>
     <div class="section-label">Looks <span id="look-scene"></span></div>
@@ -21,6 +21,12 @@ export function looksHTML(options) {
         <span>${d.label}<b id="macro-${d.key}"></b></span>
         <input type="range" min="0" max="100" data-macro="${d.key}" data-learn="macro.${d.key}" aria-label="${d.label}">
       </label>`).join('')}</div>
+    <details class="adv-group"><summary>Seguir música · intensidad</summary>
+      <label class="control-row"><span>Respuesta de las macros<b id="music-value"></b></span>
+        <input id="music-amount" type="range" min="0" max="100" aria-label="Respuesta de las macros"></label>
+      <div class="hint">Activá Seguir música arriba. Las pausas suman atmósfera, las subidas aumentan el dramatismo y los drops refuerzan energía y caos. Los valores guardados se conservan.</div>
+      <button id="section-demo">Ensayar ciclo de 8 compases</button>
+    </details>
     <div class="section-label">Mis looks <span>Por escena</span></div>
     <div class="btn-grid">${slots.map(n => button(n+2)).join('')}</div>
     <div class="look-save">

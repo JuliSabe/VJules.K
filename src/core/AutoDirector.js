@@ -14,7 +14,6 @@ export class AutoDirector {
     this.prevBarPhase = 0;
     this.syncTimer = 0;
     this.targets = null;
-    this.armedDrop = false;
   }
 
   pickTargets(sceneCount, playlistPlaying = false) {
@@ -51,7 +50,18 @@ export class AutoDirector {
   }
 
   update(dt, sceneCount, playlistPlaying = false) {
-    if (!State.auto) return;
+    const music = this.analyzer.structure;
+    if (!State.auto) {
+      this.timer = 0;
+      this.targets = null;
+      this.prevBarPhase = State.barPhase;
+      return;
+    }
+    if (music && (music.section === 'calibrating' || music.section === 'silence' ||
+        (music.section === 'intro' && music.active < 2))) {
+      this.prevBarPhase = State.barPhase;
+      return;
+    }
 
     const bpm = State.bpm > 0 ? State.bpm : 124;
     const beatsPerSec = bpm / 60;
@@ -62,21 +72,15 @@ export class AutoDirector {
     const barWrapped = barPhase < this.prevBarPhase - 0.5;
     this.prevBarPhase = barPhase;
 
-    // Armar disparo si detecta un buildup prolongado (tensión > 0.5)
-    if (this.analyzer.tension > 0.52) {
-      this.armedDrop = true;
-    }
-
     // La duración en segundos se redondea a compases completos de 4/4.
     const targetBeats = Math.max(4, Math.round((State.params.autoEvery * beatsPerSec) / 4) * 4);
     const timeExpired = barWrapped && this.timer >= targetBeats && this.analyzer.kick > 0.58;
-    const dropImpact = this.armedDrop && this.timer >= 6 * beatsPerSec && this.analyzer.kick > 0.65;
+    const dropImpact = music?.dropNow && this.timer >= 4;
     // Si no hay kicks (intros, ambientes), igual cambiamos para no quedar trabados.
     const hardExpired = this.timer >= targetBeats * 2.5;
 
-    if (timeExpired || dropImpact || hardExpired) {
+    if (dropImpact || (music?.section !== 'build' && (timeExpired || hardExpired))) {
       this.timer = 0;
-      this.armedDrop = false;
       this.pickTargets(sceneCount, playlistPlaying);
     }
 

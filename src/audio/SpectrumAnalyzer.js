@@ -1,4 +1,5 @@
 import { Spring } from './Physics.js';
+import { MusicStructure } from './MusicStructure.js';
 
 // [nombre, Hz mínimos, Hz máximos, ganancia]
 const BAND_DEFS = [
@@ -32,6 +33,8 @@ const MIC_CEIL_TAU = 3.5; // caída del techo hacia el piso (s)
 export class SpectrumAnalyzer {
   constructor(capture) {
     this.capture = capture;
+    this.structure = new MusicStructure();
+    this.sectionDemo = false;
     this.bands = { sub: 0, bass: 0, lowMid: 0, mid: 0, highMid: 0, air: 0 };
     // Buffer reutilizado en cada tick para no asignar objetos por frame.
     this.raw = { sub: 0, bass: 0, lowMid: 0, mid: 0, highMid: 0, air: 0 };
@@ -240,6 +243,7 @@ export class SpectrumAnalyzer {
     const micMode = this.micMode;
 
     if (this.capture.ready && this.capture.analyser) {
+      this.sectionDemo = false;
       if (this.capture.audioCtx.state === 'suspended') {
         this.capture.audioCtx.resume();
       }
@@ -310,6 +314,17 @@ export class SpectrumAnalyzer {
       raw.mid = 0.15 + 0.4 * riser;
       raw.highMid = 0.1 + 0.65 * offbeat;
       raw.air = 0.08 + 0.7 * offbeat * riser;
+      if (this.sectionDemo) {
+        // Ciclo de ensayo: cuatro compases de ritmo, uno de pausa,
+        // dos de subida y uno de regreso con el bombo.
+        const beat = (s * 124 / 60) % 32;
+        if (beat >= 16 && beat < 28) {
+          const rise = Math.max(0, (beat - 20) / 8);
+          raw.sub = raw.bass = .025;
+          raw.lowMid = .13;
+          raw.highMid = raw.air = .1 + .7 * rise;
+        }
+      }
     }
 
     const prevKick = this.kick;

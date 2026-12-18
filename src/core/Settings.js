@@ -78,6 +78,9 @@ export function applyPreset(id) {
 /** Vuelve a los valores de fábrica (params, FX y paleta automática). */
 export function resetSettings() {
   State.macros = macros();
+  State.followMusic = false;
+  State.musicAmount = .65;
+  State.musicMacros = null;
   State.live = liveState();
   Object.assign(State.params, defaultParams());
   for (const def of FX_DEFS) {
@@ -141,6 +144,8 @@ export function saveSettings() {
       modulators: State.modulators,
       playlist: State.playlist,
       macros: State.macros,
+      followMusic: State.followMusic,
+      musicAmount: State.musicAmount,
       looks: State.looks,
       vasoDance: State.vasoDance,
       relief: State.relief,
@@ -186,6 +191,8 @@ export function loadSettings() {
     const data = JSON.parse(raw);
     if (!data || data.v !== 1) return false;
     State.macros = macros(data.macros);
+    State.followMusic = data.followMusic === true;
+    State.musicAmount = Number.isFinite(data.musicAmount) ? clamp(data.musicAmount, 0, 1) : .65;
     State.looks = sanitizeLooks(data.looks);
 
     for (const def of PARAM_DEFS) {

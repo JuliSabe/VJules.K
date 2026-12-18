@@ -37,6 +37,17 @@ body { background: #05010c; color: #fff; font-family: 'Segoe UI', sans-serif; ov
 .console-status button { overflow: hidden; text-overflow: ellipsis; font: inherit; background: transparent; border: 0; padding: 4px 0; color: #d1d9ec; }
 .console-status button:hover { color: var(--accent); }
 #audio-status { color: var(--accent); }
+.music-strip { display:flex; align-items:center; gap:10px; margin:0 14px 8px; font:600 .72rem 'Segoe UI',sans-serif; }
+#section-name { min-width:6em; color:var(--accent); }
+#section-name[data-section="drop"] { color:#ff91b8; }
+#section-name[data-section="build"] { color:#ffdb91; }
+#section-level { flex:1; height:4px; background:#25314a; border-radius:4px; overflow:hidden; }
+#section-level i { display:block; height:100%; background:var(--accent); transform-origin:left; }
+#section-beats { display:flex; gap:4px; }
+#section-beats i { width:6px; height:6px; border-radius:50%; background:#384967; }
+#section-beats .lit { background:var(--accent); }
+#section-beats .lit:first-child { background:#ffdb91; }
+#btn-follow { padding:4px 8px; font-size:.7rem; }
 #bpm-meter { margin-left: auto; }
 #fps-meter { padding-left: 7px; border-left: 1px solid #414961; }
 .live-actions { border-top: 1px solid var(--line); padding-block: 11px; background: #101522; }

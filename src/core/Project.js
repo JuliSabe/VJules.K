@@ -59,6 +59,8 @@ export function serializeProject(extra = {}) {
   const data = {
     version: PROJECT_VERSION,
     macros: macros(State.macros),
+    followMusic: State.followMusic,
+    musicAmount: State.musicAmount,
     looks: sanitizeLooks(State.looks),
     name: typeof extra.name === 'string' ? extra.name : (State.projectName || 'PulseVJ Show'),
     createdAt: extra.createdAt || new Date().toISOString(),
@@ -120,6 +122,11 @@ export function applyProject(data, hooks = {}) {
   hooks.beforeApply?.();
   State.live = liveState();
   State.macros = macros(data.macros);
+  State.musicMacros = null;
+  if (!snapshot) {
+    State.followMusic = data.followMusic === true;
+    State.musicAmount = Number.isFinite(data.musicAmount) ? clamp(data.musicAmount, 0, 1) : .65;
+  }
   if (!snapshot && data.looks !== undefined) State.looks = sanitizeLooks(data.looks);
 
   if (!snapshot && typeof data.name === 'string' && data.name.trim()) {

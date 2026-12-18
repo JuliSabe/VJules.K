@@ -1,5 +1,6 @@
 import { State, PALETTES, PATIO_LEVELS } from '../core/State.js';
 import { LookPanel, looksHTML } from './LookPanel.js';
+import { SECTIONS } from '../audio/MusicStructure.js';
 import { RELIEF_SLIDERS, RELIEF_SOURCES, RELIEF_VARIANT_LABELS, reliefConfig } from '../config/relief.js';
 import {
   PARAM_DEFS,
@@ -289,6 +290,12 @@ export class Hud {
         `).join('')}
         </div>
         <span id="bpm-meter">124 BPM</span><span id="fps-meter">-- FPS</span>
+      </div>
+      <div class="music-strip">
+        <b id="section-name" title="Sección musical estimada">Silencio</b>
+        <div id="section-level" title="Energía musical"><i></i></div>
+        <div id="section-beats" aria-label="Tiempo del compás"><i></i><i></i><i></i><i></i></div>
+        <button id="btn-follow" title="Adaptar macros a la sección musical. Intensidad en Looks.">Seguir música</button>
       </div>
       <button id="btn-prev" style="display:none">Vista previa: OFF</button>
       <nav class="tabs" aria-label="Panel de control">
@@ -880,6 +887,7 @@ export class Hud {
     document.getElementById('btn-reset').addEventListener('click', () => {
       this.modulators?.clear(State);
       this.lookPanel.looks.reset();
+      this.analyzer.sectionDemo = false;
       resetSettings();
       this.playlist?.setData(State.playlist);
       this.scheduler?.cancel();
@@ -1037,6 +1045,24 @@ export class Hud {
     });
 
     document.getElementById('btn-auto').addEventListener('click', () => this.toggleAuto());
+    document.getElementById('btn-follow').onclick = () => {
+      State.followMusic = !State.followMusic;
+      State.musicMacros = null;
+      this.analyzer.structure.clearAccents();
+      this.syncMusic();
+      saveSettingsSoon();
+    };
+    document.getElementById('music-amount').oninput = e => {
+      State.musicAmount = +e.target.value / 100;
+      this.syncMusic();
+      saveSettingsSoon();
+    };
+    document.getElementById('section-demo').onclick = () => {
+      if (this.capture.ready) return;
+      this.analyzer.sectionDemo = !this.analyzer.sectionDemo;
+      this.analyzer.structure.reset(this.analyzer.sourceKey);
+      this.syncMusic();
+    };
     document.getElementById('btn-autosc').addEventListener('click', () => this.toggleAutoScenes());
 
     addEventListener('keydown', e => {
@@ -1339,6 +1365,9 @@ export class Hud {
   }
 
   panicReset() {
+    State.followMusic = false;
+    State.musicMacros = null;
+    this.analyzer.sectionDemo = false;
     this.lookPanel?.looks.reset();
     this.scheduler?.cancel();
     this.modulators?.clear(State);
@@ -1384,6 +1413,7 @@ export class Hud {
   }
 
   syncAll() {
+    this.syncMusic();
     this.lookPanel?.refresh();
     this.syncRelief();
     this.syncSceneButtons();
@@ -1680,6 +1710,44 @@ export class Hud {
     if (save) saveSettingsSoon();
   }
 
+  syncMusic() {
+    const button = document.getElementById('btn-follow');
+    button.classList.toggle('active', State.followMusic);
+    button.setAttribute('aria-pressed', String(State.followMusic));
+    button.textContent = State.followMusic ? 'Seguir música: ON' : 'Seguir música: OFF';
+    const amount = Math.round(State.musicAmount * 100);
+    document.getElementById('music-amount').value = amount;
+    document.getElementById('music-value').textContent = `${amount}%`;
+    const demo = document.getElementById('section-demo');
+    demo.hidden = !!this.capture.ready;
+    demo.classList.toggle('active', this.analyzer.sectionDemo);
+    demo.setAttribute('aria-pressed', String(this.analyzer.sectionDemo));
+  }
+
+  updateMusic() {
+    const { section, level } = this.analyzer.structure;
+    const strip = this.musicStrip ??= {
+      label: document.getElementById('section-name'),
+      level: document.querySelector('#section-level i'),
+      beats: document.querySelectorAll('#section-beats i')
+    };
+    if (strip.section !== section) {
+      strip.section = section;
+      strip.label.textContent = SECTIONS[section];
+      strip.label.dataset.section = section;
+    }
+    if (strip.ready !== this.capture.ready) {
+      strip.ready = this.capture.ready;
+      this.syncMusic();
+    }
+    strip.level.style.transform = `scaleX(${Math.min(1, level * 1.6)})`;
+    const beat = Math.floor(State.barPhase * 4);
+    if (beat !== strip.beat) {
+      strip.beat = beat;
+      strip.beats.forEach((el, i) => el.classList.toggle('lit', i === beat));
+    }
+  }
+
   syncAutoButtons() {
     const autoBtn = document.getElementById('btn-auto');
     if (autoBtn) {
@@ -1785,6 +1853,7 @@ export class Hud {
     const now = performance.now();
     if (now - this.transportLast < minInterval) return;
     this.transportLast = now;
+    this.updateMusic();
 
     const bpm = Math.round(State.bpm || 0);
     const src = State.bpmSource === 'project' ? 'show' : State.bpmSource === 'tap' ? 'tap' : State.bpmSource === 'midi' ? 'midi' : 'auto';

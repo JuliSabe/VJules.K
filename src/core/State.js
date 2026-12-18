@@ -40,6 +40,12 @@ export function houseFlag(value) {
 
 export const State = {
   macros: macros(),
+  followMusic: false,
+  musicAmount: .65,
+  musicMacros: null,
+  get visualMacros() {
+    return this.followMusic && this.musicMacros ? this.musicMacros : this.macros;
+  },
   live: liveState(),
   looks: {},
   relief: reliefConfig(),

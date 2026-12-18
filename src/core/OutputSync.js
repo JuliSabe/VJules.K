@@ -177,7 +177,7 @@ export class OutputSync {
       t: a.trigOut,
       p: State.params,
       ft: State.flowTime,
-      macros: State.macros,
+      macros: State.visualMacros,
       live: State.live,
       c: State.curScene,
       pal: State.palTgt.map(c => '#' + c.getHexString()),

@@ -1,6 +1,27 @@
-# PulseVJ PRO v3.2
+# PulseVJ PRO v3.3
 
 Motor de visuales reactivo al audio para VJ en vivo, hecho con Three.js, shaders GLSL y Vite.
+
+## V3.3 · Estructura musical
+
+La franja superior muestra la sección estimada, la energía de la señal y los cuatro tiempos del compás. El primer tiempo se ilumina en amarillo. La estimación usa el contraste entre graves, agudos y golpes durante varios tiempos. Puede confundirse con cortes bruscos, música sin pulso regular o ruido de sala.
+
+**Seguir música** está apagado por defecto. Activalo y ajustá **Looks → Seguir música · intensidad** para definir cuánto se suman las macros al look actual:
+
+| Sección | Respuesta visual |
+|---|---|
+| Intro | Atmósfera suave |
+| Ritmo | Aumento moderado de energía |
+| Pausa | Estelas y algo de dramatismo al retirarse el bajo |
+| Subida | Más energía y dramatismo a medida que crecen los agudos |
+| Drop | Acento de energía, dramatismo y caos al volver el bombo |
+| Silencio o calibración | Sin aportes musicales |
+
+La intensidad y el interruptor viajan con el proyecto. Los looks y snapshots conservan los valores manuales de las macros y dejan el seguimiento como está. El proyector recibe la combinación final. **Esc** apaga el seguimiento.
+
+**Ensayo sin equipo:** en modo DEMO, abrí **Looks → Seguir música · intensidad → Ensayar ciclo de 8 compases**. El patrón de 124 BPM repite cuatro compases de ritmo, uno de pausa, dos de subida y uno de regreso del bombo. Se desactiva al conectar audio real.
+
+**AUTO** usa el detector aunque el seguimiento de macros esté apagado. Espera durante el silencio y la calibración, evita cambios periódicos durante una subida y puede cambiar en el drop si pasó un compás desde el último cambio. La playlist activa mantiene el control de las escenas.
 
 ## Looks y actuación en vivo
 
