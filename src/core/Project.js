@@ -3,6 +3,8 @@
 // poder testearse sin DOM; el resto maneja localStorage y archivos.
 import { State, PALETTES, houseFlag, patioLevel } from './State.js';
 import { baseControls, sanitizeRoutes } from './Modulators.js';
+import { sanitizeLooks } from './Looks.js';
+import { macros, liveState } from '../config/performance.js';
 import { sanitizePlaylist, SCENE_COUNT } from './Playlist.js';
 import { reliefConfig } from '../config/relief.js';
 import { QUANTIZE_BEATS } from './SceneScheduler.js';
@@ -56,6 +58,8 @@ export function serializeProject(extra = {}) {
   }
   const data = {
     version: PROJECT_VERSION,
+    macros: macros(State.macros),
+    looks: sanitizeLooks(State.looks),
     name: typeof extra.name === 'string' ? extra.name : (State.projectName || 'PulseVJ Show'),
     createdAt: extra.createdAt || new Date().toISOString(),
     scene: State.curScene,
@@ -114,6 +118,9 @@ export function applyProject(data, hooks = {}) {
   if (!validateProject(data)) return false;
   const snapshot = hooks.snapshot === true;
   hooks.beforeApply?.();
+  State.live = liveState();
+  State.macros = macros(data.macros);
+  if (!snapshot && data.looks !== undefined) State.looks = sanitizeLooks(data.looks);
 
   if (!snapshot && typeof data.name === 'string' && data.name.trim()) {
     State.projectName = data.name.trim().slice(0, 60);
@@ -238,6 +245,7 @@ export function saveSnapshot(slot, extra = {}) {
   const i = Math.trunc(slot) - 1;
   if (!Number.isInteger(i) || i < 0 || i >= SNAPSHOT_SLOTS) return null;
   const data = serializeProject(extra);
+  delete data.looks;
   const slots = readSnapshots();
   slots[i] = data;
   const ls = storage();

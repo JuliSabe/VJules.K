@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { macros, liveState } from '../config/performance.js';
 import { defaultParams, defaultFxRack } from '../config/settings.js';
 import { DEFAULT_TEXT } from '../config/text.js';
 import { RELIEF_PALETTES, reliefConfig } from '../config/relief.js';
@@ -38,6 +39,9 @@ export function houseFlag(value) {
 }
 
 export const State = {
+  macros: macros(),
+  live: liveState(),
+  looks: {},
   relief: reliefConfig(),
   reliefAngle: 2.55,
   reliefOrbit: 0,

@@ -1,6 +1,25 @@
-# PulseVJ PRO v3
+# PulseVJ PRO v3.2
 
 Motor de visuales reactivo al audio para VJ en vivo, hecho con Three.js, shaders GLSL y Vite.
+
+## Looks y actuación en vivo
+
+En **Escenas**, elegí una escena. Abrí **Looks** para probar sus tres variantes o guardar una combinación propia. Hay cuatro espacios por escena. Elegí el número, escribí un nombre y pulsá **Guardar**. La biblioteca se guarda en el navegador y viaja en el JSON y el autosave del show. Cargar un snapshot conserva la biblioteca.
+
+- **Duración A/B y looks** comparte el ajuste del mezclador: corte, 1 o 2 tiempos, o 1 compás. El cambio comienza al pulsar el botón y sigue el BPM. Un segundo look empieza desde la mezcla visual actual.
+- Cada look aplica paleta, movimiento, color, bloom, aberración, macros y rack de FX excepto el estrobo. También recuerda el baile del Vaso, el nivel del Patio o los ajustes del relieve según la escena. Los ajustes globales afectan ambos canales. AUTO se desactiva; la playlist, los moduladores, la entrada de audio, el reloj y el fader siguen funcionando.
+- **Macros**: Energía acelera el movimiento y acerca la cámara; Dramatismo acerca el encuadre y aumenta el brillo; Caos combina caleidoscopio y separación de color; Atmósfera suma estelas y luz difusa. **A cero** elimina esos aportes.
+
+| Control | Tecla | MIDI |
+|---|---|---|
+| Impacto corto | I | Nota 61 |
+| Congelar o reanudar la imagen 3D | G | Nota 62 |
+| Explosión con estela radial | R | Nota 63 |
+| Tres variantes de la escena | — | Notas 64–66 |
+| Cuatro looks guardados | — | Notas 67–70 |
+| Energía, Dramatismo, Caos, Atmósfera | — | CC 26–29 |
+
+Al congelar, el reloj, los textos y la playlist continúan. Al reanudar se muestra el instante actual. Los tres controles en vivo también funcionan por MIDI Learn, se transmiten a la salida y se limpian con **Esc**. Sus estados transitorios quedan fuera de los archivos guardados.
 
 ## Requisitos
 

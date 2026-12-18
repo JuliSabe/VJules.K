@@ -39,6 +39,7 @@ export class Engine {
     this.camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 1000);
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     this.renderer.setSize(innerWidth, innerHeight);
+    this.hasFrame = false;
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     container.appendChild(this.renderer.domElement);
 
@@ -281,6 +282,7 @@ export class Engine {
     if (this.composer.setPixelRatio) this.composer.setPixelRatio(pr);
     this.renderer.setSize(innerWidth, innerHeight);
     this.composer.setSize(innerWidth, innerHeight);
+    this.hasFrame = false;
 
     this.renderer.getDrawingBufferSize(this._drawSize);
     const w = Math.max(1, Math.floor(this._drawSize.x));
@@ -363,7 +365,14 @@ export class Engine {
   }
 
   updateRack(time) {
-    const fx = State.fx;
+    const { chaos, air, energy } = State.macros;
+    const { impact, burst } = State.live;
+    const fx = {
+      ...State.fx,
+      feedback: Math.min(1, State.fx.feedback + air * .48 + burst * .25),
+      kaleido: Math.min(1, State.fx.kaleido + chaos * .65),
+      zoomBlur: Math.min(1, State.fx.zoomBlur + energy * .12 + impact * .45 + burst * .72)
+    };
     const on = {
       feedback: fx.feedback > 0.01,
       kaleido: fx.kaleido > 0.01,
@@ -402,7 +411,8 @@ export class Engine {
       scene.camBase.z
     );
     this.camera.lookAt(scene.camLook);
-    this.camera.fov = Math.max(35, Math.min(85, 60 - zoom.pos * motion));
+    const push = State.macros.drama * 7 + State.macros.energy * 3 + State.live.impact * 14;
+    this.camera.fov = Math.max(35, Math.min(85, 60 - zoom.pos * motion - push));
     this.camera.updateProjectionMatrix();
   }
 
@@ -416,7 +426,7 @@ export class Engine {
   }
 
   render(dt, time, analyzer) {
-    if (this.contextLost) return;
+    if (this.contextLost || (State.live.frozen && this.hasFrame)) return;
     const active = this.scenes[State.sceneA];
     if (!active) return;
 
@@ -459,7 +469,10 @@ export class Engine {
     // Bloom controlado para mantener contraste y saturación limpia
     const blend = useB ? State.crossfade : 0;
     const pulse = analyzer.kick * 0.35 + analyzer.tension * 0.18;
-    this.bloomPass.strength = State.bloomBase + THREE.MathUtils.lerp(
+    const { drama, air, chaos } = State.macros;
+    const { impact, burst } = State.live;
+    const bloom = Math.min(3, State.bloomBase + drama * .48 + air * .36 + impact * .6 + burst * .85);
+    this.bloomPass.strength = bloom + THREE.MathUtils.lerp(
       active.bloomPulse ?? pulse, sceneB?.bloomPulse ?? pulse, blend);
     this.bloomPass.enabled = !(State.autoQuality && this.adaptive.bloomOff);
 
@@ -468,10 +481,12 @@ export class Engine {
       active.strobe ?? 1, sceneB?.strobe ?? 1, blend);
 
     this.rgbSplitPass.uniforms.uAb.value = 0.18 + analyzer.kick * 1.15 + analyzer.hat * 0.35;
-    this.rgbSplitPass.uniforms.uAmt.value = State.abAmount * THREE.MathUtils.lerp(
+    const split = Math.min(3, State.abAmount + chaos * 1.6 + burst * 1.8);
+    this.rgbSplitPass.uniforms.uAmt.value = split * THREE.MathUtils.lerp(
       active.rgbSplit ?? 1, sceneB?.rgbSplit ?? 1, blend);
     this.finalPass.uniforms.uT.value = time;
 
     this.composer.render();
+    this.hasFrame = true;
   }
 }

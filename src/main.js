@@ -128,6 +128,7 @@ if (!State.isOutput) {
     last = now;
 
     analyzer.update(dt, State.params);
+    hud.lookPanel.tick(dt);
     relief.advanceLight(dt, State, analyzer);
     // Tempo y fase de beat (tap/MIDI/kicks; en demo sigue el reloj de 124 BPM).
     tempo.update(dt, analyzer, {
@@ -146,7 +147,7 @@ if (!State.isOutput) {
     State.updateColors(dt);
     // El tiempo del show avanza con el audio, no con el render: así la salida
     // sigue animándose aunque la ventana de control oculte la vista previa.
-    State.flowTime += dt * State.params.speed *
+    State.flowTime += dt * State.params.speed * (1 + State.macros.energy * .85) *
       (1 + (analyzer.kick * 2.0 + analyzer.energy * 0.7) * State.params.motion);
     scheduler.update(dt, State.bpm);
     autoDirector.update(dt, scenes.length, playlist.playing);
@@ -223,15 +224,16 @@ function animate() {
     State.updateColors(dt);
     outputSync.tickTempo();
   }
+  // Congelar sólo la imagen 3D: reloj, mezcla, seguridad y overlays siguen activos.
   engine.render(dt, State.flowTime, analyzer);
   applyTextMotion(vjText, vjImage, analyzer, State);
 
-  if (!engine.contextLost) fpsFrames++;
+  if (!engine.contextLost && !State.live.frozen) fpsFrames++;
   if (now - fpsLast >= 500) {
     const fps = Math.round(fpsFrames * 1000 / (now - fpsLast));
     const el = document.getElementById('fps-meter');
     if (State.isOutput) outputSync.reportPerformance(fps);
-    else if (el && !outputSync.outWin) el.innerText = fps + ' FPS';
+    else if (el && !outputSync.outWin) el.innerText = State.live.frozen ? 'Congelado' : fps + ' FPS';
     fpsFrames = 0;
     fpsLast = now;
   }

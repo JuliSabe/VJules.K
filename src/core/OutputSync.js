@@ -2,6 +2,7 @@ import { State, PALETTES, houseFlag, patioLevel } from './State.js';
 import { reliefConfig } from '../config/relief.js';
 import { TEXT_MOTIONS } from '../config/text.js';
 import { FX_RACK, TRANSITION_MODES, defaultFxRack } from '../config/settings.js';
+import { macros, liveState } from '../config/performance.js';
 
 export class OutputSync {
   constructor(engine, analyzer, onRemoteSceneChange) {
@@ -176,6 +177,8 @@ export class OutputSync {
       t: a.trigOut,
       p: State.params,
       ft: State.flowTime,
+      macros: State.macros,
+      live: State.live,
       c: State.curScene,
       pal: State.palTgt.map(c => '#' + c.getHexString()),
       palKey: State.paletteKey,
@@ -247,6 +250,8 @@ export class OutputSync {
     if (d.t) this.analyzer.trig = true;
 
     if (d.p && typeof d.p === 'object') Object.assign(State.params, d.p);
+    State.macros = macros(d.macros);
+    State.live = liveState(d.live);
     if (typeof d.ft === 'number' && Number.isFinite(d.ft)) State.flowTime = d.ft;
     let mixerSynced = false;
     if (Array.isArray(d.mx) && d.mx.length >= 3) {

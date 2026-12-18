@@ -1,7 +1,9 @@
 ﻿import { State } from '../core/State.js';
+import { MACROS, unit } from '../config/performance.js';
 import { PARAM_DEFS, FX_DEFS, FX_RACK, ALL_BY_KEY } from '../config/settings.js';
 
 const DEFAULT_CC = {
+  ...Object.fromEntries(MACROS.map(d => [d.cc, `macro.${d.key}`])),
   ...Object.fromEntries(
     [...PARAM_DEFS, ...FX_DEFS].filter(def => def.cc).map(def => [def.cc, def.key])
   ),
@@ -37,7 +39,10 @@ const DEFAULT_MAP = {
     57: 'snapshot:save:2',
     58: 'snapshot:save:3',
     59: 'snapshot:save:4',
-    60: 'scene:11'
+    60: 'scene:11',
+    61: 'live:impact', 62: 'live:frozen', 63: 'live:burst',
+    64: 'look:0', 65: 'look:1', 66: 'look:2',
+    67: 'look:3', 68: 'look:4', 69: 'look:5', 70: 'look:6'
   },
   relative: {},
   cc14: {},
@@ -47,7 +52,12 @@ const DEFAULT_MAP = {
 };
 
 const MAX_BANKS = 4;
-const ACTION_PREFIXES = ['scene:', 'snapshot:', 'playlist:', 'transition:', 'bank:'];
+const ACTION_PREFIXES = ['scene:', 'snapshot:', 'playlist:', 'transition:', 'bank:', 'live:', 'look:'];
+const macroDefs = new Map(MACROS.map(d => [`macro.${d.key}`, { ...d, min: 0, max: 1 }]));
+function currentValue(target) {
+  if (macroDefs.has(target)) return State.macros[macroDefs.get(target).key];
+  return target in State.params ? State.params[target] : State[target];
+}
 
 const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
 
@@ -423,12 +433,17 @@ export class MidiController {
   }
 
   currentNorm(target, def) {
-    const current = target in State.params ? State.params[target] : State[target];
+    const current = currentValue(target);
     const span = def.max - def.min;
     return span > 0 ? clamp(((+current || 0) - def.min) / span, 0, 1) : 0;
   }
 
   setParamValue(target, value) {
+    if (macroDefs.has(target)) {
+      State.macros[macroDefs.get(target).key] = unit(value);
+      this.onParamChange?.(target, unit(value));
+      return;
+    }
     if (target.startsWith('fx.')) {
       const key = target.slice(3);
       if (!State.fx) State.fx = {};
@@ -449,6 +464,7 @@ export class MidiController {
     target = this.normalizeTarget(target);
 
     if (isActionTarget(target)) {
+      if ((target.startsWith('live:') || target.startsWith('look:')) && norm <= 0) return;
       this.applyAction(target, norm);
       return;
     }
@@ -462,7 +478,7 @@ export class MidiController {
       return;
     }
 
-    const def = ALL_BY_KEY.get(target);
+    const def = macroDefs.get(target) ?? ALL_BY_KEY.get(target);
     if (!def || def.type === 'select') return;
 
     if (this.pickupEnabled) {
@@ -493,9 +509,9 @@ export class MidiController {
       return;
     }
 
-    const def = ALL_BY_KEY.get(target);
+    const def = macroDefs.get(target) ?? ALL_BY_KEY.get(target);
     if (!def || def.type === 'select') return;
-    const current = target in State.params ? State.params[target] : State[target];
+    const current = currentValue(target);
     const span = def.max - def.min;
     const next = clamp((+current || 0) + (delta / 64) * span, def.min, def.max);
     this.setParamValue(target, +next.toFixed(2));

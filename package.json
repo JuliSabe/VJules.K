@@ -1,7 +1,7 @@
 {
   "name": "pulse-vj",
   "private": true,
-  "version": "3.0.0",
+  "version": "3.2.0",
   "description": "PulseVJ: motor de visuales reactivo al audio para VJ en vivo.",
   "license": "UNLICENSED",
   "type": "module",

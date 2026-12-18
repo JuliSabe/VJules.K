@@ -3,6 +3,8 @@ import { reliefConfig } from '../config/relief.js';
 import { QUANTIZE_BEATS } from './SceneScheduler.js';
 import { baseControls, sanitizeRoutes } from './Modulators.js';
 import { sanitizePlaylist } from './Playlist.js';
+import { sanitizeLooks } from './Looks.js';
+import { macros, liveState } from '../config/performance.js';
 import {
   STORAGE_KEY,
   PARAM_DEFS,
@@ -75,6 +77,8 @@ export function applyPreset(id) {
 
 /** Vuelve a los valores de fábrica (params, FX y paleta automática). */
 export function resetSettings() {
+  State.macros = macros();
+  State.live = liveState();
   Object.assign(State.params, defaultParams());
   for (const def of FX_DEFS) {
     if (def.type !== 'select') State[def.key] = def.def;
@@ -136,6 +140,8 @@ export function saveSettings() {
       projectName: State.projectName,
       modulators: State.modulators,
       playlist: State.playlist,
+      macros: State.macros,
+      looks: State.looks,
       vasoDance: State.vasoDance,
       relief: State.relief,
       houseFlag: State.houseFlag,
@@ -154,8 +160,10 @@ export function saveSettings() {
       }
     };
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    return true;
   } catch {
     // Sin almacenamiento (modo privado, cuota llena): seguimos sin persistir.
+    return false;
   }
 }
 
@@ -177,6 +185,8 @@ export function loadSettings() {
     if (!raw) return false;
     const data = JSON.parse(raw);
     if (!data || data.v !== 1) return false;
+    State.macros = macros(data.macros);
+    State.looks = sanitizeLooks(data.looks);
 
     for (const def of PARAM_DEFS) {
       const value = data.params?.[def.key];

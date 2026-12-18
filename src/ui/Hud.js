@@ -1,4 +1,5 @@
 import { State, PALETTES, PATIO_LEVELS } from '../core/State.js';
+import { LookPanel, looksHTML } from './LookPanel.js';
 import { RELIEF_SLIDERS, RELIEF_SOURCES, RELIEF_VARIANT_LABELS, reliefConfig } from '../config/relief.js';
 import {
   PARAM_DEFS,
@@ -85,6 +86,7 @@ export class Hud {
     if (State.isOutput) return;
     State.updateColors(0.016);
     this.renderHTML();
+    this.lookPanel = new LookPanel(this);
     this.bindEvents();
     this.makeDraggable(this.vjText, () => {
       State.textPosition = 'custom';
@@ -291,12 +293,14 @@ export class Hud {
       <button id="btn-prev" style="display:none">Vista previa: OFF</button>
       <nav class="tabs" aria-label="Panel de control">
         <button class="tab-btn active" data-tab="tab-scenes">Escenas</button>
+        <button class="tab-btn" data-tab="tab-looks">Looks</button>
         <button class="tab-btn" data-tab="tab-basic">Estilo</button>
         <button class="tab-btn" data-tab="tab-fx">FX</button>
         <button class="tab-btn" data-tab="tab-text">Texto</button>
         <button class="tab-btn" data-tab="tab-show">Show</button>
       </nav>
 
+      ${looksHTML(transitionOptions)}
       <div id="tab-basic" class="tab-content">
         <div class="section-label">Presets rápidos</div>
         <div class="btn-grid preset-grid" id="preset-btns">
@@ -446,7 +450,7 @@ export class Hud {
             <button id="btn-midi-pickup"></button>
             <button id="btn-midi-bank"></button>
           </div>
-          <div id="midi-status" class="hint">CC 1-11/20-25 mapeados · Pads 36-47 escenas/flash · 48-51 playlist/transición · 52-55 snapshot · 56-59 guardar snapshot · 60 Patio Cumbiero · clock sincroniza BPM</div>
+          <div id="midi-status" class="hint">CC 1–11/20–25 mapeados · 26–29 macros · Pads 36–47 escenas/flash · 48–51 playlist/transición · 52–55 snapshot · 56–59 guardar snapshot · 60 Patio · 61–63 impacto/congelar/explosión · 64–70 looks · clock sincroniza BPM</div>
         </details>
         <details class="adv-group"><summary>Atajos de teclado</summary>
           <div class="hint">1–9, 0, Q: escenas · Shift: sin espera · X: siguiente · T: tempo · A: automático · H: panel · F: pantalla completa · Espacio: flash · B: blackout · Esc: reset · Alt + 1–4: cargar snapshot · Alt + Shift + 1–4: guardar</div>
@@ -597,6 +601,7 @@ export class Hud {
     document.getElementById('btn-mix-auto').addEventListener('click', () => this.autoTransition());
     document.getElementById('transition-select').addEventListener('change', e => {
       State.transition = e.target.value;
+      document.getElementById('look-duration').value = State.transition;
       saveSettingsSoon();
     });
     document.getElementById('transition-mode').addEventListener('change', e => {
@@ -609,6 +614,7 @@ export class Hud {
       const btn = e.target?.closest?.('[data-fx-toggle]');
       if (!btn) return;
       const key = btn.dataset.fxToggle;
+      this.lookPanel.cancel();
       const def = FX_RACK.find(d => d.key === key);
       const current = State.fx[key] || 0;
       State.fx[key] = current > 0.001 ? 0 : (def?.def ?? 0.5);
@@ -792,6 +798,7 @@ export class Hud {
       const key = el.dataset.relief;
       el.addEventListener(el.type === 'range' ? 'input' : 'change', () => {
         State.relief[key] = el.type === 'range' ? +el.value : el.value.trim();
+        this.lookPanel.cancel();
         if (el.type === 'range') document.getElementById(`relief-${key}`).textContent = el.value;
         saveSettingsSoon();
       });
@@ -812,6 +819,7 @@ export class Hud {
         const key = el.dataset.key;
         const value = +el.value;
         const kind = el.dataset.kind;
+        if (kind !== 'mix') this.lookPanel.cancel();
         if (kind === 'param') {
           State.params[key] = value;
         } else if (kind === 'fxrack') {
@@ -871,6 +879,7 @@ export class Hud {
 
     document.getElementById('btn-reset').addEventListener('click', () => {
       this.modulators?.clear(State);
+      this.lookPanel.looks.reset();
       resetSettings();
       this.playlist?.setData(State.playlist);
       this.scheduler?.cancel();
@@ -1019,6 +1028,7 @@ export class Hud {
     });
 
     document.getElementById('pal-select').addEventListener('change', e => {
+      this.lookPanel.cancel();
       State.paletteMode = e.target.value;
       State.autoPalette = null;
       if (State.paletteMode !== 'auto') State.setPalette(State.paletteMode);
@@ -1047,6 +1057,9 @@ export class Hud {
         return;
       }
       switch (e.code) {
+        case 'KeyI': return this.lookPanel.trigger('impact');
+        case 'KeyG': return this.lookPanel.trigger('frozen');
+        case 'KeyR': return this.lookPanel.trigger('burst');
         case 'KeyD':
           if (State.sceneA === 9 || State.sceneB === 9) this.setDance(!State.vasoDance);
           return;
@@ -1089,6 +1102,7 @@ export class Hud {
   }
 
   selectPreset(id) {
+    this.lookPanel.cancel();
     this.modulators?.restore(State);
     if (!applyPreset(id)) return;
     State.auto = false;
@@ -1099,6 +1113,7 @@ export class Hud {
   }
 
   toggleAuto() {
+    this.lookPanel.cancel();
     State.auto = !State.auto;
     if (State.auto) {
       this.markCustom();
@@ -1127,6 +1142,8 @@ export class Hud {
 
   handleMidiAction(action, val) {
     if (typeof action !== 'string') return;
+    if (action.startsWith('live:')) return this.lookPanel.trigger(action.slice(5));
+    if (/^look:[0-6]$/.test(action)) return this.lookPanel.launch(+action.slice(5));
     if (action.startsWith('snapshot:save:')) {
       this.saveSnapshotSlot(+action.slice(14));
       return;
@@ -1204,7 +1221,10 @@ export class Hud {
   applyProjectData(data, { snapshot = false } = {}) {
     const hooks = {
       snapshot,
-      beforeApply: () => this.modulators?.restore(State),
+      beforeApply: () => {
+        this.lookPanel?.looks.reset();
+        this.modulators?.restore(State);
+      },
       onBpm: (bpm, source) => {
         if (!this.tempo || this.tempo.manualSource === 'midi') return;
         if (source === 'auto' || source === 'midi') this.tempo.clearManual();
@@ -1281,6 +1301,7 @@ export class Hud {
   }
 
   syncSceneButtons() {
+    if (this.lookPanel && this.lookPanel.scene !== State.curScene) this.lookPanel.refresh();
     this.hud.querySelectorAll('[data-vaso]').forEach(btn => {
       const active = (btn.dataset.vaso === 'dance') === State.vasoDance;
       btn.classList.toggle('active', active);
@@ -1318,6 +1339,7 @@ export class Hud {
   }
 
   panicReset() {
+    this.lookPanel?.looks.reset();
     this.scheduler?.cancel();
     this.modulators?.clear(State);
     this.playlist?.stop();
@@ -1362,6 +1384,7 @@ export class Hud {
   }
 
   syncAll() {
+    this.lookPanel?.refresh();
     this.syncRelief();
     this.syncSceneButtons();
     this.syncTextVisibility();
@@ -1681,6 +1704,8 @@ export class Hud {
   }
 
   syncSingleParam(key, value) {
+    if (key.startsWith('macro.')) return this.lookPanel.edited();
+    if (key !== 'crossfade' && !key.startsWith('mod:')) this.lookPanel.cancel();
     if (key === 'crossfade') {
       this.engine.setManualCrossfade(value);
       this.mixCache = '';
@@ -1775,7 +1800,8 @@ export class Hud {
     const fresh = report && now - report.at < 3000;
     if (output) {
       const el = document.getElementById('fps-meter');
-      const fps = !fresh ? 'Salida: sin datos' : report.lost ? 'Salida: sin WebGL' : `Salida: ${report.fps} FPS`;
+      const fps = !fresh ? 'Salida: sin datos' : report.lost ? 'Salida: sin WebGL' :
+        State.live.frozen ? 'Salida: congelada' : `Salida: ${report.fps} FPS`;
       if (el && el.textContent !== fps) el.textContent = fps;
     }
     const scale = output && fresh ? report.scale : State.renderScale;

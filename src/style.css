@@ -65,7 +65,16 @@ h2 svg { width: 28px; margin-right: 7px; fill: none; stroke: var(--accent); stro
 .adv-group[open] summary::after { content: '−'; }
 .adv-group[open] summary { color: var(--accent); }
 .adv-group > * + * { margin-top: 11px; }
-.tabs { display: grid; grid-template-columns: 1.3fr 1fr .7fr 1fr 1fr; padding-inline: 10px; border-bottom: 1px solid var(--line); }
+.tabs { display: grid; grid-template-columns: 1.35fr 1fr 1fr .6fr 1fr 1fr; padding-inline: 10px; border-bottom: 1px solid var(--line); }
+.live-pads, .look-save { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 6px; }
+.live-pads button { padding: 10px 2px; font-size: .73rem; }
+.look-save { grid-template-columns: auto minmax(0,1fr) auto; }
+.look-duration { display:flex; align-items:center; justify-content:space-between; font-size:.76rem; }
+[data-look]:enabled::before { content:''; display:block; height:5px; border-radius:4px; margin:0 5px 7px; background:var(--swatch); }
+[data-look]:disabled { opacity:.55; cursor:default; }
+#macro-reset { font-size:.68rem; padding:4px 9px; }
+.tabs .tab-btn.frozen::before { content:'Ⅱ '; color:#ffdb91; }
+#look-status:empty { display:none; }
 .tabs .tab-btn { font-size: .78rem; padding: 10px 1px; background: transparent; border: 0; border-bottom: 2px solid transparent; color: #acb7d0; border-radius: 0; }
 .tabs .tab-btn:hover { color: white; }
 .tabs .tab-btn.active { color: var(--accent); background: linear-gradient(transparent,#52f3cd12); border-color: var(--accent); }
