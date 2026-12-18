@@ -2,6 +2,31 @@
 
 Motor de visuales reactivo al audio para VJ en vivo, hecho con Three.js, shaders GLSL y Vite.
 
+## Generación por escena y rendimiento
+
+Abrí **Escenas → Generación por escena**. Con **Editar sin lanzar** podés preparar otra escena sin cambiar la mezcla. Cada generador tiene su propia semilla, duración por forma (15–120 segundos) y estética: electrónica, cumbia, tropical, urbano, retro o eventos sociales. **Original** recupera la estructura clásica y se usa al importar proyectos que no tenían esa configuración.
+
+| Escena | Formas |
+|---|---|
+| 1 · Core Crystal | Loto, esfera, espiral, alas, órbitas |
+| 3 · Wave Matrix | Plano, túnel, corona, hélice, abanico |
+| 4 · Torus Knot | Trébol, estrella, trenza, roseta, eclipse |
+| 6 · Synth Ocean | Mar abierto, canal, ondas concéntricas, cordillera, corrientes |
+
+Las formas cambian sin activar AUTO. A 36 segundos por forma hay 25 etapas en 15 minutos. Los relojes avanzan aunque la escena esté fuera de pantalla. Editar un parámetro o pulsar **Reiniciar esta secuencia** vuelve al primer encuadre de esa escena. En paleta automática se mezcla un 55 % del color del estilo; con paleta manual se respeta la elección global. Los looks personales guardan la configuración de su escena. Los proyectos y snapshots guardan además la posición de las cuatro secuencias.
+
+En **Ajustes → Rendimiento**, elegí un perfil antes de probar el show. Al cambiar de perfil se restablecen la resolución al 100 % y el límite de FPS indicado. Equilibrado es el predeterminado. Para una integrada con Rekordbox empezá con Eco y la vista previa apagada.
+
+| Perfil | Tope de píxeles (equivalente 16:9) | FPS objetivo | Puntos en nubes grandes | Grilla Wave | Bloom |
+|---|---:|---:|---:|---:|---|
+| Eco | 1280×720 | 30 fijo | 25 % | 64×64 | apagado |
+| Equilibrado | 1920×1080 | 60 | 55 % | 104×104 | adaptativo |
+| Alto | 2560×1440 | 60 | 100 % | 160×160 | adaptativo |
+
+Se conserva la proporción de la ventana. La escala manual y la adaptativa operan sobre ese tope. En mezcla simultánea, Eco reduce hasta otro 40 % los puntos, usa flujo simplificado en Wave Matrix y suspende feedback y zoom blur en A/B. Equilibrado reduce hasta otro 20 % los puntos. Los efectos configurados se conservan. La escala adaptativa depende de la carga local de cada pantalla.
+
+**Ajustes → Rendimiento → Diagnóstico de render** muestra los contadores del cuadro completo, incluidos A/B y posprocesado. Si abriste Salida muestra las mediciones del proyector. [Contrato, auditoría y prueba automatizable de 8 horas](docs/generacion.md).
+
 ## V3.3 · Estructura musical
 
 La franja superior muestra la sección estimada, la energía de la señal y los cuatro tiempos del compás. El primer tiempo se ilumina en amarillo. La estimación usa el contraste entre graves, agudos y golpes durante varios tiempos. Puede confundirse con cortes bruscos, música sin pulso regular o ruido de sala.

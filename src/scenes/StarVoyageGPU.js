@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { BaseScene } from './BaseScene.js';
+import { randomStream } from '../generative/Composition.js';
+import { particleGeometry } from '../generative/Field.js';
 import { GLSL_NOISE_3D } from '../shaders/common.glsl.js';
 
 export class StarVoyageGPU extends BaseScene {
@@ -12,26 +14,25 @@ export class StarVoyageGPU extends BaseScene {
 
   init() {
     const COUNT = 45000;
+    const rand = randomStream(701);
     const pos = new Float32Array(COUNT * 3);
     const seed = new Float32Array(COUNT * 3); // x: radio, y: ángulo, z: velocidad/brillo
 
     for (let i = 0; i < COUNT; i++) {
-      const angle = Math.random() * Math.PI * 2;
-      const radius = 3.5 + Math.pow(Math.random(), 0.75) * 95;
-      const z = -Math.random() * 320;
+      const angle = rand() * Math.PI * 2;
+      const radius = 3.5 + Math.pow(rand(), 0.75) * 95;
+      const z = -rand() * 320;
 
       pos[i * 3] = Math.cos(angle) * radius;
       pos[i * 3 + 1] = Math.sin(angle) * radius;
       pos[i * 3 + 2] = z;
 
       seed[i * 3] = radius / 95;
-      seed[i * 3 + 1] = Math.random();
-      seed[i * 3 + 2] = 0.4 + Math.random() * 0.8;
+      seed[i * 3 + 1] = rand();
+      seed[i * 3 + 2] = 0.4 + rand() * 0.8;
     }
 
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    geo.setAttribute('aSeed', new THREE.BufferAttribute(seed, 3));
+    const geo = particleGeometry(pos,seed);
 
     this.starMat = new THREE.ShaderMaterial({
       uniforms: {

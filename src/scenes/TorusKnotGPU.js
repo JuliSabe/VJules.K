@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { BaseScene } from './BaseScene.js';
+import { GenerativeScene } from './GenerativeScene.js';
+import { knotSpec } from '../generative/Composition.js';
 import { neonGLSL, neonUniforms, updateNeon } from '../shaders/neon.js';
 
 const flat = /* glsl */ `
@@ -73,12 +74,32 @@ const eye = /* glsl */ `
   }
 `;
 
-export class TorusKnotGPU extends BaseScene {
+export class TorusKnotGPU extends GenerativeScene {
   constructor() {
-    super('Torus Knot GPU');
+    // Estrella, trenza, roseta y eclipse sobre la curva cerrada del trébol.
+    super(knotSpec,
+      [[0,0,0],[0,5,1],[4,-3,-2],[-6,1,2]]);
     this.u=neonUniforms();
     this.u.turb={value:1};
     this.u.pulse={value:0};
+    this.u.form={value:this.form};
+    this.detail=420;
+    this.radial=48;
+  }
+
+  geometry() {
+    return new THREE.TorusKnotGeometry(5.4,1.08,this.detail,this.radial,2,3);
+  }
+
+  setProfile(profile) {
+    const [detail,radial]=profile.knot;
+    if (detail===this.detail && radial===this.radial) return;
+    this.detail=detail;
+    this.radial=radial;
+    if (this._inited) {
+      this.knot.geometry.dispose();
+      this.knot.geometry=this.geometry();
+    }
   }
 
   init() {
@@ -91,10 +112,11 @@ export class TorusKnotGPU extends BaseScene {
       uniforms,vertexShader:flat,fragmentShader:eye,transparent:true
     }));
     this.charm.position.z=5;
-    this.knot=new THREE.Mesh(new THREE.TorusKnotGeometry(5.4,1.08,420,48,2,3),new THREE.ShaderMaterial({
+    this.knot=new THREE.Mesh(this.geometry(),new THREE.ShaderMaterial({
       uniforms,
       vertexShader: /* glsl */ `
         ${neonGLSL}
+        uniform vec4 form;
         varying vec3 pos;
         varying vec2 coords;
         void main(){
@@ -102,7 +124,17 @@ export class TorusKnotGPU extends BaseScene {
           float twist=coords.y*5.+coords.x*24.-t*2.;
           float wave=sin(coords.x*9.-t*2.);
           float bulge=.14*cos(twist)+.09*wave+.19*bass+.13*hit;
-          vec3 v=position+normal*bulge;
+          // Deformar la línea central conserva el grosor del tubo. Todos
+          // los armónicos son enteros para mantener la costura cerrada.
+          float a=coords.x;
+          vec3 center=position-normal*1.08;
+          vec2 radial=normalize(center.xy);
+          center.xy+=radial*(form.x*2.4*cos(10.*a+t*.32)
+            +form.z*(2.0*sin(7.*a)-1.35*cos(3.*a)));
+          center.z+=form.y*3.3*sin(8.*a+t*.48)+form.z*1.4*cos(7.*a);
+          center.xy=mix(center.xy,radial*(6.4+.85*cos(3.*a)),form.w);
+          center.y*=1.-form.y*.42;
+          vec3 v=center+normal*(1.08+bulge-.28*form.x-.22*form.z);
           v.xy*=1.+.047*sin(coords.x*6.+t)*(.55+mid);
           pos=(modelViewMatrix*vec4(v,1.)).xyz;
           gl_Position=projectionMatrix*vec4(pos,1.);
@@ -163,6 +195,8 @@ export class TorusKnotGPU extends BaseScene {
         }`
     }));
     stars.frustumCulled=false;
+    // La cola de los tres cometas ocupa los primeros 90 puntos.
+    this.clouds.push({geometry:geo,count:8000});
     this.group.add(dial,this.knot,this.charm,stars);
   }
 
@@ -171,7 +205,8 @@ export class TorusKnotGPU extends BaseScene {
     this.u.turb.value=ctx.state.params.turb;
     this.u.pulse.value=Math.exp(-ctx.state.beatPhase*6);
     const {time,aspect=1.78}=ctx;
-    this.camBase.z=23+Math.max(0,1/aspect-1)*14;
+    this.camBase.set(0,0,23+Math.max(0,1/aspect-1)*14);
+    this.compose(ctx.state,this.u);
     this.knot.rotation.set(.29*Math.sin(time*.48),.32*Math.cos(time*.37),time*.18);
     this.knot.scale.setScalar(1+.042*this.u.bass.value+.034*this.u.snap.value);
     this.charm.rotation.z=.095*Math.sin(time*.73);

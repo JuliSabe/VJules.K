@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { BaseScene } from './BaseScene.js';
+import { particleBox } from '../generative/Field.js';
 import { GLSL_NOISE_3D } from '../shaders/common.glsl.js';
 
 export class InfernoGPU extends BaseScene {
@@ -79,21 +80,7 @@ export class InfernoGPU extends BaseScene {
     firePlane.position.set(0, -1, 0);
 
     // 30.000 chispas ascendentes simuladas 100% en GPU
-    const SPARKS = 30000;
-    const pos = new Float32Array(SPARKS * 3);
-    const seed = new Float32Array(SPARKS * 3);
-    for (let i = 0; i < SPARKS; i++) {
-      pos[i * 3] = (Math.random() - 0.5) * 56;
-      pos[i * 3 + 1] = -14 + Math.random() * 34;
-      pos[i * 3 + 2] = (Math.random() - 0.5) * 14;
-      seed[i * 3] = Math.random(); // fase altura
-      seed[i * 3 + 1] = 0.4 + Math.random() * 0.9; // velocidad ascenso
-      seed[i * 3 + 2] = Math.random(); // mezcla color
-    }
-
-    const sGeo = new THREE.BufferGeometry();
-    sGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    sGeo.setAttribute('aSeed', new THREE.BufferAttribute(seed, 3));
+    const sGeo = particleBox(30000,501,[-28,-14,-7],[56,34,14],.9);
 
     this.sparkMat = new THREE.ShaderMaterial({
       uniforms: {

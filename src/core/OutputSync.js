@@ -1,5 +1,7 @@
 import { State, PALETTES, houseFlag, patioLevel } from './State.js';
 import { reliefConfig } from '../config/relief.js';
+import { configuration, generators } from '../generative/Composition.js';
+import { profileKey } from '../config/graphics.js';
 import { TEXT_MOTIONS } from '../config/text.js';
 import { FX_RACK, TRANSITION_MODES, defaultFxRack } from '../config/settings.js';
 import { macros, liveState } from '../config/performance.js';
@@ -64,7 +66,7 @@ export class OutputSync {
   reportPerformance(fps) {
     if (!window.opener || window.opener.closed) return;
     window.opener.postMessage({ performanceReport: {
-      fps, scale: State.renderScale, bloomOff: this.engine.adaptive.bloomOff,
+      ...this.engine.metrics, fps, scale: State.renderScale, bloomOff: this.engine.metrics?.bloomOff ?? this.engine.adaptive.bloomOff,
       lost: this.engine.contextLost
     } }, this.targetOrigin);
   }
@@ -177,6 +179,9 @@ export class OutputSync {
       t: a.trigOut,
       p: State.params,
       ft: State.flowTime,
+      shockAge: State.shockAge,
+      profile: State.profile, paletteMode: State.paletteMode, hueAuto: State.hueAuto,
+      current: State.palCur,
       macros: State.visualMacros,
       live: State.live,
       c: State.curScene,
@@ -209,6 +214,10 @@ export class OutputSync {
       mx: [State.sceneA, State.sceneB, State.crossfade, State.transitionMode],
       fx: { ...State.fx }
     };
+    for (const {id,clock} of generators) {
+      msg[id]=State[id];
+      msg[clock]=State[clock];
+    }
     a.trigOut = false;
 
     if (this.ovVer !== this.ovSent) {
@@ -253,6 +262,21 @@ export class OutputSync {
     State.macros = macros(d.macros);
     State.live = liveState(d.live);
     if (typeof d.ft === 'number' && Number.isFinite(d.ft)) State.flowTime = d.ft;
+    for (const spec of generators) {
+      const {id,clock}=spec, value=d[id], current=State[id];
+      if (value && (value.style!==current.style || value.seed!==current.seed ||
+          value.seconds!==current.seconds)) State[id]=configuration(value,spec);
+      if (Number.isFinite(d[clock])) State[clock]=Math.max(0,Math.min(86400,d[clock]));
+    }
+    if (Number.isFinite(d.shockAge)) State.shockAge = Math.max(0,Math.min(10,d.shockAge));
+    if (d.paletteMode==='auto' || Object.hasOwn(PALETTES,d.paletteMode)) State.paletteMode=d.paletteMode;
+    if (Number.isFinite(d.hueAuto)) State.hueAuto=d.hueAuto;
+    if (Array.isArray(d.current) && d.current.length===4) {
+      for (let i=0;i<4;i++) {
+        const c=d.current[i];
+        if (Number.isFinite(c?.r+c?.g+c?.b)) State.palCur[i].copy(c);
+      }
+    }
     let mixerSynced = false;
     if (Array.isArray(d.mx) && d.mx.length >= 3) {
       this.engine.applyRemoteMix(d.mx[0], d.mx[1], d.mx[2]);
@@ -281,8 +305,9 @@ export class OutputSync {
     const quality = Number.isFinite(d.q) && d.q > 0 ? d.q : State.quality;
     const adaptive = typeof d.autoQuality === 'boolean' ? d.autoQuality : State.autoQuality;
     const fps = Number.isFinite(d.fps) ? d.fps : State.fpsCap;
-    if (adaptive !== State.autoQuality || quality !== State.quality || fps !== State.fpsCap) {
-      Object.assign(State, { quality, autoQuality: adaptive, fpsCap: fps });
+    const profile = profileKey(d.profile ?? State.profile);
+    if (profile !== State.profile || adaptive !== State.autoQuality || quality !== State.quality || fps !== State.fpsCap) {
+      Object.assign(State, { profile, quality, autoQuality: adaptive, fpsCap: fps });
       this.engine.resetAdaptive();
     }
     if (typeof d.tm === 'string' && TEXT_MOTIONS.some(motion => motion.id === d.tm)) {

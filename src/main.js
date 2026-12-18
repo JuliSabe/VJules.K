@@ -27,10 +27,18 @@ import { applyTextMotion } from './ui/TextOverlay.js';
 import { Modulators } from './core/Modulators.js';
 import { Playlist } from './core/Playlist.js';
 import { preservePreviousSession, saveAutosave } from './core/Project.js';
+import { soakOptions, startSoak } from './core/Soak.js';
+import { graphics } from './config/graphics.js';
+import { ShowControl } from './generative/ShowControl.js';
 
 // Cargar ajustes antes de crear el Engine para que calidad/params estén listos.
-loadSettings();
-const backupReady = !State.isOutput && preservePreviousSession();
+const soak = !State.isOutput && soakOptions(location.search);
+if (soak) {
+  State.diagnosticRun=true;
+  State.profile=soak.profile;
+  State.fpsCap=graphics[soak.profile].fps;
+} else loadSettings();
+const backupReady = !soak && !State.isOutput && preservePreviousSession();
 
 const strobe = document.getElementById('strobe-overlay');
 let audioStatusText = '';
@@ -119,8 +127,11 @@ const autoDirector = new AutoDirector(
 
 hud.init();
 outputSync.init();
+const measure = soak && startSoak(engine,State,soak);
+if (soak) document.getElementById('hud').style.display='none';
 
 if (!State.isOutput) {
+  const show = new ShowControl();
   let last = performance.now();
   const audioTick = () => {
     const now = performance.now();
@@ -141,6 +152,7 @@ if (!State.isOutput) {
     State.barPhase = tempo.barPhase;
     State.beatCount = tempo.beat;
     analyzer.structure.update(dt, State.bpm, analyzer);
+    show.advance(dt,State,analyzer);
     State.musicMacros = State.followMusic
       ? analyzer.structure.blend(dt, State.macros, State.musicAmount) : null;
     // Las transiciones A/B avanzan con el audio aunque la vista previa esté oculta.
@@ -192,7 +204,7 @@ if (!State.isOutput) {
         hud.setProjectStatus('Falló el autosave. Exportá el show como JSON.', true);
       }
     }, 15000);
-  } else {
+  } else if (!soak) {
     hud.setProjectStatus('Sin espacio para respaldar la sesión anterior. Autosave pausado; exportá el show.', true);
   }
 }
@@ -208,8 +220,9 @@ function animate() {
   requestAnimationFrame(animate);
   const now = performance.now();
 
-  if (State.fpsCap) {
-    const interval = 1000 / State.fpsCap;
+  const cap = State.profile==='eco' ? 30 : State.fpsCap;
+  if (cap) {
+    const interval = 1000 / cap;
     // 1 ms de tolerancia para no perder frames por jitter del rAF.
     if (now + 1 < nextFrame) return;
     nextFrame += interval;
@@ -229,6 +242,7 @@ function animate() {
   }
   // Congelar sólo la imagen 3D: reloj, mezcla, seguridad y overlays siguen activos.
   engine.render(dt, State.flowTime, analyzer);
+  if (measure) measure(now);
   applyTextMotion(vjText, vjImage, analyzer, State);
 
   if (!engine.contextLost && !State.live.frozen) fpsFrames++;
@@ -249,4 +263,8 @@ addEventListener('beforeunload', () => {
   if (backupReady) saveAutosave({ midiMap: midi.exportMap() });
   capture.stop();
   outputSync.outWin?.close?.();
+});
+
+addEventListener('pagehide',event=>{
+  if (!event.persisted) engine.dispose();
 });

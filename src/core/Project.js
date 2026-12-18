@@ -7,6 +7,8 @@ import { sanitizeLooks } from './Looks.js';
 import { macros, liveState } from '../config/performance.js';
 import { sanitizePlaylist, SCENE_COUNT } from './Playlist.js';
 import { reliefConfig } from '../config/relief.js';
+import { generatorState, restoreGenerators } from '../generative/Composition.js';
+import { profileKey } from '../config/graphics.js';
 import { QUANTIZE_BEATS } from './SceneScheduler.js';
 import {
   PARAM_DEFS,
@@ -74,6 +76,7 @@ export function serializeProject(extra = {}) {
     patioLevel: State.patioLevel,
     vasoDance: State.vasoDance,
     relief: { ...State.relief },
+    ...generatorState(State), profile: State.profile,
     bpm: State.bpm,
     bpmSource: State.bpmSource,
     params: controls.params,
@@ -148,6 +151,7 @@ export function applyProject(data, hooks = {}) {
     State.abAmount = clamp(data.abAmount, 0, 3);
   }
   if (!snapshot) {
+    State.profile = profileKey(data.profile ?? State.profile);
     if (qualityValues().includes(+data.quality)) State.quality = +data.quality;
     if (fpsValues().includes(+data.fpsCap)) State.fpsCap = +data.fpsCap;
     if (typeof data.autoQuality === 'boolean') State.autoQuality = data.autoQuality;
@@ -173,6 +177,7 @@ export function applyProject(data, hooks = {}) {
   State.patioLevel = patioLevel(data.patioLevel);
   State.vasoDance = data.vasoDance === true;
   State.relief = reliefConfig(data.relief);
+  restoreGenerators(State,data,true);
   const text = data.text;
   if (text && typeof text === 'object') {
     if (typeof text.content === 'string') State.textContent = text.content.slice(0, 80);

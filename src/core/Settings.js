@@ -1,5 +1,7 @@
 import { State, PALETTES, SCENE_PALETTES, houseFlag, patioLevel } from './State.js';
 import { reliefConfig } from '../config/relief.js';
+import { generatorState, restoreGenerators } from '../generative/Composition.js';
+import { profileKey } from '../config/graphics.js';
 import { QUANTIZE_BEATS } from './SceneScheduler.js';
 import { baseControls, sanitizeRoutes } from './Modulators.js';
 import { sanitizePlaylist } from './Playlist.js';
@@ -113,6 +115,8 @@ export function resetSettings() {
   State.patioLevel = 1;
   State.vasoDance = false;
   State.relief = reliefConfig();
+  restoreGenerators(State);
+  State.profile = 'balanced';
   State.textFont = DEFAULT_TEXT.font;
   State.textColorMode = DEFAULT_TEXT.colorMode;
   State.textColor = DEFAULT_TEXT.color;
@@ -127,7 +131,7 @@ export function resetSettings() {
 }
 
 export function saveSettings() {
-  if (State.isOutput || !storageAvailable()) return;
+  if (State.isOutput || State.diagnosticRun || !storageAvailable()) return;
   try {
     const data = {
       v: 1,
@@ -149,6 +153,7 @@ export function saveSettings() {
       looks: State.looks,
       vasoDance: State.vasoDance,
       relief: State.relief,
+      ...generatorState(State,false), profile: State.profile,
       houseFlag: State.houseFlag,
       patioLevel: State.patioLevel,
       text: {
@@ -239,6 +244,8 @@ export function loadSettings() {
 
     State.vasoDance = data.vasoDance === true;
     State.relief = reliefConfig(data.relief);
+    restoreGenerators(State,data);
+    State.profile = profileKey(data.profile);
 
     State.houseFlag = houseFlag(data.houseFlag);
     State.patioLevel = patioLevel(data.patioLevel);

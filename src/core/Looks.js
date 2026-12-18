@@ -3,6 +3,7 @@ import { baseControls } from './Modulators.js';
 import { PARAM_DEFS, FX_RACK, TRANSITION_BEATS } from '../config/settings.js';
 import { macros, liveState } from '../config/performance.js';
 import { reliefConfig, RELIEF_SLIDERS } from '../config/relief.js';
+import { configuration, byScene } from '../generative/Composition.js';
 
 const variations = [
   ['Prisma', 'hielo', 'Núcleo', 'Refracción', 'acid'],
@@ -38,6 +39,8 @@ function cleanLook(data, scene) {
   };
   for (const d of visual) look.params[d.key] = bound(data.params?.[d.key], d.min, d.max, d.def);
   for (const { key } of rack) look.fx[key] = bound(data.fx?.[key], 0, 1, 0);
+  const spec=byScene.get(scene);
+  if (spec && data[spec.id]) look[spec.id]=configuration(data[spec.id],spec);
   if (scene === 9) look.vasoDance = data.vasoDance === true;
   if (scene === 11) look.patioLevel = patioLevel(data.patioLevel);
   if (scene === 12) {
@@ -75,9 +78,10 @@ export function sanitizeLooks(data) {
 }
 
 export function captureLook(name) {
+  const spec=byScene.get(State.curScene);
   return cleanLook({ ...baseControls(), name, palette: State.paletteKey,
     macros: State.macros, relief: State.relief, vasoDance: State.vasoDance,
-    patioLevel: State.patioLevel }, State.curScene);
+    ...(spec && {[spec.id]:State[spec.id]}), patioLevel: State.patioLevel }, State.curScene);
 }
 
 // Los ajustes de base se interpolan antes de aplicar las rutas de modulación.
@@ -95,6 +99,8 @@ export class Looks {
     if ('vasoDance' in to) State.vasoDance = to.vasoDance;
     if ('patioLevel' in to) State.patioLevel = to.patioLevel;
     if (to.relief) State.relief.palette = to.relief.palette;
+    const spec=byScene.get(State.curScene);
+    if (spec && to[spec.id]) State[spec.id]=configuration(to[spec.id],spec);
     this.fade = { from, to, startColors, endColors, beats: TRANSITION_BEATS[State.transition] ?? 0, elapsed: 0 };
     this.update(0);
   }

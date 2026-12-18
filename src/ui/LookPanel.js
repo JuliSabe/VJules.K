@@ -99,6 +99,7 @@ export class LookPanel {
     if (!item) return;
     this.hud.modulators.restore(State);
     this.looks.start(item);
+    this.hud.syncGenerator();
     this.hud.syncSceneButtons();
     this.hud.syncAutoButtons();
     this.hud.syncPresetButtons();

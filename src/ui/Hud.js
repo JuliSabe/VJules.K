@@ -1,4 +1,8 @@
 import { State, PALETTES, PATIO_LEVELS } from '../core/State.js';
+import { waveSpec, generators, byScene } from '../generative/Composition.js';
+import { applyCommand } from '../generative/ShowControl.js';
+import { styles } from '../generative/styles.js';
+import { graphics } from '../config/graphics.js';
 import { LookPanel, looksHTML } from './LookPanel.js';
 import { SECTIONS } from '../audio/MusicStructure.js';
 import { RELIEF_SLIDERS, RELIEF_SOURCES, RELIEF_VARIANT_LABELS, reliefConfig } from '../config/relief.js';
@@ -330,6 +334,17 @@ export class Hud {
             <kbd>${'1234567890QWE'[i]}</kbd>${s.name.replace(/ GPU$/, '')}</button>`).join('')}
           <button id="btn-mix-auto" title="Transición a la escena siguiente"><kbd>X</kbd>Siguiente →</button>
         </div>
+        <details class="adv-group"><summary>Generación por escena</summary>
+          <label class="control-row">Editar sin lanzar
+            <select id="generator-id">${generators.map(s=>`<option value="${s.id}">${s.label}</option>`).join('')}</select>
+          </label>
+          ${Object.entries(waveSpec.parameters).map(([key,p])=>`
+            <label class="control-row"><span>${p.label}</span>${p.options ?
+              `<select data-gen="${key}">${p.options.map(k=>`<option value="${k}">${styles[k]?.label ?? 'Original'}</option>`).join('')}</select>` :
+              `<input type="number" data-gen="${key}" min="${p.min}" max="${p.max}" step="1">`}</label>`).join('')}
+          <button id="generator-reset">Reiniciar esta secuencia</button>
+          <div class="hint">La paleta automática combina los colores del show con los del estilo. Elegí una paleta manual para fijarla.</div>
+        </details>
         <details class="adv-group"><summary>MaradonaRelief · Luz y material</summary>
           <label class="control-row">Paleta
             <select data-relief="palette">
@@ -444,11 +459,17 @@ export class Hud {
         <button id="btn-audio-stop">Detener audio</button>
         <div class="hint">Micrófono: pausá la música para medir el ruido de sala. Línea / USB: elegí la placa o consola arriba; toma la señal directa sin calibración.</div>
         <div class="section-label">Rendimiento <span id="quality-meter"></span></div>
+        <label class="control-row">Perfil gráfico<select id="graphics-profile">
+          ${Object.entries(graphics).map(([k,p])=>`<option value="${k}">${p.label} · ${p.fps} FPS</option>`).join('')}
+        </select></label>
         <div class="mix-pair">
           ${this.selectHTML(qualityDef)}
           ${this.selectHTML(fpsDef)}
         </div>
         <button id="btn-autoq"></button>
+        <details class="adv-group" id="diagnostics"><summary>Diagnóstico de render</summary>
+          <div class="hint" id="render-stats" style="white-space:pre-line"></div>
+        </details>
         <details class="adv-group">
           <summary>Controlador MIDI</summary>
           <div class="btn-grid">
@@ -557,6 +578,26 @@ export class Hud {
     });
     document.getElementById('btn-blackout').addEventListener('click', () => this.setBlackout(!State.blackout));
     document.getElementById('btn-panic').addEventListener('click', () => this.panicReset());
+    this.generator=document.getElementById('generator-id');
+    this.generator.onchange=()=>this.syncGenerator();
+    this.genInputs = this.hud.querySelectorAll('[data-gen]');
+    for (const el of this.genInputs) el.onchange=()=>{
+      applyCommand(State,{id:this.generator.value,type:'configure',values:{
+        [el.dataset.gen]:el.tagName==='SELECT' ? el.value : el.valueAsNumber
+      }});
+      this.syncGenerator();
+      saveSettingsSoon();
+    };
+    document.getElementById('generator-reset').onclick=()=>applyCommand(State,{id:this.generator.value,type:'restart'});
+    document.getElementById('graphics-profile').onchange=e=>{
+      State.profile=e.target.value;
+      State.fpsCap=graphics[State.profile].fps;
+      State.quality=1;
+      this.engine.resetAdaptive();
+      this.syncFxControls();
+      this.markCustom();
+      saveSettingsSoon();
+    };
     document.getElementById('btn-autoq').addEventListener('click', () => {
       State.autoQuality = !State.autoQuality;
       this.engine.applyQuality();
@@ -1327,6 +1368,12 @@ export class Hud {
   }
 
   syncSceneButtons() {
+    if (this.generator && this.genScene!==State.curScene) {
+      this.genScene=State.curScene;
+      const spec=byScene.get(State.curScene);
+      if (spec) this.generator.value=spec.id;
+      this.syncGenerator();
+    }
     if (this.lookPanel && this.lookPanel.scene !== State.curScene) this.lookPanel.refresh();
     this.hud.querySelectorAll('[data-vaso]').forEach(btn => {
       const active = (btn.dataset.vaso === 'dance') === State.vasoDance;
@@ -1413,6 +1460,7 @@ export class Hud {
   }
 
   syncAll() {
+    this.syncGenerator();
     this.syncMusic();
     this.lookPanel?.refresh();
     this.syncRelief();
@@ -1574,8 +1622,17 @@ export class Hud {
     if (el) el.innerText = msg;
   }
 
+  syncGenerator() {
+    for (const el of this.genInputs) el.value=State[this.generator.value][el.dataset.gen];
+  }
+
   syncFxControls() {
+    document.getElementById('graphics-profile').value=State.profile;
     this.hud.querySelectorAll('select[data-kind="fx"]').forEach(el => {
+      if (el.dataset.key==='fpsCap') {
+        el.disabled=State.profile==='eco';
+        if (el.disabled) { el.value='30'; return; }
+      }
       el.value = String(State[el.dataset.key]);
     });
   }
@@ -1874,7 +1931,17 @@ export class Hud {
       if (el && el.textContent !== fps) el.textContent = fps;
     }
     const scale = output && fresh ? report.scale : State.renderScale;
-    const bloomOff = output && fresh ? report.bloomOff : this.engine.adaptive?.bloomOff;
+    const bloomOff = output && fresh ? report.bloomOff : this.engine.metrics.bloomOff;
+    if (document.getElementById('diagnostics').open && now-(this.diagAt || 0)>500) {
+      this.diagAt=now;
+      const m=output ? fresh && report : this.engine.metrics;
+      document.getElementById('render-stats').textContent=m ?
+        `${output?'Salida':'Local'} · ${m.width}×${m.height} · ${m.fps} FPS\n`+
+        `${m.ms} ms/cuadro · máx. ${m.worst} ms (última ventana)\n`+
+        `${m.calls} llamadas · ${m.triangles} triángulos · ${m.points} puntos\n`+
+        `${m.geometries} geometrías · ${m.textures} texturas · ${m.programs} programas\n`+
+        `${m.changes} cambios de calidad/tamaño · ${m.losses} pérdidas WebGL` : 'Esperando la salida…';
+    }
     const quality = State.autoQuality
       ? `AUTO ${Math.round(scale * State.quality * 100)}%${bloomOff ? ' · sin bloom' : ''}`
       : `MANUAL ${Math.round(State.quality * 100)}%`;

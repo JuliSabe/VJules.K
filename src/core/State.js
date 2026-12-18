@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { restoreGenerators } from '../generative/Composition.js';
 import { macros, liveState } from '../config/performance.js';
 import { defaultParams, defaultFxRack } from '../config/settings.js';
 import { DEFAULT_TEXT } from '../config/text.js';
@@ -39,6 +40,8 @@ export function houseFlag(value) {
 }
 
 export const State = {
+  profile: 'balanced',
+  shockAge: 10,
   macros: macros(),
   followMusic: false,
   musicAmount: .65,
@@ -152,3 +155,4 @@ export const State = {
     }
   }
 };
+restoreGenerators(State);

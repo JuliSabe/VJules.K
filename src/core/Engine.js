@@ -3,6 +3,8 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { State, SCENE_PALETTES } from './State.js';
+import { graphics, pixelRatio } from '../config/graphics.js';
+import { FrameMetrics } from './FrameMetrics.js';
 import { TRANSITION_BEATS, TRANSITION_MODES } from '../config/settings.js';
 import {
   FinalShader,
@@ -38,9 +40,11 @@ export class Engine {
 
     this.camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 1000);
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    this.renderer.info.autoReset = false;
+    this.metrics = new FrameMetrics();
+    this.renderer.setPixelRatio(pixelRatio(innerWidth,innerHeight,devicePixelRatio,State.quality,1,graphics[State.profile]));
     this.renderer.setSize(innerWidth, innerHeight);
     this.hasFrame = false;
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     container.appendChild(this.renderer.domElement);
 
     // Threshold en 0.68: solo las crestas y partículas brillantes disparan Bloom
@@ -98,30 +102,55 @@ export class Engine {
 
     // Evita reasignar render targets en cada evento de resize (arrastre de ventana).
     this._resizeTimer = null;
-    addEventListener('resize', () => {
+    this.onResize = () => {
       clearTimeout(this._resizeTimer);
       this._resizeTimer = setTimeout(() => this.applyQuality(), 120);
-    });
+    };
+    addEventListener('resize', this.onResize);
 
     // Si el contexto WebGL se pierde, permitimos que el navegador lo restaure.
     this.contextLost = false;
-    this.renderer.domElement.addEventListener('webglcontextlost', e => {
+    this.onLost = e => {
       e.preventDefault();
       this.contextLost = true;
-    });
-    this.renderer.domElement.addEventListener('webglcontextrestored', () => {
+      this.metrics.losses++;
+    };
+    this.onRestore = () => {
       this.contextLost = false;
+      this.renderer.info.autoReset = false;
       this._lastFrame = 0;
       this.feedbackPass.resetHistory();
       this.applyQuality();
-    });
+    };
+    this.renderer.domElement.addEventListener('webglcontextlost',this.onLost);
+    this.renderer.domElement.addEventListener('webglcontextrestored',this.onRestore);
+  }
+
+  dispose() {
+    if (this.disposed) return;
+    this.disposed = true;
+    clearTimeout(this._resizeTimer);
+    removeEventListener('resize',this.onResize);
+    this.renderer.domElement.removeEventListener('webglcontextlost',this.onLost);
+    this.renderer.domElement.removeEventListener('webglcontextrestored',this.onRestore);
+    for (const scene of this.scenes) if (scene._inited) scene.dispose();
+    for (const pass of this.composer.passes) pass.dispose();
+    // Three r187 omite este material en UnrealBloomPass.dispose().
+    this.bloomPass.materialHighPassFilter?.dispose();
+    this.composer.dispose();
+    this.rtA.dispose();
+    this.rtB.dispose();
+    this.renderer.dispose();
+    this.renderer.domElement.remove();
   }
 
   ensureScene(index) {
     const scene = this.scenes[index];
     if (!scene) return null;
     if (!scene._inited) {
+      scene.setProfile(graphics[State.profile]);
       scene.init();
+      scene.registerClouds();
       scene._inited = true;
     }
     return scene;
@@ -140,9 +169,13 @@ export class Engine {
       : cb => setTimeout(cb, 250);
 
     const step = () => {
+      if (this.disposed) return;
       const index = pending.shift();
       if (index === undefined) return;
-      this.ensureScene(index);
+      const scene = this.ensureScene(index);
+      if (scene.generative && !this.contextLost && this.renderer.extensions.has('KHR_parallel_shader_compile')) {
+        this.renderer.compileAsync(this.sceneNodes[index],this.camera).catch(console.warn);
+      }
       if (pending.length) idle(step);
     };
     idle(step);
@@ -272,12 +305,9 @@ export class Engine {
     }
     State.renderScale = this.adaptive.scale;
     const scale = State.autoQuality ? this.adaptive.scale : 1;
-    let pr = Math.min(devicePixelRatio, 2) * State.quality * scale;
-    // Tope de píxeles efectivos: evita renderizar 4K con DPR 2 (~8K real).
-    const maxPixels = 2560 * 1440;
-    const pixels = innerWidth * innerHeight * pr * pr;
-    if (pixels > maxPixels) pr *= Math.sqrt(maxPixels / pixels);
-    pr = Math.min(2, Math.max(0.35, pr));
+    const profile = graphics[State.profile];
+    const pr = pixelRatio(innerWidth,innerHeight,devicePixelRatio,State.quality,scale,profile);
+    for (const scene of this.scenes) if (scene._inited) scene.setProfile(profile);
     this.renderer.setPixelRatio(pr);
     if (this.composer.setPixelRatio) this.composer.setPixelRatio(pr);
     this.renderer.setSize(innerWidth, innerHeight);
@@ -291,7 +321,8 @@ export class Engine {
     this.rtB.setSize(w, h);
     this.pixelatePass.uniforms.uRes.value.set(w, h);
 
-    const bloomAllowed = !(State.autoQuality && this.adaptive.bloomOff);
+    const bloomAllowed = profile.bloom && !(State.autoQuality && this.adaptive.bloomOff);
+    this.metrics.quality(w,h,State.profile,scale,!bloomAllowed);
     if (this.bloomPass) this.bloomPass.enabled = bloomAllowed;
   }
 
@@ -314,14 +345,14 @@ export class Engine {
     a.timer = 0;
     if (!State.autoQuality) return;
 
-    const target = 1000 / (State.fpsCap || 60);
+    const target = 1000 / (State.profile==='eco' ? 30 : State.fpsCap || 60);
     let changed = false;
     if (avg > target * 1.25) {
       a.fastStreak = 0;
       if (a.scale > 0.6) {
         a.scale = Math.max(0.6, Math.round((a.scale - 0.1) * 10) / 10);
         changed = true;
-      } else if (!a.bloomOff && avg > target * 1.35) {
+      } else if (graphics[State.profile].bloom && !a.bloomOff && avg > target * 1.35) {
         a.bloomOff = true;
         changed = true;
       }
@@ -367,20 +398,12 @@ export class Engine {
   updateRack(time) {
     const { chaos, air, energy } = State.visualMacros;
     const { impact, burst } = State.live;
-    const fx = {
-      ...State.fx,
-      feedback: Math.min(1, State.fx.feedback + air * .48 + burst * .25),
-      kaleido: Math.min(1, State.fx.kaleido + chaos * .65),
-      zoomBlur: Math.min(1, State.fx.zoomBlur + energy * .12 + impact * .45 + burst * .72)
-    };
-    const on = {
-      feedback: fx.feedback > 0.01,
-      kaleido: fx.kaleido > 0.01,
-      mirror: fx.mirror > 0.01,
-      pixelate: fx.pixelate > 0.01,
-      zoomBlur: fx.zoomBlur > 0.01,
-      strobe: fx.strobe > 0.01
-    };
+    const fx = Object.assign(this._rack ??= {},State.fx);
+    fx.feedback = Math.min(1, State.fx.feedback + air * .48 + burst * .25);
+    fx.kaleido = Math.min(1, State.fx.kaleido + chaos * .65);
+    fx.zoomBlur = Math.min(1, State.fx.zoomBlur + energy * .12 + impact * .45 + burst * .72);
+    const on = this._enabled ??= {};
+    for (const key in fx) on[key] = fx[key] > .01;
 
     if (!on.feedback && this._feedbackWasOn) this.feedbackPass.resetHistory();
     this._feedbackWasOn = on.feedback;
@@ -426,7 +449,7 @@ export class Engine {
   }
 
   render(dt, time, analyzer) {
-    if (this.contextLost || (State.live.frozen && this.hasFrame)) return;
+    if (this.disposed || this.contextLost || (State.live.frozen && this.hasFrame)) return;
     const active = this.scenes[State.sceneA];
     if (!active) return;
 
@@ -442,21 +465,40 @@ export class Engine {
         if (a.timer >= 2000) this.updateAdaptive();
       }
     }
+    this.metrics?.tick(nowMs);
     this._lastFrame = nowMs;
+    this.renderer.info?.reset();
 
     const pixelRatio = this.renderer.getPixelRatio();
-    const ctx = { dt, time, analyzer, state: State, pixelRatio, aspect: this.camera.aspect };
-    active.update(ctx);
+    const ctx = this._ctx ??= {state:State};
+    ctx.dt=dt;
+    ctx.time=time;
+    ctx.analyzer=analyzer;
+    ctx.pixelRatio=pixelRatio;
+    ctx.aspect=this.camera.aspect;
     const bIdx = State.sceneB;
     const sceneB = bIdx >= 0 && bIdx !== State.sceneA ? this.scenes[bIdx] : null;
-    if (sceneB) sceneB.update(ctx);
-    analyzer.trig = false;
 
     // Mantener ambas simulaciones al día, pero evitar dibujar el canal
     // invisible. Aditivo y Screen siguen usando A incluso con el fader a 1.
     const useB = !!sceneB && State.crossfade > 0;
     const onlyB = useB && State.crossfade === 1 &&
       (State.transitionMode === 'fade' || State.transitionMode === 'wipe');
+    const profile = graphics[State.profile];
+    const mixing = useB && !onlyB;
+    ctx.cheap = !profile.bloom;
+    // Reducir el trabajo progresivamente, evitando saltos de densidad al
+    // entrar y salir de un fundido o al tocar el fader manual.
+    const twoChannels = mixing ? Math.min(1,4*State.crossfade,
+      State.transitionMode==='fade' || State.transitionMode==='wipe' ? 4*(1-State.crossfade) : 1) : 0;
+    const fraction = profile.points * (1-twoChannels*(1-profile.mix)) * (this.adaptive.scale ?? 1);
+    active.budget?.(fraction);
+    active.update(ctx);
+    if (sceneB) {
+      sceneB.budget?.(fraction);
+      sceneB.update(ctx);
+    }
+    analyzer.trig = false;
     if (!onlyB) this.renderScene(State.sceneA, this.rtA, analyzer);
     if (useB) this.renderScene(bIdx, this.rtB, analyzer);
 
@@ -474,9 +516,14 @@ export class Engine {
     const bloom = Math.min(3, State.bloomBase + drama * .48 + air * .36 + impact * .6 + burst * .85);
     this.bloomPass.strength = bloom + THREE.MathUtils.lerp(
       active.bloomPulse ?? pulse, sceneB?.bloomPulse ?? pulse, blend);
-    this.bloomPass.enabled = !(State.autoQuality && this.adaptive.bloomOff);
+    this.bloomPass.enabled = profile.bloom && !(State.autoQuality && this.adaptive.bloomOff);
 
     this.updateRack(time);
+    if (mixing && !profile.bloom) {
+      this.zoomBlurPass.enabled = false;
+      this.feedbackPass.enabled = false;
+      this.feedbackPass.resetHistory();
+    }
     this.strobePass.uniforms.uAmt.value *= THREE.MathUtils.lerp(
       active.strobe ?? 1, sceneB?.strobe ?? 1, blend);
 
@@ -487,6 +534,7 @@ export class Engine {
     this.finalPass.uniforms.uT.value = time;
 
     this.composer.render();
+    this.metrics?.record(this.renderer.info);
     this.hasFrame = true;
   }
 }

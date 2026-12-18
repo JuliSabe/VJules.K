@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { BaseScene } from './BaseScene.js';
+import { GenerativeScene } from './GenerativeScene.js';
+import { crystalSpec } from '../generative/Composition.js';
 import { neonGLSL, neonUniforms, updateNeon } from '../shaders/neon.js';
 
 // Las filas alternadas producen facetas triangulares, con una cintura muy fina.
@@ -116,9 +117,11 @@ const mandala = /* glsl */ `
   }
 `;
 
-export class CoreCrystalGPU extends BaseScene {
+export class CoreCrystalGPU extends GenerativeScene {
   constructor() {
-    super('Core Crystal GPU');
+    // Esfera, espiral, alas y planos orbitales. El loto es la base.
+    super(crystalSpec,
+      [[0,0,0],[0,6,2],[6,1,-2],[-5,-2,3]]);
     this.u = neonUniforms();
     this.dummy = new THREE.Object3D();
   }
@@ -176,20 +179,26 @@ export class CoreCrystalGPU extends BaseScene {
     const { time } = ctx;
     const { bass, mid, air, hit, rise } = this.u;
     this.camBase.set(1.8 * Math.sin(time*.22), 1.4 * Math.cos(time*.31), 23 + 1.4*Math.cos(time*.25));
+    this.compose(ctx.state,this.u);
+    const {x:sphere,y:spiral,z:wings,w:orbits}=this.form;
     this.core.rotation.set(.24*Math.sin(time*.46), time*.44, .21*Math.cos(time*.37));
     const radius = 3.16 + bass.value*.43 + hit.value*.33;
     this.core.scale.set(radius, radius*1.42, radius);
-    const bands = [bass.value, mid.value, air.value];
     for (let i = 0; i < 48; i++) {
       const row = Math.floor(i / 16);
-      const a = i*Math.PI/8 + time*(row === 1 ? -.11 : .085) + row*.24;
+      const band = row===0 ? bass.value : row===1 ? mid.value : air.value;
+      const a = i*Math.PI/8 + time*(row === 1 ? -.11 : .085) + row*.24 + spiral*(i%16)*.14;
       const wave = Math.cos(a*4 + time*.8 + row);
-      const r = 6.3 + row*3.13 + wave*.68 + bands[row]*.76 + rise.value*1.5;
+      const base = 6.3 + row*3.13 + wave*.68 + band*.76 + rise.value*1.5;
+      const r = base+sphere*(10-base)+spiral*((i%16)-7.5)*.4+wings*3*Math.cos(2*a);
+      const tilt = orbits*(row-1)*1.1+sphere*(time*.17+row*1.05);
+      const x=Math.cos(a)*r, y=Math.sin(a)*r;
       const petal = this.dummy;
-      petal.position.set(Math.cos(a)*r, Math.sin(a)*r, -2.1-row*.88+wave*2.2);
-      petal.rotation.set(.34*wave, time*.68+a, a-Math.PI/2+.32*Math.sin(time*.43+row), 'ZXY');
+      const z=(-2.1-row*.88+wave*2.2)*(1-sphere)+spiral*((i%16)-7.5)*.8;
+      petal.position.set(x, y*Math.cos(tilt)*(1-.36*wings), z+y*Math.sin(tilt)+wings*Math.abs(x)*.48);
+      petal.rotation.set(.34*wave+tilt, time*.68+a, a-Math.PI/2+.32*Math.sin(time*.43+row)+spiral*.85, 'ZXY');
       const w = .66 + row*.12;
-      petal.scale.set(w, 2.07+row*.56+bands[row]*.64, w);
+      petal.scale.set(w, (2.07+row*.56+band*.64)*(1-.47*sphere+.32*wings), w);
       petal.updateMatrix();
       this.lotus.setMatrixAt(i, petal.matrix);
     }

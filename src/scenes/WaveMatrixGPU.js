@@ -1,10 +1,12 @@
 import * as THREE from 'three';
-import { BaseScene } from './BaseScene.js';
+import { GenerativeScene } from './GenerativeScene.js';
 import { GLSL_NOISE_3D } from '../shaders/common.glsl.js';
+import { waveSpec } from '../generative/Composition.js';
+import { additiveLayer, applyField, fieldUniforms, fieldVertex, particleGrid, plane } from '../generative/Field.js';
 
-export class WaveMatrixGPU extends BaseScene {
+export class WaveMatrixGPU extends GenerativeScene {
   constructor() {
-    super('Wave Matrix GPU');
+    super(waveSpec);
     this.camBase.set(0, 15, 32);
     this.camLook.set(0, -1, -4);
     this.shockR = 99;
@@ -13,30 +15,16 @@ export class WaveMatrixGPU extends BaseScene {
 
   init() {
     // 1. Malla topográfica de energía debajo de las partículas
-    const gridGeo = new THREE.PlaneGeometry(110, 110, 160, 160).rotateX(-Math.PI / 2);
+    const gridGeo = plane(this.segments ?? 160);
+    this.field = fieldUniforms();
     this.gridMat = new THREE.ShaderMaterial({
-      uniforms: {
-        uTime: { value: 0 },
-        uSub: { value: 0 },
-        uBass: { value: 0 },
-        uMid: { value: 0 },
-        uAir: { value: 0 },
-        uTension: { value: 0 },
-        uTurb: { value: 1 },
-        uShockR: { value: 99 },
-        uShockAmp: { value: 0 },
-        uC0: { value: new THREE.Color() },
-        uC1: { value: new THREE.Color() },
-        uC2: { value: new THREE.Color() },
-        uC3: { value: new THREE.Color() }
-      },
-      transparent: true,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
+      uniforms: this.field,
+      ...additiveLayer,
       vertexShader: /* glsl */ `
         uniform float uTime, uSub, uBass, uMid, uAir, uTension, uTurb, uShockR, uShockAmp;
         varying vec2 vXZ;
         varying float vHeight, vRing, vDist;
+        ${fieldVertex}
         ${GLSL_NOISE_3D}
 
         void main() {
@@ -45,7 +33,7 @@ export class WaveMatrixGPU extends BaseScene {
 
           float wave = sin(d * 0.26 - uTime * 2.8) * (1.2 + uSub * 3.8 + uBass * 2.0);
           float crossWave = cos(p.x * 0.18 + uTime * 1.6) * sin(p.z * 0.18 - uTime * 1.4) * (0.8 + uMid * 2.4);
-          float ring = exp(-pow((d - uShockR) * 0.2, 2.0)) * 6.5 * uShockAmp;
+          float ring = exp(-pow(abs(d - uShockR) * 0.2, 2.0)) * 6.5 * uShockAmp;
           float detail = snoise3(vec3(p.xz * 0.08, uTime * 0.35)) * (0.6 + (uAir * 1.8 + uTension * 3.0) * uTurb);
 
           p.y += wave + crossWave + ring + detail;
@@ -54,11 +42,11 @@ export class WaveMatrixGPU extends BaseScene {
           vRing = clamp(ring * 0.22, 0.0, 1.0);
           vDist = d;
 
-          gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(morph(p), 1.0);
         }
       `,
       fragmentShader: /* glsl */ `
-        uniform vec3 uC0, uC1, uC2, uC3;
+        uniform vec3 uC1, uC2, uC3;
         uniform float uBass;
         varying vec2 vXZ;
         varying float vHeight, vRing, vDist;
@@ -81,58 +69,25 @@ export class WaveMatrixGPU extends BaseScene {
       `
     });
 
-    const gridMesh = new THREE.Mesh(gridGeo, this.gridMat);
+    this.grid = new THREE.Mesh(gridGeo, this.gridMat);
 
     // 2. 65.536 partículas luminosas flotando sobre la matriz
-    const GRID = 256;
-    const COUNT = GRID * GRID;
-    const pos = new Float32Array(COUNT * 3);
-    const seed = new Float32Array(COUNT * 3);
-
-    let k = 0;
-    for (let x = 0; x < GRID; x++) {
-      for (let z = 0; z < GRID; z++) {
-        const nx = (x / (GRID - 1) - 0.5) * 96;
-        const nz = (z / (GRID - 1) - 0.5) * 96;
-        pos[k] = nx;
-        pos[k + 1] = 0.2;
-        pos[k + 2] = nz;
-
-        seed[k] = Math.random();
-        seed[k + 1] = Math.random();
-        seed[k + 2] = Math.hypot(nx, nz) / 68;
-        k += 3;
-      }
-    }
-
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    geo.setAttribute('aSeed', new THREE.BufferAttribute(seed, 3));
+    const geo = particleGrid(256,96,1986);
 
     this.mat = new THREE.ShaderMaterial({
       uniforms: {
-        uTime: { value: 0 },
-        uSub: { value: 0 },
-        uBass: { value: 0 },
-        uMid: { value: 0 },
-        uAir: { value: 0 },
+        ...this.field,
+        uCheap: { value: false },
         uKick: { value: 0 },
-        uTension: { value: 0 },
-        uTurb: { value: 1 },
         uSize: { value: 1 },
-        uPixelRatio: { value: 1 },
-        uShockR: { value: 99 },
-        uShockAmp: { value: 0 },
-        uC1: { value: new THREE.Color() },
-        uC2: { value: new THREE.Color() },
-        uC3: { value: new THREE.Color() }
+        uPixelRatio: { value: 1 }
       },
-      transparent: true,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
+      ...additiveLayer,
       vertexShader: /* glsl */ `
         attribute vec3 aSeed;
+        uniform bool uCheap;
         uniform float uTime, uSub, uBass, uMid, uAir, uKick, uTension, uTurb, uSize, uPixelRatio, uShockR, uShockAmp;
+        ${fieldVertex}
         varying float vMix, vAlpha, vShock;
         ${GLSL_NOISE_3D}
 
@@ -142,13 +97,14 @@ export class WaveMatrixGPU extends BaseScene {
 
           float wave = sin(d * 0.26 - uTime * 2.8) * (1.2 + uSub * 3.8 + uBass * 2.0);
           float crossWave = cos(p.x * 0.18 + uTime * 1.6) * sin(p.z * 0.18 - uTime * 1.4) * (0.8 + uMid * 2.4);
-          float ring = exp(-pow((d - uShockR) * 0.2, 2.0)) * 7.5 * uShockAmp;
+          float ring = exp(-pow(abs(d - uShockR) * 0.2, 2.0)) * 7.5 * uShockAmp;
 
-          vec3 flow = curlNoise(vec3(p.xz * 0.055, uTime * 0.28)) * (0.8 + (uMid * 2.2 + uTension * 4.5) * uTurb);
+          vec3 flow = uCheap ? sin(p.zxy*.14+uTime*.6) : curlNoise(vec3(p.xz * 0.055, uTime * 0.28));
+          flow *= (0.8 + (uMid * 2.2 + uTension * 4.5) * uTurb);
           p += flow * (0.35 + aSeed.x * 0.75);
           p.y += wave + crossWave + ring + abs(sin(p.x * 0.35 + uTime * 3.5)) * uAir * 2.2;
 
-          vec4 mv = modelViewMatrix * vec4(p, 1.0);
+          vec4 mv = modelViewMatrix * vec4(morph(p), 1.0);
           float radialFade = 1.0 - smoothstep(28.0, 50.0, d);
 
           // Tamaño calibrado en píxeles reales para que nunca colapse a sub-píxel
@@ -168,7 +124,7 @@ export class WaveMatrixGPU extends BaseScene {
         void main() {
           float r = length(gl_PointCoord - 0.5);
           if (r > 0.5) discard;
-          float glow = pow(smoothstep(0.5, 0.0, r), 1.5);
+          float glow = pow(1.-smoothstep(0., 0.5, r), 1.5);
 
           vec3 col = mix(uC1, uC2, vMix);
           col = mix(col, uC3, clamp(vShock + (1.0 - r * 2.0) * 0.4, 0.0, 1.0));
@@ -178,16 +134,23 @@ export class WaveMatrixGPU extends BaseScene {
     });
 
     this.points = new THREE.Points(geo, this.mat);
-    this.group.add(gridMesh, this.points);
+    this.group.add(this.grid, this.points);
   }
 
-  update({ dt, time, analyzer, state, pixelRatio = 1 }) {
-    if (analyzer.trig) {
-      this.shockR = 0;
-      this.shockAmp = 1;
+  setProfile(profile) {
+    this.segments = profile.segments;
+    if (this.grid && this.grid.geometry.parameters.widthSegments !== this.segments) {
+      this.grid.geometry.dispose();
+      this.grid.geometry = plane(this.segments);
     }
-    this.shockR += dt * 34;
-    this.shockAmp *= Math.exp(-dt * 2.2);
+  }
+
+  update({ time, analyzer, state, pixelRatio = 1, cheap = false }) {
+    const seq = this.compose(state,this.field);
+    applyField(this.field,this.camBase,seq);
+    this.mat.uniforms.uCheap.value = cheap;
+    this.shockR = state.shockAge*34;
+    this.shockAmp = Math.exp(-state.shockAge*2.2);
 
     const { bands, kick, tension } = analyzer;
     const sens = state.params.sensitivity;
@@ -202,28 +165,11 @@ export class WaveMatrixGPU extends BaseScene {
     gu.uTurb.value = state.params.turb;
     gu.uShockR.value = this.shockR;
     gu.uShockAmp.value = this.shockAmp;
-    gu.uC0.value.copy(state.colors[0]);
-    gu.uC1.value.copy(state.colors[1]);
-    gu.uC2.value.copy(state.colors[2]);
-    gu.uC3.value.copy(state.colors[3]);
 
     const u = this.mat.uniforms;
-    u.uTime.value = time;
-    u.uSub.value = bands.sub * sens;
-    u.uBass.value = bands.bass * sens;
-    u.uMid.value = bands.mid * sens;
-    u.uAir.value = bands.air * sens;
     u.uKick.value = kick * state.params.punch;
-    u.uTension.value = tension;
-    u.uTurb.value = state.params.turb;
-    u.uSize.value = state.params.psize;
+    u.uSize.value = state.params.psize * (cheap ? 1.32 : 1);
     u.uPixelRatio.value = pixelRatio;
-    u.uShockR.value = this.shockR;
-    u.uShockAmp.value = this.shockAmp;
-
-    u.uC1.value.copy(state.colors[1]);
-    u.uC2.value.copy(state.colors[2]);
-    u.uC3.value.copy(state.colors[3]);
 
     this.group.rotation.y = time * 0.05;
   }
