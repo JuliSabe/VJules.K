@@ -82,6 +82,10 @@ export function startSoak(engine, state, options, director) {
       }
       sampleAt=now+windowMs;
       const sample={...stats,elapsed:report.elapsed,scene:drawn};
+      const music=director?.analyzer?.music;
+      if (music) sample.audio={...music.stats,status:music.status,tempo:music.bpm,
+        confidence:music.confidence.tempo,phaseConfidence:music.confidence.phase,
+        section:music.section,sectionConfidence:music.confidence.section};
       if (options.director) {
         Object.assign(sample,{phase:director.phase,section:director.music.section,
           intensity:director.intensity,pressure:director.pressure,reason:director.reason});

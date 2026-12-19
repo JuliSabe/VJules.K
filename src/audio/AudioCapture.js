@@ -52,29 +52,28 @@ export class AudioCapture {
 
     this.releaseSource();
     this.keepAlive = stream;
-    this.audioCtx = this.audioCtx || new (window.AudioContext || window.webkitAudioContext)();
-    await this.audioCtx.resume();
+    try {
+      if (!this.audioCtx || this.audioCtx.state==='closed')
+        this.audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      await this.audioCtx.resume();
+      if (this.keepAlive!==stream) return;
 
-    this.srcNode = this.audioCtx.createMediaStreamSource(new MediaStream(tracks));
-    this.analyser = this.audioCtx.createAnalyser();
-    this.analyser.fftSize = 4096;
-    if (mode === 'input') {
-      // Reservar margen para distinguir los golpes de la música sostenida.
-      this.analyser.minDecibels = -100;
-      this.analyser.maxDecibels = -20;
+      this.srcNode = this.audioCtx.createMediaStreamSource(new MediaStream(tracks));
+      this.analyser = this.audioCtx.createAnalyser();
+      this.analyser.fftSize = 4096;
+      this.analyser.minDecibels = mode==='input'?-100:-96;
+      this.analyser.maxDecibels = mode==='input'?-20:-16;
       this.analyser.smoothingTimeConstant = 0.35;
-    } else {
-      this.analyser.minDecibels = -96;
-      this.analyser.maxDecibels = -16;
-      this.analyser.smoothingTimeConstant = 0.35;
+      this.srcNode.connect(this.analyser);
+      this.freqData = new Uint8Array(this.analyser.frequencyBinCount);
+      this.timeData = new Float32Array(this.analyser.fftSize);
+    } catch (error) {
+      if (this.keepAlive===stream) {
+        this.releaseSource();
+        this.interrupted=true;
+      }
+      throw error;
     }
-
-    this.srcNode.connect(this.analyser);
-    this.freqData = new Uint8Array(this.analyser.frequencyBinCount);
-    // El RMS del mic necesita precisión incluso por debajo de -48 dBFS.
-    this.timeData = mode === 'input'
-      ? new Float32Array(this.analyser.fftSize)
-      : new Uint8Array(this.analyser.fftSize);
     this.mode = mode;
     this.sourceId += 1;
     this.ready = true;

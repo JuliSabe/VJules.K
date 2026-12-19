@@ -1,6 +1,8 @@
 // Seguimiento de tempo y fase de beat para VJules.K.
 // - En modo demo (sin captura de audio) sigue el mismo reloj de 124 BPM del analizador.
-// - Con audio activo estima el BPM a partir de los intervalos entre kicks.
+// - Con audio activo compara rejillas de ataques de distintas bandas.
+import { Rhythm } from './Rhythm.js';
+import { Periodicity } from './Periodicity.js';
 // - Tap tempo y reloj MIDI (24 ppqn) fijan un BPM manual temporal.
 
 export const DEMO_BPM = 124;
@@ -9,6 +11,8 @@ export const MAX_BPM = 200;
 const BEATS_PER_BAR = 4;
 
 export class TempoTracker {
+  rhythm=new Rhythm();
+  periodicity=new Periodicity();
   constructor({ bpm = DEMO_BPM, now = () => performance.now() / 1000 } = {}) {
     this.now = now;
     this.baseBpm = bpm;
@@ -30,8 +34,9 @@ export class TempoTracker {
     this.phase = 0;
     this.barPhase = 0;
     this.prevKick = 0;
-    this.kickEst = [];
-    this.lastKickAt = -Infinity;
+    this.rhythm.reset();
+    this.periodicity.reset();
+    this.pendingTempo=this.pendingTime=0;
     this.taps = [];
     this.lastTapAt = -Infinity;
   }
@@ -57,11 +62,16 @@ export class TempoTracker {
       this.locked = false;
     }
 
+    const r=this.rhythm, f=analyzer?.features;
+    r.beat=r.offbeat=r.bar=r.phrase=false;
+    r.next=null;
     const kick = analyzer?.kick || 0;
     const kickTrig = kick > 0.5 && this.prevKick <= 0.5;
     this.prevKick = kick;
 
     if (this.manualBpm != null) {
+      if(r.n) r.reset();
+      if(this.periodicity.length) this.periodicity.reset();
       this.bpm = this.manualBpm;
       this.source = this.manualSource;
       this._advance(dt);
@@ -76,53 +86,65 @@ export class TempoTracker {
       this.detectedBpm = this.baseBpm;
       this.confidence = 0;
       this.locked = false;
-      this.kickEst.length = 0;
-      this.lastKickAt = -Infinity;
+      if (r.n) r.reset();
+      if(this.periodicity.length) this.periodicity.reset();
       this.beats = now * (this.bpm / 60);
       this._sync();
       return this;
     }
 
-    if (kickTrig) {
-      const interval = now - this.lastKickAt;
-      this.lastKickAt = now;
-      if (interval > 0.25 && interval < 1.25) {
-        let est = 60 / interval;
-        while (est < 70) est *= 2;
-        while (est > 180) est /= 2;
-        this.kickEst.push(est);
-        if (this.kickEst.length > 8) this.kickEst.shift();
-        if (this.kickEst.length >= 2) {
-          const sorted = this.kickEst.slice().sort((a, b) => a - b);
-          const median = (sorted[(sorted.length - 1) >> 1] + sorted[sorted.length >> 1]) / 2;
-          const diff = Math.abs(median - this.detectedBpm);
-          if (this.kickEst.length >= 3) {
-            if (diff < Math.max(4, median * 0.08)) {
-              this.confidence = Math.min(1, this.confidence + 0.16);
-            } else {
-              this.confidence = Math.max(0, this.confidence - 0.14);
-            }
-          }
-          this.detectedBpm += (median - this.detectedBpm) * 0.18;
-        }
-      }
+    const invalid=f && (f.quality<.25 || f.status==='interrupted');
+    if(this.calibration!==analyzer?.calibrationId
+      || (invalid && (f.quiet>.85 || f.status==='interrupted' || f.status==='calibrating'))) {
+      r.reset();
+      this.periodicity.reset();
+      this.calibration=analyzer?.calibrationId;
     }
-
-    if (this.confidence >= 0.5) {
-      this.locked = true;
-      this.bpm = this.detectedBpm;
-      if (kickTrig) {
-        // Corregir la fase sólo si el golpe cae cerca de un tiempo (no en contratiempos).
-        const p = this.beats - Math.floor(this.beats);
-        if (p < 0.25) this.beats = Math.floor(this.beats);
-        else if (p > 0.75) this.beats = Math.ceil(this.beats);
-        this._sync();
-      } else {
-        this._advance(dt);
-      }
-    } else {
-      this.locked = false;
-      this._advance(dt);
+    if(r.n && now-r.times[r.n-1]>2.5) r.reset();
+    const attack=f?f.onset:(kickTrig?1:0);
+    if(f?.pulseStrength!=null) this.periodicity.sample(now,f.pulseStrength);
+    if(!invalid && attack>.45) r.push(now,attack,f?f.kick:kick);
+    const age=r.n?now-r.times[r.n-1]:Infinity;
+    const p=this.periodicity;
+    const fit=r.confidence*Math.exp(-Math.max(0,age-1.2)*2);
+    const periodic=Math.min(.94,p.strength*2.35)*Math.min(1,p.streak/4);
+    const agrees=Math.abs(p.bpm-r.bpm)<3;
+    const conflict=!agrees && p.strength>.12 && r.regularity<.78;
+    const continuity=Math.abs(p.bpm-this.bpm)<3 && p.streak>=5;
+    const useCurve=periodic>.5 && (periodic>fit || conflict && continuity)
+      && (!conflict || fit<.6 || continuity);
+    const candidate=useCurve?p.bpm:r.bpm;
+    const evidence=useCurve?periodic:conflict?fit*.55:fit;
+    this.confidence=invalid?0:evidence;
+    // Un salto grande necesita evidencia sostenida. Mientras se resuelve,
+    // el transporte sigue corriendo y no se anuncian eventos confirmados.
+    if(Math.abs(candidate-this.bpm)>5 && this.confidence>=.62) {
+      if(Math.abs(candidate-this.pendingTempo)>2) this.pendingTime=0;
+      this.pendingTempo=candidate;
+      this.pendingTime+=dt;
+      if(this.pendingTime<1.1) this.confidence=.4;
+    } else this.pendingTime=0;
+    const wasLocked=this.locked;
+    this.locked=this.confidence>=(wasLocked ? .52 : .63);
+    if(candidate) this.detectedBpm=candidate;
+    if(this.locked) this.bpm+=(candidate-this.bpm)*(wasLocked && Math.abs(candidate-this.bpm)<5?1-Math.exp(-dt/.35):1);
+    this._advance(dt);
+    r.phaseConfidence=0;
+    if(!this.locked) return this;
+    const curvePhase=useCurve && (!agrees || fit<.5);
+    const pos=(now-(curvePhase?p.anchor:r.anchor))*candidate/60;
+    const error=pos-this.beats-Math.round(pos-this.beats);
+    // El transporte de la playlist nunca retrocede por una corrección de fase.
+    this.beats+=Math.max(-dt*this.bpm/60,error*Math.min(.3,dt*9));
+    this._sync();
+    r.phaseConfidence=this.confidence*(1-Math.min(1,Math.abs(error)*2))*(curvePhase?p.contrast:1);
+    if(r.phaseConfidence>=.62) r.next=now+(1-this.phase)*60/this.bpm;
+    if(attack>.45) {
+      const offset=Math.abs(pos-Math.round(pos));
+      r.beat=offset<.14 && r.phaseConfidence>=.6;
+      r.offbeat=offset>.36 && r.phaseConfidence>=.6;
+      r.syncopation+=.12*((offset>.2?1:0)-r.syncopation);
+      if(r.beat) r.pattern(r.weights[r.n-1],Math.round(this.beats));
     }
     return this;
   }
@@ -182,8 +204,8 @@ export class TempoTracker {
     this.confidence = 0;
     this.locked = false;
     this.detectedBpm = this.bpm;
-    this.kickEst.length = 0;
-    this.lastKickAt = -Infinity;
+    this.rhythm.reset();
+    this.periodicity.reset();
     this.source = 'auto';
   }
 }

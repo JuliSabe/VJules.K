@@ -12,11 +12,11 @@ export function advanceTimeline(d,dt) {
   const progress=Math.min(1,d.elapsed/(3600*p.hours));
   const arc=.68+.32*Math.sin(progress*Math.PI);
   const energy=.48+p.response*(m.energy*1.12+m.level*.52-.31);
-  const accent=m.section==='drop' ? .36 : m.section==='build' ? .18 : 0;
+  const accent=m.section==='drop' ? .36 : m.section==='climax' ? .24 : m.section==='build' ? .18 : 0;
   const goal=(d.reduced ? .45 : 1)*p.intensity*(calm ? .16 : Math.min(1,arc*energy+accent));
   d.intensity=Math.min(p.intensity,d.intensity+(goal-d.intensity)*(1-Math.exp(-dt/(calm?1.3:3))));
   d.phase=s.mixAnimating?'Transición':d.ambient?'Ambiental':calm?'Resolución':
-    d.age<8?'Introducción':m.section==='drop'?'Clímax':m.section==='build'?'Expansión':
+    d.age<8?'Introducción':m.section==='drop'||m.section==='climax'?'Clímax':m.section==='build'?'Expansión':
     seq?.mix>0 && d.observed?.style!=='original'?'Mutación':'Desarrollo';
   if (m.bar) d.barRate=.9+.22*d.rand();
   d.rate+=((calm ? .28 : d.barRate*(.65+d.intensity))*p.speed-d.rate)*Math.min(1,dt*.6);
@@ -31,7 +31,7 @@ export function advanceTimeline(d,dt) {
   d.timer+=dt;
   d.age+=dt;
   if (s.mixAnimating || d.blocked('look')) return;
-  const due=d.timer>=interval && (m.phrase || (m.confidence<.45 && d.timer>=interval*1.15)
+  const due=d.timer>=interval && (m.phrase || (m.bar && d.timer>interval+4) || (m.confidence<.45 && d.timer>=interval*1.15)
     || d.timer>interval+12);
   const drop=m.drop && d.timer>=4 && d.now-d.lastDrop>18;
   if (drop) d.lastDrop=d.now;

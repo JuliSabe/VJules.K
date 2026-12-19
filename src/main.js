@@ -4,8 +4,7 @@ import { Engine } from './core/Engine.js';
 import { OutputSync } from './core/OutputSync.js';
 import { AutoDirector } from './core/AutoDirector.js';
 import { AudioCapture } from './audio/AudioCapture.js';
-import { SpectrumAnalyzer } from './audio/SpectrumAnalyzer.js';
-import { TempoTracker } from './audio/TempoTracker.js';
+import { AudioEngine } from './audio/AudioEngine.js';
 import { SceneScheduler } from './core/SceneScheduler.js';
 import { MidiController } from './input/MidiController.js';
 import { CoreCrystalGPU } from './scenes/CoreCrystalGPU.js';
@@ -59,7 +58,7 @@ const setAudioStatus = (text, color) => {
 };
 
 const capture = new AudioCapture(setAudioStatus);
-const analyzer = new SpectrumAnalyzer(capture);
+const analyzer = new AudioEngine(capture);
 
 const relief = new MaradonaRelief();
 const scenes = [
@@ -81,7 +80,7 @@ const scenes = [
 const engine = new Engine(document.getElementById('canvas-container'), scenes);
 engine.setScene(5, { immediate: true }); // Arranca en Synth Ocean GPU
 
-const tempo = new TempoTracker();
+const tempo = analyzer.tempo;
 const modulators = new Modulators(State.modulators);
 State.modulators = modulators.toJSON();
 let hud;
@@ -154,9 +153,10 @@ if (!State.isOutput) {
   const audioTick = () => {
     const now = performance.now();
     const dt = Math.min(0.1, (now - last) / 1000);
+    if (dt<.004) return;
     last = now;
 
-    try { analyzer.update(dt, State.params); }
+    try { analyzer.tick(dt, State.params, now/1000); }
     catch (err) {
       capture.releaseSource();
       capture.interrupted=true;
@@ -164,17 +164,11 @@ if (!State.isOutput) {
     }
     hud.lookPanel.tick(dt);
     relief.advanceLight(dt, State, analyzer);
-    // Tempo y fase de beat (tap/MIDI/kicks; en demo sigue el reloj de 124 BPM).
-    tempo.update(dt, analyzer, {
-      audioActive: capture.ready && !!capture.analyser,
-      now: now / 1000
-    });
     State.bpm = tempo.bpm;
     State.bpmSource = tempo.source;
     State.beatPhase = tempo.phase;
     State.barPhase = tempo.barPhase;
     State.beatCount = tempo.beat;
-    analyzer.structure.update(dt, State.bpm, analyzer);
     if (!State.blackout) show.advance(dt,State,analyzer);
     State.musicMacros = !State.auto && State.followMusic
       ? analyzer.structure.blend(dt, State.macros, State.musicAmount) : null;
@@ -208,10 +202,18 @@ if (!State.isOutput) {
   // El worker mantiene el análisis vivo cuando la pestaña de control no dibuja.
   let audioWorker = null;
   try {
-    const workerUrl = URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),16)']));
+    // Un solo pulso pendiente aunque el hilo de interfaz se bloquee.
+    const workerUrl = URL.createObjectURL(new Blob([`
+      let ready=true;
+      onmessage=()=>{ready=true};
+      setInterval(()=>{if(ready){ready=false;postMessage(0)}},16);
+    `],{type:'text/javascript'}));
     audioWorker = new Worker(workerUrl);
     URL.revokeObjectURL(workerUrl);
-    audioWorker.onmessage = audioTick;
+    audioWorker.onmessage = () => {
+      audioWorker?.postMessage(0);
+      audioTick();
+    };
     audioWorker.onerror = () => {
       audioWorker?.terminate();
       audioWorker = null;

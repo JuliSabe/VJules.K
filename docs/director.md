@@ -16,7 +16,7 @@ En `7ed6bf7`, `AutoDirector` sorteaba la escena y escribía parámetros en `Stat
 |---|---|
 | `core/AutoDirector.js` | Modos, acciones, activación de destinos, bitácora y respaldo. `State.auto` y `autoScenes` son la representación compatible de un único modo. |
 | `director/Profiles.js` | Catálogo con familias, materiales, movimientos, costo relativo estimado y perfiles validados. Escenas 8–13 se consideran temáticas. Si se excluyen los temas y sólo quedaban temas, se habilita Core Crystal. |
-| `director/Music.js` | Combina seis bandas, transitorios, energía, tensión, flujo espectral positivo y confianza de tempo. El flujo se estima con diferencias positivas de bins de la FFT existente. El peso grave/percusivo converge en unos diez segundos; Multigénero adapta ese peso manteniendo la estética. |
+| `director/Music.js` | Convierte la lectura de [Audio Engine](audio.md) en objetivos visuales. El perfil decide el peso relativo de graves y percusión. Multigénero lo adapta sin cambiar la estética. |
 | `director/Timeline.js` | Introducción, desarrollo, expansión, mutación, clímax, resolución, transición y ambiente. La fase informa al operador y regula objetivos mediante energía, duración y descanso. |
 | `director/Selection.js` | Filtros de compatibilidad, puntuación, preparación de semillas, paletas y memoria. |
 | `director/Controls.js` | Interpola una vista de render derivada. Las bases de presets, macros y FX permanecen editables. |
@@ -25,7 +25,7 @@ En `7ed6bf7`, `AutoDirector` sorteaba la escena y escribía parámetros en `Stat
 
 ### Tiempo y decisiones
 
-Los shaders y resortes conservan la respuesta inmediata. Los acentos de sección pasan por `MusicStructure.blend` una sola vez. El director integra energía rápida (0,45 s) y lenta (12 s), confirma la sección tras 0,65 s y acepta el drop preparado por `MusicStructure` con un período de espera adicional de 18 s. La fase del compás modifica gradualmente la velocidad de los relojes generativos. Una frase es una **aproximación de cuatro compases de 4/4**. Con confianza baja se usan ventanas en segundos. El tempo manual y MIDI tienen prioridad sobre la estimación automática.
+Los shaders y resortes conservan la respuesta inmediata. Los acentos de sección pasan por `MusicStructure.blend` una sola vez. El director espera 0,65 s antes de adoptar la sección probable, salvo en un drop, con un período de espera adicional de 18 s entre acentos. Los eventos de compás modifican gradualmente la velocidad de los relojes generativos. El motor busca frases recurrentes de 2, 4 u 8 compases; cuando faltan eventos se usan ventanas en segundos. El tempo manual y MIDI tienen prioridad sobre la estimación automática.
 
 Las revisiones alternan look, paleta y efecto. Un drop puede cambiar el acento sin lanzar otra escena. La duración en minutos escala con energía y evolución. En una transición autónoma se usan 2 o 4 tiempos, 1 al forzar y corte bajo presión. La duración manual de looks y mezcla permanece intacta. El arco de horas dosifica la intensidad, incluye descansos y continúa al terminar el horizonte configurado. No hay un corte al cumplir las horas del perfil.
 

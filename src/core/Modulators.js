@@ -12,7 +12,7 @@ export const MOD_SOURCES = [
 ];
 
 export const MOD_SHAPES = ['sine', 'tri', 'saw', 'square', 'random'];
-export const MOD_ENVELOPES = ['kick', 'snare', 'tension'];
+export const MOD_ENVELOPES = ['kick', 'snare', 'tension','attack','short','medium','long','intensity','spread'];
 export const MOD_BEAT_SHAPES = ['sine', 'saw', 'square'];
 export const MOD_CURVES = ['linear', 'exp', 'smooth'];
 
@@ -109,7 +109,7 @@ export function evalSource(route, beats, analyzer) {
   }
   if (route.source === 'envelope') {
     if (!analyzer) return 0;
-    return clamp(analyzer[route.shape] || 0, 0, 1);
+    return clamp(analyzer[route.shape] ?? analyzer.music?.features?.[route.shape] ?? 0, 0, 1);
   }
   // beat: fase de compás de 4 tiempos
   const p = (((b % 4) + 4) % 4) / 4;

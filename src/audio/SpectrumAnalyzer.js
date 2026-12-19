@@ -1,5 +1,6 @@
 import { Spring } from './Physics.js';
 import { MusicStructure } from './MusicStructure.js';
+import { Features } from './Features.js';
 
 // [nombre, Hz mínimos, Hz máximos, ganancia]
 const BAND_DEFS = [
@@ -33,6 +34,7 @@ const MIC_CEIL_TAU = 3.5; // caída del techo hacia el piso (s)
 export class SpectrumAnalyzer {
   constructor(capture) {
     this.capture = capture;
+    this.features = new Features();
     this.structure = new MusicStructure();
     this.sectionDemo = false;
     this.bands = { sub: 0, bass: 0, lowMid: 0, mid: 0, highMid: 0, air: 0 };
@@ -111,6 +113,9 @@ export class SpectrumAnalyzer {
 
   // Reinicia la adaptación del modo micrófono (botón "Recalibrar micrófono").
   resetCalibration() {
+    this.mixPeak=.35;
+    this.features.reset();
+    this.calibrationId=(this.calibrationId||0)+1;
     for (const [name] of BAND_DEFS) this.micState[name] = this.newMicBand();
     this.micCalTime = 0;
     this.micCalibrating = this.micMode;
@@ -232,36 +237,48 @@ export class SpectrumAnalyzer {
     return maxVal * 0.55 + mean * 0.45;
   }
 
-  ease(cur, next, params) {
-    return cur + (next - cur) * (next > cur ? params.attack : params.release);
+  ease(cur, next, params, dt) {
+    return cur + (next - cur) * (1-(1-(next > cur ? params.attack : params.release))**(60*dt));
   }
 
   update(dt, params) {
     this.syncSource();
-    if (!this.capture.ready) this.flux=0;
+    const f=this.features,c=this.capture;
+    const unavailable=c.interrupted || (c.ready && ['suspended','interrupted','closed'].includes(c.audioCtx?.state));
+    if (c.ready && c.audioCtx?.state==='suspended' && this.resuming!==c.audioCtx &&
+        performance.now()>=(this.retryAt||0)) {
+      this.retryAt=performance.now()+2000;
+      const ctx=this.resuming=c.audioCtx;
+      Promise.resolve(ctx.resume()).catch(()=>{}).finally(()=>{
+        if (this.resuming===ctx) this.resuming=null;
+      });
+    }
     const raw = this.raw;
     raw.sub = raw.bass = raw.lowMid = raw.mid = raw.highMid = raw.air = 0;
     const micMode = this.micMode;
 
-    if (this.capture.ready && this.capture.analyser) {
+    if (unavailable) {
+      f.idle(dt,'interrupted');
+      this.inputDb=-96;
+      this.setStatus('AUDIO INTERRUMPIDO','#ffaa00');
+    } else if (this.capture.ready && this.capture.analyser) {
       this.sectionDemo = false;
-      if (this.capture.audioCtx.state === 'suspended') {
-        this.capture.audioCtx.resume();
-      }
 
       const fd = this.capture.freqData;
       const td = this.capture.timeData;
       const sr = this.capture.audioCtx.sampleRate;
 
       // Medir nivel RMS real de entrada en dBFS
-      if (micMode) this.capture.analyser.getFloatTimeDomainData(td);
+      const float=td instanceof Float32Array;
+      if (float) this.capture.analyser.getFloatTimeDomainData(td);
       else this.capture.analyser.getByteTimeDomainData(td);
-      let sumSq = 0;
-      for (let i = 0; i < td.length; i += 4) {
-        const s = micMode ? td[i] : (td[i] - 128) / 128;
+      let sumSq = 0, clipped=0;
+      for (let i = 0; i < td.length; i++) {
+        const s = float ? td[i] : (td[i] - 128) / 128;
+        if (Math.abs(s)>=.999) clipped++;
         sumSq += s * s;
       }
-      const rms = Math.sqrt(sumSq / (td.length / 4));
+      const rms = Math.sqrt(sumSq / td.length);
       const db = rms > 0.00005 ? 20 * Math.log10(rms) : -96;
       this.inputDb = Math.round(db);
 
@@ -282,24 +299,20 @@ export class SpectrumAnalyzer {
         }
       }
 
-      this.capture.analyser.getByteFrequencyData(fd);
-      // Flujo espectral positivo, muestreado hasta Nyquist sin otra FFT.
-      if (this.fluxSource!==fd) {
-        this.fluxSource=fd;
-        this.previousBins=fd.slice();
-      }
-      let flux=0;
-      for (let i=0;i<fd.length;i+=4) {
-        flux+=Math.max(0,fd[i]-this.previousBins[i]);
-        this.previousBins[i]=fd[i];
-      }
-      this.flux=silent?0:Math.min(1,flux*4/(fd.length*16));
+      if (silent) {
+        fd.fill(0);
+        f.idle(dt,'silence');
+      } else f.spectrum(fd,sr,c.analyser,dt,db,clipped/td.length,params.sensitivity);
       if (micMode) {
         this.ensureBinRanges(fd, sr, MIC_BAND_DEFS);
         for (let i = 0; i < MIC_BAND_DEFS.length; i++) {
           raw[MIC_BAND_DEFS[i][0]] = this.readBand(fd, i);
         }
         this.updateMicBands(raw, dt, db);
+        if (this.micCalibrating || this.micGate<.1) {
+          f.onset=f.kick=f.quality=0;
+          f.status=this.micCalibrating?'calibrating':'silence';
+        }
       } else if (!silent) {
         this.ensureBinRanges(fd, sr, BAND_DEFS);
         for (let i = 0; i < BAND_DEFS.length; i++) {
@@ -307,7 +320,7 @@ export class SpectrumAnalyzer {
         }
 
         const framePeak = Math.max(raw.sub, raw.bass, raw.lowMid, raw.mid, raw.highMid, raw.air);
-        this.mixPeak = Math.max(framePeak, this.mixPeak * 0.997, 0.22);
+        this.mixPeak = Math.max(framePeak, this.mixPeak * Math.exp(-dt*.18), 0.22);
         const headroom = this.mixPeak * 1.12;
 
         for (const k in raw) {
@@ -315,6 +328,8 @@ export class SpectrumAnalyzer {
         }
       }
     } else if (!this.capture.interrupted) {
+      f.status='demo';
+      f.quality=1;
       const s = performance.now() / 1000;
       const phase = (s * (124 / 60)) % 1;
       const k = Math.pow(Math.max(0, 1 - phase * 3.2), 3);
@@ -339,6 +354,7 @@ export class SpectrumAnalyzer {
       }
     }
 
+    this.flux=f.flux;
     const prevKick = this.kick;
     const kThrScale = micMode ? 1.35 : 1;
     // Con micrófono, el bombo/grave llega sobre todo en 110-450 Hz: sumamos
@@ -362,6 +378,7 @@ export class SpectrumAnalyzer {
     this.avg.air += ((raw.highMid + raw.air) * 0.5 - this.avg.air) * avgRate;
 
     if (this.kick > 0.5 && prevKick <= 0.5) {
+      if (f.status==='demo') f.onset=f.kick=1;
       this.trig = true;
       this.trigOut = true;
       this.springs.zoom.impulse(this.kick * 16 * params.zoom);
@@ -370,8 +387,9 @@ export class SpectrumAnalyzer {
       this.springs.swayY.impulse((Math.random() - 0.5) * 6 * params.shake);
     }
 
+    else if (f.status==='demo') f.onset=f.kick=0;
     for (const k in this.bands) {
-      this.bands[k] = this.ease(this.bands[k], raw[k], params);
+      this.bands[k] = this.ease(this.bands[k], raw[k], params,dt);
     }
 
     this.energy =
@@ -389,6 +407,7 @@ export class SpectrumAnalyzer {
       this.tension = Math.max(0, this.tension - dt * (0.45 + this.kick * 1.8));
     }
 
+    f.integrate(dt,this);
     for (const s of this.springList) s.update(dt);
   }
 }

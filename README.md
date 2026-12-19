@@ -45,9 +45,11 @@ Se conserva la proporción de la ventana. La escala manual y la adaptativa opera
 
 **Ajustes → Rendimiento → Diagnóstico de render** muestra los contadores del cuadro completo, incluidos A/B y posprocesado. Si abriste Salida muestra las mediciones del proyector. [Contrato, auditoría y prueba automatizable de 8 horas](docs/generacion.md).
 
-## V3.3 · Estructura musical
+## Audio Engine 2.0
 
-La franja superior muestra la sección estimada, la energía de la señal y los cuatro tiempos del compás. El primer tiempo se ilumina en amarillo. La estimación usa el contraste entre graves, agudos y golpes durante varios tiempos. Puede confundirse con cortes bruscos, música sin pulso regular o ruido de sala.
+En **Ajustes → Audio Engine 2.0 · Diagnóstico** podés consultar el espectro, la potencia por banda, las tendencias, el tempo, el compás probable y las confianzas. **Estilo → Sensibilidad** ajusta la detección de ataques y la reacción visual. Los moduladores de envolvente también ofrecen transitorios, energía rápida, media y lenta, intensidad y densidad espectral.
+
+En la franja superior, `BPM · —` indica falta de evidencia y `?` indica una sección incierta. Las cuatro luces muestran el transporte visual de la playlist. La estimación de compás musical es independiente. [Método, pruebas y límites](docs/audio.md).
 
 En Manual, **Seguir música** está apagado por defecto. Activalo en **Looks → Respuesta musical y ensayo** para definir cuánto se suman las macros al look actual:
 
@@ -58,6 +60,8 @@ En Manual, **Seguir música** está apagado por defecto. Activalo en **Looks →
 | Pausa | Estelas y algo de dramatismo al retirarse el bajo |
 | Subida | Más energía y dramatismo a medida que crecen los agudos |
 | Drop | Acento de energía, dramatismo y caos al volver el bombo |
+| Clímax | Energía sostenida y dramatismo |
+| Transición | Apertura suave y menor dramatismo |
 | Silencio o calibración | Sin aportes musicales |
 
 La intensidad y el interruptor viajan con el proyecto. Los looks y snapshots conservan los valores manuales de las macros y dejan el seguimiento como está. El proyector recibe la combinación final. **Esc** apaga el seguimiento.
@@ -196,7 +200,7 @@ La escena **11. Casa Nocturna GPU** usa el modelo procedural `src/models/CornerH
 - **Línea / USB**: elegí la entrada de la interfaz (por ejemplo, Behringer) y tocá este botón. Solicita estéreo si está disponible y usa el análisis de señal directa, sin calibración de sala. Si recién diste permiso, elegí el dispositivo en la lista y tocá el botón de nuevo.
 - **⏹️ Detener audio**: corta la captura y vuelve al modo demo de 124 BPM.
 
-Con **Micrófono**, dejá el ruido habitual de la sala y pausá la música durante los primeros 1,2 segundos. El modo `MIC AUTO` mide ese nivel de fondo y aumenta gradualmente la respuesta entre 3 y 11 dB por encima del ambiente. Ajusta cada banda por separado (50 Hz–12 kHz) y usa los medios-graves como apoyo para detectar el bombo. Si cambia el ruido de la sala, pausá la música y tocá **Recalibrar micrófono**. Si todavía hay demasiados golpes, subí **Estilo → Respuesta al audio → Umbral de golpe** de 0,07 a 0,10.
+Con **Micrófono**, dejá el ruido habitual de la sala y pausá la música durante los primeros 1,2 segundos. El modo `MIC AUTO` mide ese nivel de fondo y aumenta gradualmente la respuesta entre 3 y 11 dB por encima del ambiente. Ajusta cada banda por separado (50 Hz–12 kHz) y usa los medios-graves como apoyo para detectar el bombo. Si cambia el ruido de la sala, pausá la música y tocá **Recalibrar entrada**. Si todavía hay demasiados golpes, subí **Estilo → Respuesta al audio → Umbral de golpe** de 0,07 a 0,10.
 
 Si no hay audio activo, el motor genera un patrón de demostración para que las escenas sigan en movimiento.
 
@@ -265,7 +269,7 @@ La salida recibe análisis de audio, paleta, parámetros, escena, mezclador A/B,
 
 ## Tempo, cuantización y calidad adaptativa
 
-- **Tempo**: en modo demo el reloj corre a 124 BPM; con audio activo el BPM se estima a partir de los kicks y se va afinando con confianza. **Tap tempo** (`T` o botón en Escenas) y **MIDI clock** (`0xF8`/`0xFA`/`0xFB`/`0xFC`, 24 ppqn) fijan el BPM manualmente; al dejar de recibir reloj MIDI o pulsar **BPM automático** se vuelve al modo automático. El BPM y la fase de beat se comparten con la ventana de salida.
+- **Tempo**: en modo demo el reloj corre a 124 BPM; con audio activo se combinan ataques multibanda y autocorrelación de cambios espectrales. **Tap tempo** (`T` o botón en Escenas) y **MIDI clock** (`0xF8`/`0xFA`/`0xFB`/`0xFC`, 24 ppqn) fijan el BPM manualmente; al dejar de recibir reloj MIDI o pulsar **BPM automático** se vuelve al modo automático. El BPM y la fase de beat se comparten con la ventana de salida.
 - **Lanzamiento de escenas**: el selector *Cambio de escena* ofrece `Inmediato`, `1/4 de compás`, `1/2 compás`, `1 compás` y `4 compases`. La escena pedida queda encolada (botón en ámbar con cuenta regresiva) y se aplica en el próximo punto; `Shift` + botón/tecla cambia al instante. El director respeta la cola manual y prioriza las frases estimadas cuando hay confianza de tempo.
 - **Resolución adaptativa**: activada por defecto. El motor mide el tiempo de frame (ventana de ~2 s) y baja el `renderScale` de 100% a 60% en pasos de 10%; si aún no alcanza el objetivo de FPS apaga el bloom. Tras tres ventanas estables recupera un paso. El objetivo es `fpsCap` o 60 FPS y hay un tope de ~2560×1440 de píxeles efectivos. Se puede prender/apagar desde **Ajustes → Resolución adaptativa**.
 - **Proyector**: con la salida abierta, el indicador superior muestra sus FPS y Ajustes muestra su calidad. Si pasan 3 segundos sin recibir mediciones, aparece «Salida: sin datos». Control y salida comparten la configuración y adaptan la resolución según su carga local.

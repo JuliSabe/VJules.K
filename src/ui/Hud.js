@@ -6,6 +6,7 @@ import { graphics } from '../config/graphics.js';
 import { LookPanel, looksHTML } from './LookPanel.js';
 import { DirectorPanel, directorHTML } from './DirectorPanel.js';
 import { SECTIONS } from '../audio/MusicStructure.js';
+import { audioPanel, updateAudioPanel } from './AudioPanel.js';
 import { RELIEF_SLIDERS, RELIEF_SOURCES, RELIEF_VARIANT_LABELS, reliefConfig } from '../config/relief.js';
 import {
   PARAM_DEFS,
@@ -53,7 +54,8 @@ const SHAPE_LABELS = {
   random: 'Aleatoria',
   kick: 'Kick',
   snare: 'Snare',
-  tension: 'Tensión'
+  tension: 'Tensión', attack:'Transitorio', short:'Energía · rápida', medium:'Energía · media',
+  long:'Energía · lenta', intensity:'Intensidad',spread:'Densidad espectral'
 };
 
 export class Hud {
@@ -300,7 +302,7 @@ export class Hud {
       <div class="music-strip">
         <b id="section-name" title="Sección musical estimada">Silencio</b>
         <div id="section-level" title="Energía musical"><i></i></div>
-        <div id="section-beats" aria-label="Tiempo del compás"><i></i><i></i><i></i><i></i></div>
+        <div id="section-beats" aria-label="Transporte visual de cuatro tiempos" title="Transporte visual de cuatro tiempos"><i></i><i></i><i></i><i></i></div>
         <button id="btn-auto" title="Iniciar Autónomo o volver a Manual (A)"></button>
       </div>
       <button id="btn-prev" style="display:none">Vista previa: OFF</button>
@@ -455,9 +457,10 @@ export class Hud {
           <button id="btn-audio-line">Línea / USB</button>
         </div>
         <button id="btn-audio-win">Audio Windows</button>
-        <button id="btn-audio-recal" style="display:none">Recalibrar micrófono</button>
+        <button id="btn-audio-recal" style="display:none">Recalibrar entrada</button>
         <button id="btn-audio-stop">Detener audio</button>
-        <div class="hint">Micrófono: pausá la música para medir el ruido de sala. Línea / USB: elegí la placa o consola arriba; toma la señal directa sin calibración.</div>
+        <div class="hint">Micrófono: pausá la música para medir el ruido de sala. Línea / USB y sistema: adaptación automática durante la reproducción.</div>
+        ${audioPanel}
         <div class="section-label">Rendimiento <span id="quality-meter"></span></div>
         <label class="control-row">Perfil gráfico<select id="graphics-profile">
           ${Object.entries(graphics).map(([k,p])=>`<option value="${k}">${p.label} · ${p.fps} FPS</option>`).join('')}
@@ -1791,9 +1794,11 @@ export class Hud {
       level: document.querySelector('#section-level i'),
       beats: document.querySelectorAll('#section-beats i')
     };
-    if (strip.section !== section) {
+    const unsure=this.analyzer.structure.confidence<.5 && section!=='calibrating';
+    if (strip.section !== section || strip.unsure!==unsure) {
+      strip.unsure=unsure;
       strip.section = section;
-      strip.label.textContent = SECTIONS[section];
+      strip.label.textContent = SECTIONS[section]+(unsure?' ?':'');
       strip.label.dataset.section = section;
     }
     if (strip.ready !== this.capture.ready) {
@@ -1801,7 +1806,7 @@ export class Hud {
       this.syncMusic();
     }
     strip.level.style.transform = `scaleX(${Math.min(1, level * 1.6)})`;
-    const beat = Math.floor(State.barPhase * 4);
+    const beat = this.analyzer.music?.confidence.phase<.62?-1:Math.floor(State.barPhase * 4);
     if (beat !== strip.beat) {
       strip.beat = beat;
       strip.beats.forEach((el, i) => el.classList.toggle('lit', i === beat));
@@ -1910,10 +1915,12 @@ export class Hud {
     this.transportLast = now;
     this.direction.tick(now);
     this.updateMusic();
+    updateAudioPanel(this.analyzer,now);
 
     const bpm = Math.round(State.bpm || 0);
     const src = State.bpmSource === 'project' ? 'show' : State.bpmSource === 'tap' ? 'tap' : State.bpmSource === 'midi' ? 'midi' : 'auto';
-    const bpmText = `${bpm} BPM · ${src}`;
+    const m=this.analyzer.music;
+    const bpmText = m?.confidence.tempo<.62?'BPM · —':`${bpm} BPM · ${m?.source==='demo'?'demo':src}`;
     if (bpmText !== this.bpmText) {
       this.bpmText = bpmText;
       const meter = document.getElementById('bpm-meter');
@@ -1951,7 +1958,7 @@ export class Hud {
       if (meter) meter.textContent = qText;
     }
 
-    const micActive = this.capture.mode === 'input' && this.capture.ready;
+    const micActive = this.capture.ready;
     const recal = document.getElementById('btn-audio-recal');
     if (recal && (recal.style.display !== 'none') !== micActive) {
       recal.style.display = micActive ? '' : 'none';
