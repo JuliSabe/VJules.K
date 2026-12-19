@@ -40,7 +40,7 @@ export class OutputSync {
     if (State.isOutput) {
       document.getElementById('hud').style.display = 'none';
       document.body.style.cursor = 'none';
-      document.title = 'PulseVJ - Salida';
+      document.title = 'VJules.K - Salida';
       this.vjText.style.pointerEvents = this.vjImage.style.pointerEvents = 'none';
 
       addEventListener('dblclick', () => document.documentElement.requestFullscreen?.());
@@ -79,7 +79,7 @@ export class OutputSync {
       this.outWin.focus();
       return;
     }
-    this.outWin = window.open(location.href.split('#')[0] + '#output', 'pulsevj_out', 'width=1280,height=720');
+    this.outWin = window.open(location.href.split('#')[0] + '#output', 'vjulesk_out', 'width=1280,height=720');
     if (!this.outWin) {
       alert('El navegador bloqueó la ventana emergente. Permitila para esta página.');
       return;

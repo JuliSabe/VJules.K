@@ -1,4 +1,4 @@
-// Proyectos, snapshots y autosave de PulseVJ.
+// Proyectos, snapshots y autosave de VJules.K.
 // serializeProject/applyProject son funciones puras sobre State + hooks para
 // poder testearse sin DOM; el resto maneja localStorage y archivos.
 import { State, PALETTES, houseFlag, patioLevel } from './State.js';
@@ -28,9 +28,16 @@ import {
 } from '../config/text.js';
 
 export const PROJECT_VERSION = 1;
-export const SNAPSHOTS_KEY = 'pulsevj_snapshots_v1';
-export const AUTOSAVE_KEY = 'pulsevj_project_autosave_v1';
-const PREVIOUS_KEY = 'pulsevj_project_previous_v1';
+export const SNAPSHOTS_KEY = 'vjulesk_snapshots_v1';
+export const AUTOSAVE_KEY = 'vjulesk_project_autosave_v1';
+const PREVIOUS_KEY = 'vjulesk_project_previous_v1';
+// Claves anteriores: se leen una vez para no perder proyectos guardados.
+const LEGACY_KEYS = {
+  [SNAPSHOTS_KEY]: 'pulsevj_snapshots_v1',
+  [AUTOSAVE_KEY]: 'pulsevj_project_autosave_v1',
+  [PREVIOUS_KEY]: 'pulsevj_project_previous_v1'
+};
+const stored = (ls, key) => ls.getItem(key) ?? ls.getItem(LEGACY_KEYS[key]);
 
 const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
 const FONT_VALUES = new Set(TEXT_FONTS.map(f => f.value));
@@ -66,7 +73,7 @@ export function serializeProject(extra = {}) {
     shows:library(State.shows,Object.keys(PALETTES)),manualMotion:State.manualMotion,
     musicAmount: State.musicAmount,
     looks: sanitizeLooks(State.looks),
-    name: typeof extra.name === 'string' ? extra.name : (State.projectName || 'PulseVJ Show'),
+    name: typeof extra.name === 'string' ? extra.name : (State.projectName || 'VJules.K Show'),
     createdAt: extra.createdAt || new Date().toISOString(),
     scene: State.curScene,
     // Una transición en curso se recupera en su destino; una mezcla manual
@@ -245,7 +252,7 @@ export function readSnapshots() {
   const slots = Array.from({ length: SNAPSHOT_SLOTS }, () => null);
   if (!ls) return slots;
   try {
-    const raw = JSON.parse(ls.getItem(SNAPSHOTS_KEY) || 'null');
+    const raw = JSON.parse(stored(ls, SNAPSHOTS_KEY) || 'null');
     if (Array.isArray(raw)) {
       for (let i = 0; i < SNAPSHOT_SLOTS; i++) {
         if (validateProject(raw[i])) slots[i] = raw[i];
@@ -308,14 +315,15 @@ export function loadAutosave(previous = false) {
   const ls = storage();
   if (!ls) return null;
   try {
-    const data = JSON.parse(ls.getItem(previous ? PREVIOUS_KEY : AUTOSAVE_KEY) || 'null');
+    const key = previous ? PREVIOUS_KEY : AUTOSAVE_KEY;
+    const data = JSON.parse(stored(ls, key) || 'null');
     return validateProject(data) ? data : null;
   } catch {
     return null;
   }
 }
 
-export function downloadProjectFile(data, name = 'pulsevj-show.json') {
+export function downloadProjectFile(data, name = 'vjulesk-show.json') {
   if (typeof document === 'undefined') return false;
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);

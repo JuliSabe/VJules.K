@@ -1,4 +1,4 @@
-// Adaptación de DRACOLoader de three.js (MIT, https://threejs.org) para PulseVJ.
+// Adaptación de DRACOLoader de three.js (MIT, https://threejs.org) para VJules.K.
 // Usa sólo el decoder WASM optimizado para glTF y evita empaquetar en el build
 // single-file las variantes generales/JS que no se usan.
 import dracoWasmWrapperUrl from './draco/draco_wasm_wrapper.js?url';

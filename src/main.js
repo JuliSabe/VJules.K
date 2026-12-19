@@ -100,7 +100,7 @@ playlist = new Playlist(idx => hud?.selectScene(idx, { immediate: true }), State
 
 // Acceso de depuración sólo en desarrollo (consola del navegador).
 if (import.meta.env.DEV) {
-  window.__pulse = { engine, scenes, State, analyzer, tempo, scheduler, modulators, playlist, outputSync };
+  window.__vjules = { engine, scenes, State, analyzer, tempo, scheduler, modulators, playlist, outputSync };
 }
 
 const midi = new MidiController({
@@ -141,7 +141,7 @@ engine.onSceneError=(index,error)=>{
   autoDirector.failed.add(index);
   autoDirector.note(`Precarga ${index+1}: ${String(error).slice(0,100)}`);
 };
-if (import.meta.env.DEV) window.__pulse.director=autoDirector;
+if (import.meta.env.DEV) window.__vjules.director=autoDirector;
 
 hud.init();
 outputSync.init();

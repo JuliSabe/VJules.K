@@ -57,9 +57,9 @@ En PowerShell, desde el proyecto:
 
 ```powershell
 npm test
-$env:PULSE_HOURS = '8'
+$env:VJULES_HOURS = '8'
 node --test test/director.test.js
-Remove-Item Env:PULSE_HOURS
+Remove-Item Env:VJULES_HOURS
 ```
 
 El ensayo usa una semilla fija y señales sintéticas a 8 Hz con `MusicStructure`, relojes y director. Electrónica usa 124 BPM, tropical 96 BPM y multigénero intercala ambos patrones. Comprueba permisos, cambios, historial y parámetros finitos. No mide captura, FFT real, calidad artística, GPU ni temperatura.
@@ -78,4 +78,4 @@ http://localhost:4173/?soak=28800&profile=eco&director=multi&panel=1
 
 El informe de `soak` mide el render **local**. Mantené la pestaña visible y la vista previa activa durante este ensayo. Para medir la proyección sin duplicar carga, hacé una segunda corrida en la aplicación normal con la previa apagada y leé **Ajustes → Diagnóstico de render**. Usá 1280×720 o 1920×1080 en 16:9, alimentación de red y el mismo navegador, controlador y plan de energía. Repetí con Rekordbox activo y registrá cortes de audio, temperatura, RAM y memoria GPU con las herramientas del equipo.
 
-Al finalizar, esperá `body[data-soak="done"]` y exportá `copy(JSON.stringify(window.pulseSoak))` desde DevTools. Revisá `steady`, `slow`, `peakMs`, `errors`, `director` y `samples`. En este modo los ciclos son ventanas de muestreo: las escenas las elige el director. El crecimiento inicial de cachés al estrenar escenas puede disparar `growth`; compará la misma escena, perfil y resolución tras calentar todo el catálogo. Para aislar recursos usá además la [rotación fija de 13 escenas](generacion.md).
+Al finalizar, esperá `body[data-soak="done"]` y exportá `copy(JSON.stringify(window.vjulesSoak))` desde DevTools. Revisá `steady`, `slow`, `peakMs`, `errors`, `director` y `samples`. En este modo los ciclos son ventanas de muestreo: las escenas las elige el director. El crecimiento inicial de cachés al estrenar escenas puede disparar `growth`; compará la misma escena, perfil y resolución tras calentar todo el catálogo. Para aislar recursos usá además la [rotación fija de 13 escenas](generacion.md).

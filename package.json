@@ -1,8 +1,8 @@
 {
-  "name": "pulse-vj",
+  "name": "vjules-k",
   "private": true,
   "version": "3.3.0",
-  "description": "PulseVJ: motor de visuales reactivo al audio para VJ en vivo.",
+  "description": "VJules.K: motor de visuales reactivo al audio para VJ en vivo.",
   "license": "UNLICENSED",
   "type": "module",
   "engines": {

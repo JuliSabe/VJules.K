@@ -133,7 +133,8 @@ export class MidiController {
   loadMap() {
     if (typeof window === 'undefined') return this.normalizeMap(null);
     try {
-      const saved = JSON.parse(window.localStorage.getItem('pulsevj_midi_map'));
+      const saved = JSON.parse(window.localStorage.getItem('vjulesk_midi_map') ||
+        window.localStorage.getItem('pulsevj_midi_map'));
       if (!saved || typeof saved !== 'object') return this.normalizeMap(null);
       return this.normalizeMap(saved);
     } catch {
@@ -146,7 +147,7 @@ export class MidiController {
     if (typeof window === 'undefined') return;
     try {
       this.map.bank = this.bankIndex;
-      window.localStorage.setItem('pulsevj_midi_map', JSON.stringify(this.map));
+      window.localStorage.setItem('vjulesk_midi_map', JSON.stringify(this.map));
     } catch {
       // Sin almacenamiento disponible: el mapa vive sólo en esta sesión.
     }

@@ -116,7 +116,7 @@ export const State = {
   // Moduladores (rutas serializables) y playlist del show.
   modulators: [],
   playlist: { items: [], loop: true },
-  projectName: 'PulseVJ Show',
+  projectName: 'VJules.K Show',
 
   vasoDance: false,
 

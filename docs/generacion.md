@@ -32,13 +32,13 @@ Valores a escala 1 y sin fundido. El nudo registra su nube explícitamente porqu
 
 ## Prueba reproducible
 
-Con `npm run dev -- --port 5173 --strictPort`, usá una ventana visible, sin suspensión ni otras pestañas de PulseVJ. Para medir producción preferí `npm run build` y `npm run preview -- --port 5173 --strictPort` con ese puerto libre. Usá el navegador, pantalla, resolución y carga de Rekordbox del evento. Repetí con y sin Rekordbox, registrando hardware, driver, navegador, resolución y perfil.
+Con `npm run dev -- --port 5173 --strictPort`, usá una ventana visible, sin suspensión ni otras pestañas de VJules.K. Para medir producción preferí `npm run build` y `npm run preview -- --port 5173 --strictPort` con ese puerto libre. Usá el navegador, pantalla, resolución y carga de Rekordbox del evento. Repetí con y sin Rekordbox, registrando hardware, driver, navegador, resolución y perfil.
 
 - `http://localhost:5173/?soak=900&scene=wave&profile=eco`: una escena continua durante 15 minutos. Cambiá `wave` por `crystal`, `knot` u `ocean` para probar cada generador por separado.
 - `http://localhost:5173/?soak=28800&dwell=6&profile=eco`: ocho horas rotando las 13 escenas con mezcla de un tiempo. `dwell` es la permanencia mínima en segundos; por debajo de 1 hace cortes. Perfiles disponibles: `eco`, `balanced`, `high`.
 - `http://localhost:5173/?soak=90&dwell=1&profile=eco`: ensayo corto de cambios.
 
-El modo de prueba usa DEMO con ajustes de fábrica y omite lectura y escritura automática del show. No necesita micrófono. Para automatizar, esperá `body[data-soak="done"]` con un límite superior a la duración y recuperá `window.pulseSoak` como JSON. En DevTools de Chromium: `copy(JSON.stringify(window.pulseSoak))`. La prueba deja el render funcionando; cerrá la pestaña al terminar. El informe retiene unas 1.200 muestras como máximo más los extremos, sin acumular datos por cuadro.
+El modo de prueba usa DEMO con ajustes de fábrica y omite lectura y escritura automática del show. No necesita micrófono. Para automatizar, esperá `body[data-soak="done"]` con un límite superior a la duración y recuperá `window.vjulesSoak` como JSON. En DevTools de Chromium: `copy(JSON.stringify(window.vjulesSoak))`. La prueba deja el render funcionando; cerrá la pestaña al terminar. El informe retiene unas 1.200 muestras como máximo más los extremos, sin acumular datos por cuadro.
 
 Revisá `errors`, pérdidas de contexto, `averageFps`, `peakMs`, `slow` (intervalos >1,5 veces el presupuesto), cambios de escala y `steady` tras dos vueltas de calentamiento. En el piloto fijo, una vuelta equivale a `dwell`. Compará las muestras por escena y tamaño. `growth` alerta si algún contador supera la referencia durante tres vueltas consecutivas. Cambios de resolución, compilación tardía o activación de un efecto pueden requerir inspección manual. Los intervalos incluyen el límite de FPS y pausas del navegador. Los contadores de Three.js indican objetos y trabajo enviado; la VRAM en bytes y el tiempo de GPU requieren herramientas del sistema.
 

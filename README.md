@@ -1,4 +1,4 @@
-# PulseVJ PRO v3.3
+# VJules.K PRO v3.3
 
 Motor de visuales reactivo al audio para VJ en vivo, hecho con Three.js, shaders GLSL y Vite.
 
@@ -137,7 +137,7 @@ Los presets sólo cambian sensibilidad, velocidad, movimiento, golpe, turbulenci
 
 En **Estilo** podés ajustar sensibilidad, fuerza del golpe, velocidad, reacción al movimiento, turbulencia y tamaño de partículas. Desplegá **Color**, **Respuesta al audio** o **Cámara** para afinar cada grupo.
 
-Los ajustes se guardan en `localStorage` (`pulsevj_settings_v1`) al mover un control, al aplicar un preset, con **Guardar ajustes** y al cerrar la página. **Restablecer** vuelve a los valores de fábrica.
+Los ajustes se guardan en `localStorage` (`vjulesk_settings_v1`) al mover un control, al aplicar un preset, con **Guardar ajustes** y al cerrar la página. **Restablecer** vuelve a los valores de fábrica.
 
 ## Texto y logo
 
@@ -326,7 +326,7 @@ Rutas que suman un offset (`Cantidad` de −3 a 3) al valor base de parámetros 
   - **Acciones**: snapshots, playlist, transición siguiente, bancos y FX además de parámetros.
 - **MIDI clock** (24 ppqn) sincroniza el BPM y la fase de beat.
 - **MIDI Learn**: activá `🎯 MIDI Learn`, tocá un control del HUD (incluye sliders de FX, crossfader, moduladores y parámetros) y mové una perilla o pad. Un pad también puede quedar asignado a un parámetro.
-- El mapa se guarda en `localStorage` (`pulsevj_midi_map`) y se restaura al importar proyectos completos.
+- El mapa se guarda en `localStorage` (`vjulesk_midi_map`) y se restaura al importar proyectos completos.
 
 ## Estructura
 

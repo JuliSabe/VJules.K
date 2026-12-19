@@ -1,4 +1,4 @@
-// Seguimiento de tempo y fase de beat para PulseVJ.
+// Seguimiento de tempo y fase de beat para VJules.K.
 // - En modo demo (sin captura de audio) sigue el mismo reloj de 124 BPM del analizador.
 // - Con audio activo estima el BPM a partir de los intervalos entre kicks.
 // - Tap tempo y reloj MIDI (24 ppqn) fijan un BPM manual temporal.

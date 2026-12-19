@@ -1,7 +1,8 @@
 // Fuente única de verdad para parámetros, rangos, MIDI y presets.
 // Todo lo que mueve las visuales se define acá; el HUD y el MIDI se generan desde estos datos.
 
-export const STORAGE_KEY = 'pulsevj_settings_v1';
+export const STORAGE_KEY = 'vjulesk_settings_v1';
+export const LEGACY_STORAGE_KEY = 'pulsevj_settings_v1';
 
 export const PARAM_GROUPS = [
   { id: 'audio', label: 'Reactividad al audio' },

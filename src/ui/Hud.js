@@ -283,7 +283,7 @@ export class Hud {
 
     this.hud.innerHTML = `
       <header class="console-head">
-        <h2><svg viewBox="0 0 32 24" aria-hidden="true"><path d="M1 12h6l4-9 5 18 5-15 3 6h7"/></svg>Pulse<span>VJ</span></h2>
+        <h2><svg viewBox="0 0 32 24" aria-hidden="true"><path d="M1 12h6l4-9 5 18 5-15 3 6h7"/></svg>VJules<span>.K</span></h2>
         <button id="btn-out" title="Abrir salida para proyector">Salida ↗</button>
         <button data-tab="tab-adv" title="Audio, rendimiento y MIDI">Ajustes</button>
         <button id="btn-hide-panel" aria-label="Ocultar panel" title="Ocultar panel (H)">−</button>
@@ -743,13 +743,13 @@ export class Hud {
 
     // --- Show: proyecto, snapshots y playlist ---
     document.getElementById('project-name').addEventListener('input', e => {
-      State.projectName = (e.target.value || 'PulseVJ Show').slice(0, 60);
+      State.projectName = (e.target.value || 'VJules.K Show').slice(0, 60);
       saveSettingsSoon();
     });
     document.getElementById('btn-project-export').addEventListener('click', () => {
       const data = this.buildProjectData();
-      const safe = (State.projectName || 'pulsevj-show')
-        .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'pulsevj-show';
+      const safe = (State.projectName || 'vjulesk-show')
+        .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'vjulesk-show';
       downloadProjectFile(data, `${safe}.json`);
       this.setProjectStatus('Proyecto exportado.');
     });
@@ -1487,7 +1487,7 @@ export class Hud {
     this.syncSnapshotUI();
     this.updateMidiUI();
     const name = document.getElementById('project-name');
-    if (name) name.value = State.projectName || 'PulseVJ Show';
+    if (name) name.value = State.projectName || 'VJules.K Show';
     const plLoop = document.getElementById('pl-loop');
     if (plLoop) plLoop.checked = this.playlist?.loop !== false;
   }

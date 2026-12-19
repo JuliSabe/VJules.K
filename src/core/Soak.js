@@ -27,7 +27,7 @@ export function startSoak(engine, state, options, director) {
   }
   state.transition='1beat';
   const count=scene!==null ? 1 : engine.scenes.length;
-  const report=window.pulseSoak={options, done:false, elapsed:0, cycles:0, samples:[], errors:0,
+  const report=window.vjulesSoak={options, done:false, elapsed:0, cycles:0, samples:[], errors:0,
     target:graphics[profile].fps, peakMs:0, slow:0, baseline:null, growth:false,
     steady:{peakMs:0,slow:0,frames:0}};
   const panel=document.createElement('pre');
@@ -99,7 +99,7 @@ export function startSoak(engine, state, options, director) {
         window.removeEventListener('error',fail);
         window.removeEventListener('unhandledrejection',fail);
         document.body.dataset.soak='done';
-        console.info('pulseSoak',report);
+        console.info('vjulesSoak',report);
       }
     }
   };

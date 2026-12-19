@@ -262,7 +262,7 @@ test('el director respeta semillas manuales, estilo, límites de paleta y escena
 // Ensayo de decisiones sin GPU: señales sintéticas a 8 Hz, sin simular una FFT.
 for (const name of ['club','tropical','multi']) test(`sesión lógica · ${name}`,()=>{
   const {d,s,a,choices,step}=fixture();
-  const seconds=Number(process.env.PULSE_HOURS||.25)*3600;
+  const seconds=Number(process.env.VJULES_HOURS||.25)*3600;
   assert.equal(soakOptions(`?soak=900&director=${name}`).director,name);
   s.shows.selected=name;
   d.dispatch('mode','auto');
@@ -286,6 +286,6 @@ for (const name of ['club','tropical','multi']) test(`sesión lógica · ${name}
   assert.ok(choices.every(([i],n)=>d.p.scenes.includes(i) && choices[n-1]?.[0]!==i));
   assert.ok(d.memory.history.length<=80 && d.memory.journal.length<=16384);
   assert.ok(Number.isFinite(s.visual.params.speed));
-  if (process.env.PULSE_HOURS) console.log(name,seconds/3600,'h',choices.length,'cambios',
+  if (process.env.VJULES_HOURS) console.log(name,seconds/3600,'h',choices.length,'cambios',
     new Set(choices.map(([i])=>i)).size,'escenas',d.memory.writes,'decisiones');
 });

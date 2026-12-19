@@ -10,6 +10,7 @@ import { sanitizeLooks } from './Looks.js';
 import { macros, liveState } from '../config/performance.js';
 import {
   STORAGE_KEY,
+  LEGACY_STORAGE_KEY,
   PARAM_DEFS,
   FX_DEFS,
   FX_RACK,
@@ -110,7 +111,7 @@ export function resetSettings() {
   State.fx = defaultFxRack();
   State.modulators = [];
   State.playlist = { items: [], loop: true };
-  State.projectName = 'PulseVJ Show';
+  State.projectName = 'VJules.K Show';
   State.setPalette(SCENE_PALETTES[State.curScene] || 'oceano');
 
   // El contenido se conserva; el estilo vuelve a fábrica.
@@ -195,7 +196,8 @@ export function saveSettingsSoon() {
 export function loadSettings() {
   if (State.isOutput || !storageAvailable()) return false;
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
+    const raw = window.localStorage.getItem(STORAGE_KEY) ||
+      window.localStorage.getItem(LEGACY_STORAGE_KEY);
     if (!raw) return false;
     const data = JSON.parse(raw);
     if (!data || data.v !== 1) return false;
