@@ -10,6 +10,7 @@ import { serializeProject, applyProject } from '../src/core/Project.js';
 import { soakOptions } from '../src/core/Soak.js';
 import { restoreGenerators } from '../src/generative/Composition.js';
 import { MusicStructure } from '../src/audio/MusicStructure.js';
+import { SCENE_COUNT } from '../src/core/Playlist.js';
 
 function fixture() {
   const s=Object.assign(Object.create(State),{auto:false,autoScenes:false,curScene:0,sceneA:0,
@@ -29,7 +30,7 @@ function fixture() {
     engine.metrics.frames++;
     s.barPhase=(s.barPhase+dt*s.bpm/240)%1;
     show.advance(dt,s,a);
-    d.update(dt,13,playlist);
+    d.update(dt,SCENE_COUNT,playlist);
   };
   return {s,a,d,choices,step,services,engine};
 }

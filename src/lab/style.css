@@ -1,0 +1,35 @@
+* { box-sizing:border-box }
+body { margin:0; background:#111; color:#f6f4eb; font:13px system-ui,sans-serif; }
+canvas { display:block; width:100vw; height:100dvh }
+aside { position:fixed; left:16px; top:16px; max-height:calc(100dvh - 32px); overflow:auto; width:min(312px,calc(100vw - 32px)); padding:18px; background:#131416f7; border:1px solid #ffffff30; border-radius:12px; scrollbar-width:thin; }
+aside>*+* { margin-top:10px }
+header,label,.row { display:flex; align-items:center; justify-content:space-between; gap:7px }
+strong { letter-spacing:.06em; font-size:16px }
+i { font-style:normal; color:#d0f272 }
+nav { display:grid; grid-template-columns:1fr 1fr; gap:5px }
+nav button { text-align:left; padding:10px }
+button,input,select,.file,textarea { background:#27292c; border:1px solid #ffffff18; border-radius:5px; font:inherit; color:inherit; min-width:0; padding:7px; accent-color:#c9f06c; }
+summary { cursor:pointer; color:#d0f272 }
+#download { color:#d0f272; margin-left:8px }
+textarea { width:100%; resize:vertical; font:12px/1.5 monospace; margin-bottom:6px }
+#log { color:#ffab86; white-space:pre-wrap; overflow-wrap:anywhere }
+button,select,input[type=range],.file { cursor:pointer }
+button:hover,.file:hover { background:#404349 }
+button.active { background:#d0f272; color:#121419 }
+button:disabled { opacity:.45; cursor:default }
+.row>* { flex:auto }
+label>select { width:65% }
+.file { justify-content:center; position:relative }
+.file input { position:absolute; inset:0; width:100%; opacity:0; cursor:pointer }
+.file:focus-within { outline:2px solid white }
+section { border-block:1px solid #ffffff24; padding:9px 0 }
+section label+label { margin-top:7px }
+section input { width:44% }
+input[type=range] { padding:0; margin:0 }
+#wipe { width:100%; margin-top:10px }
+output,footer { display:block; font:11px/1.5 monospace; color:#ced2c3 }
+footer,p { font-size:12px; color:#babcc2; line-height:1.45 }
+#timeline { background:#46464b; height:2px }
+#timeline div { height:100%; width:0; background:#d0f272 }
+#status:not(:empty) { position:fixed; bottom:15px; right:15px; max-width:75vw; background:#161618; padding:10px; border-radius:5px }
+body.clean canvas { cursor:none }

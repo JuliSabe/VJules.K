@@ -1,5 +1,7 @@
 import { State, PALETTES, PATIO_LEVELS } from '../core/State.js';
 import { waveSpec, generators, byScene } from '../generative/Composition.js';
+import { works,workAt,legacyCount,flashLimit } from '../visual/Works.js';
+import { StudioPanel,studioHTML,safetyHTML } from './StudioPanel.js';
 import { applyCommand } from '../generative/ShowControl.js';
 import { styles } from '../generative/styles.js';
 import { graphics } from '../config/graphics.js';
@@ -75,7 +77,6 @@ export class Hud {
     this.strobe = document.getElementById('strobe-overlay');
     this.blackoutEl = document.getElementById('blackout-overlay');
     this.learnMode = false;
-    this.flashOpacity = 0.6;
     this.meterLast = 0;
     this.meterValues = {};
     this.textColorLast = 0;
@@ -96,6 +97,7 @@ export class Hud {
     this.renderHTML();
     this.lookPanel = new LookPanel(this);
     this.direction = new DirectorPanel(this);
+    this.studioPanel=new StudioPanel();
     this.bindEvents();
     this.makeDraggable(this.vjText, () => {
       State.textPosition = 'custom';
@@ -332,13 +334,24 @@ export class Hud {
       </div>
 
       <div id="tab-scenes" class="tab-content active">
+        <details class="adv-group" id="rehearsal">
+          <summary>Ensayo nocturno · música local</summary>
+          <input type="file" id="track-file" accept="audio/*" hidden>
+          <button id="choose-track" style="width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Elegir música local…</button>
+          <audio id="track" controls loop hidden style="width:100%"></audio>
+          <div class="btn-grid">${works.filter(w=>w.study).map(w=>`<button data-study="${w.id}">${w.name}</button>`).join('')}</div>
+          <div class="btn-grid"><button id="original">Original</button><button id="night">Noche · AUTO</button></div>
+          <button id="dry" aria-pressed="false">Respuesta de la obra: activa</button>
+          <div class="hint">Para aislar la respuesta usá Manual. AUTO, el rack y las rutas siguen escuchando. Ajustá el tratamiento en Visual Engine.</div>
+        </details>
         ${directorHTML(this.engine.scenes,this.sliderHTML(ALL_BY_KEY.get('autoEvery'),'param'))}
         <div class="section-label">Escenas <span>Shift + clic: sin espera</span></div>
         <div class="btn-grid" id="scene-btns">
           ${this.engine.scenes.map((s, i) => `<button class="${i === State.curScene ? 'active' : ''}" data-scene="${i}" data-learn="scene:${i}">
-            <kbd>${'1234567890QWE'[i]}</kbd>${s.name.replace(/ GPU$/, '')}</button>`).join('')}
+            <kbd>${'1234567890QWE'[i]??workAt(i)?.key??''}</kbd>${s.name.replace(/ GPU$/, '')}</button>`).join('')}
           <button id="btn-mix-auto" title="Transición a la escena siguiente"><kbd>X</kbd>Siguiente →</button>
         </div>
+        ${studioHTML}
         <details class="adv-group"><summary>Generación por escena</summary>
           <label class="control-row">Editar sin lanzar
             <select id="generator-id">${generators.map(s=>`<option value="${s.id}">${s.label}</option>`).join('')}</select>
@@ -461,6 +474,7 @@ export class Hud {
         <button id="btn-audio-stop">Detener audio</button>
         <div class="hint">Micrófono: pausá la música para medir el ruido de sala. Línea / USB y sistema: adaptación automática durante la reproducción.</div>
         ${audioPanel}
+        ${safetyHTML}
         <div class="section-label">Rendimiento <span id="quality-meter"></span></div>
         <label class="control-row">Perfil gráfico<select id="graphics-profile">
           ${Object.entries(graphics).map(([k,p])=>`<option value="${k}">${p.label} · ${p.fps} FPS</option>`).join('')}
@@ -484,7 +498,7 @@ export class Hud {
           <div id="midi-status" class="hint">CC 1–11/20–25 mapeados · 26–29 macros · Pads 36–47 escenas/flash · 48–51 playlist/transición · 52–55 snapshot · 56–59 guardar snapshot · 60 Patio · 61–63 impacto/congelar/explosión · 64–70 looks · clock sincroniza BPM</div>
         </details>
         <details class="adv-group"><summary>Atajos de teclado</summary>
-          <div class="hint">1–9, 0, Q: escenas · Shift: sin espera · X: siguiente · T: tempo · A: automático · H: panel · F: pantalla completa · Espacio: flash · B: blackout · Esc: reset · Alt + 1–4: cargar snapshot · Alt + Shift + 1–4: guardar</div>
+          <div class="hint">1–9, 0, Q, W, E, J, Y, U: escenas · Shift: sin espera · X: siguiente · T: tempo · A: automático · H: panel · F: pantalla completa · Espacio: flash · B: blackout · Esc: reset · Alt + 1–4: cargar snapshot · Alt + Shift + 1–4: guardar</div>
         </details>
         <div class="btn-grid">
           <button id="btn-save">Guardar ajustes</button>
@@ -535,6 +549,36 @@ export class Hud {
   }
 
   bindEvents() {
+    const player=document.getElementById('track');
+    player.volume=.45;
+    const choose=document.getElementById('choose-track');
+    choose.onclick=()=>document.getElementById('track-file').click();
+    player.onemptied=()=>{if(player.hidden) choose.textContent='Elegir música local…';};
+    document.getElementById('track-file').onchange=async e=>{
+      const file=e.target.files[0];
+      e.target.value='';
+      if(!file) return;
+      try {
+        await this.capture.playFile(file,player);
+        if(!player.hidden) choose.textContent=file.name;
+      }
+      catch(error) { alert(error.message); }
+    };
+    for(const btn of document.querySelectorAll('[data-study]')) btn.onclick=()=>{
+      this.selectScene(this.engine.scenes.findIndex(s=>s.work?.id===btn.dataset.study));
+    };
+    for(const [key,mood] of [['original',1],['night',0]]) document.getElementById(key).onclick=()=>{
+      const w=workAt(State.curScene);
+      if(!w?.study) return;
+      State.studio[w.id].mood=mood;
+      document.querySelector('[data-studio="mood"]').value=mood;
+      saveSettingsSoon();
+    };
+    document.getElementById('dry').onclick=e=>{
+      State.dryRun=!State.dryRun;
+      e.currentTarget.setAttribute('aria-pressed',String(State.dryRun));
+      e.currentTarget.textContent='Respuesta de la obra: '+(State.dryRun?'apagada':'activa');
+    };
     const panelToggle = document.getElementById('btn-show-panel');
     const togglePanel = (minimize = false) => {
       const hidden = this.hud.classList.toggle('hidden');
@@ -1004,7 +1048,7 @@ export class Hud {
 
     const strobe = this.strobe;
     const flashBtn = document.getElementById('btn-flash');
-    const flashOn = () => (strobe.style.opacity = State.blackout?0:State.safety?.flash??this.flashOpacity);
+    const flashOn = () => (strobe.style.opacity = flashLimit(State));
     const flashOff = () => (strobe.style.opacity = 0);
     flashBtn.addEventListener('pointerdown', flashOn);
     flashBtn.addEventListener('pointerup', flashOff);
@@ -1121,7 +1165,7 @@ export class Hud {
     addEventListener('keydown', e => {
       const tag = e.target?.tagName;
       if (e.repeat || e.ctrlKey || e.metaKey) return;
-      if (e.code !== 'Escape' && ((tag === 'INPUT' && e.target.type !== 'range') || tag === 'SELECT' || tag === 'TEXTAREA' || e.target?.isContentEditable)) return;
+      if (e.code !== 'Escape' && ((tag === 'INPUT' && e.target.type !== 'range') || tag === 'SELECT' || tag === 'TEXTAREA' || tag === 'AUDIO' || e.target?.isContentEditable)) return;
 
       if (e.altKey && /^Digit[1-4]$/.test(e.code)) {
         e.preventDefault();
@@ -1150,7 +1194,7 @@ export class Hud {
           return;
         case 'Space':
           e.preventDefault();
-          strobe.style.opacity = State.blackout?0:State.safety?.flash??this.flashOpacity;
+          strobe.style.opacity = flashLimit(State);
           return;
         case 'KeyF':
           document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
@@ -1175,6 +1219,10 @@ export class Hud {
       else if (e.code === 'KeyQ') n = 10;
       else if (e.code === 'KeyW') n = 11;
       else if (e.code === 'KeyE') n = 12;
+      else {
+        const index=works.findIndex(w=>w.key && 'Key'+w.key===e.code);
+        if(index>=0) n=legacyCount+index;
+      }
       if (n >= 0 && n < this.engine.scenes.length) this.selectScene(n, { immediate: e.shiftKey });
     });
     addEventListener('keyup', e => { if (e.code === 'Space') strobe.style.opacity = 0; });
@@ -1372,6 +1420,9 @@ export class Hud {
   }
 
   syncSceneButtons() {
+    this.studioPanel?.sync();
+    this.hud.querySelectorAll('[data-study]').forEach(btn=>
+      btn.classList.toggle('active',btn.dataset.study===workAt(State.curScene)?.id));
     if (this.generator && this.genScene!==State.curScene) {
       this.genScene=State.curScene;
       const spec=byScene.get(State.curScene);
@@ -1466,6 +1517,7 @@ export class Hud {
   }
 
   syncAll() {
+    this.studioPanel?.sync();
     this.syncGenerator();
     this.syncMusic();
     this.lookPanel?.refresh();
@@ -1830,6 +1882,11 @@ export class Hud {
   }
 
   syncSingleParam(key, value) {
+    if(key.startsWith('art.')) {
+      this.studioPanel.sync();
+      saveSettingsSoon();
+      return;
+    }
     this.director.touch(key);
     if (key.startsWith('macro.')) return this.lookPanel.edited();
     if (key !== 'crossfade' && !key.startsWith('mod:')) this.lookPanel.cancel();
@@ -1914,6 +1971,7 @@ export class Hud {
     if (now - this.transportLast < minInterval) return;
     this.transportLast = now;
     this.direction.tick(now);
+    this.studioPanel.tick(now);
     this.updateMusic();
     updateAudioPanel(this.analyzer,now);
 
@@ -1944,6 +2002,7 @@ export class Hud {
       document.getElementById('render-stats').textContent=m ?
         `${output?'Salida':'Local'} · ${m.width}×${m.height} · ${m.fps} FPS\n`+
         `${m.ms} ms/cuadro · máx. ${m.worst} ms (última ventana)\n`+
+        `GPU: ${m.gpuMs==null?'temporizador no disponible':m.gpuMs+' ms'}\n`+
         `${m.calls} llamadas · ${m.triangles} triángulos · ${m.points} puntos\n`+
         `${m.geometries} geometrías · ${m.textures} texturas · ${m.programs} programas\n`+
         `${m.changes} cambios de calidad/tamaño · ${m.losses} pérdidas WebGL` : 'Esperando la salida…';

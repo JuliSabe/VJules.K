@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>VJules.K — Estudios audiovisuales 01</title>
+  <style>
+    *{box-sizing:border-box}
+    body{margin:auto;background:#101112;color:#f2f0e8;font:14px system-ui,sans-serif;max-width:1560px;padding:2.6vw 4vw}
+    header,footer,figcaption,nav{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+    header{margin-bottom:24px}
+    h1{font-size:clamp(18px,2vw,32px);margin:0;font-weight:520;letter-spacing:-.05em}
+    small,span,footer{color:#b5b5ad;font:12px ui-monospace,monospace}
+    b{color:#d1f471;font-weight:500}
+    main{display:grid;grid-template-columns:1fr 1fr;gap:22px 18px}
+    figure{margin:0;min-width:0}
+    video{display:block;width:100%;aspect-ratio:16/9;background:#080808;cursor:pointer}
+    button,a{font:inherit;border-radius:5px;padding:8px 12px;border:1px solid #47474a;background:transparent;color:inherit;cursor:pointer;text-decoration:none}
+    button:hover,a:hover,button[aria-pressed=true]{color:#101112;background:#d1f471}
+    figcaption{padding-top:10px}
+    figcaption button{border:0;padding:4px 0;color:#d1f471}
+    figcaption button:hover{background:transparent;color:white}
+    figcaption strong{font-size:16px;font-weight:550}
+    footer{margin-top:24px;padding-top:16px;border-top:1px solid #363638;line-height:1.5}
+    .solo{display:block;max-width:calc(136vh - 200px);margin:auto}
+    @media(max-width:740px){main{grid-template-columns:1fr}body{padding:22px 4vw}nav{gap:6px}}
+  </style>
+</head>
+<body>
+  <header>
+    <h1>VJules.K <b>/</b> Estudios audiovisuales <b>01</b></h1>
+    <nav>
+      <button id="all" aria-pressed="true">Las cuatro</button>
+      <button id="pair1">128 BPM</button>
+      <button id="pair2">96 BPM</button>
+      <button id="play">Reproducir</button>
+    </nav>
+  </header>
+  <main></main>
+  <footer>
+    <span>Elegí una obra para escucharla. En cada pareja suena una sola pista.<br>Contrafase contiene tramas de alto contraste.</span>
+    <a href="http://localhost:5173/lab.html" target="_blank" rel="noopener">Abrir laboratorio local ↗</a>
+  </footer>
+  <script>
+    const grid=document.querySelector('main'),play=document.querySelector('#play');
+    const items=[['exilio','Exilio'],['esclusa','La esclusa'],['medula','Médula'],['fase','Contrafase']];
+    let current=[0,1,2,3],playing=false;
+    const videos=items.map(([id,name],i)=>{
+      const fig=document.createElement('figure');
+      fig.innerHTML=`<video muted playsinline preload="auto" src="${id}.webm#t=1.1" aria-label="${name}"></video>
+        <figcaption><strong><b>0${i+1}</b>　${name}</strong><span>${i%2?'Ruptura · 96':'Presión · 128'}</span>
+        <button>Ver con audio ↗</button></figcaption>`;
+      const v=fig.querySelector('video');
+      fig.querySelector('button').onclick=()=>select([i]);
+      v.onclick=()=>current.length===1?toggle():select([i]);
+      v.onended=()=>{if(current.includes(i)) start();};
+      grid.append(fig);
+      return v;
+    });
+    function start(rewind=true){
+      playing=true;
+      play.textContent='Pausa';
+      for(const i of current){
+        const v=videos[i];
+        if(rewind) v.currentTime=0;
+        v.muted=current.length===4||i!==current[0];
+        v.play().catch(e=>{if(e.name!=='AbortError') pause();});
+      }
+    }
+    function pause(){
+      playing=false;play.textContent='Reproducir';
+      videos.forEach(v=>v.pause());
+    }
+    function toggle(){if(playing) pause();else start(false);}
+    function select(next){
+      pause();current=next;
+      grid.classList.toggle('solo',current.length===1);
+      videos.forEach((v,i)=>{
+        v.parentElement.hidden=!next.includes(i);
+        v.parentElement.querySelector('button').hidden=next.length===1;
+      });
+      for(const [i,key] of ['all','pair1','pair2'].entries()){
+        document.getElementById(key).setAttribute('aria-pressed',i===0?next.length===4:next.length===2&&next[0]===i-1);
+      }
+      start();
+    }
+    document.querySelector('#all').onclick=()=>select([0,1,2,3]);
+    document.querySelector('#pair1').onclick=()=>select([0,2]);
+    document.querySelector('#pair2').onclick=()=>select([1,3]);
+    play.onclick=toggle;
+    document.onkeydown=e=>{if(e.key==='Escape')select([0,1,2,3]);};
+    document.onvisibilitychange=()=>{if(document.hidden)pause();};
+  </script>
+</body>
+</html>

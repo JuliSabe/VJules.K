@@ -2,6 +2,28 @@
 
 Motor de visuales reactivo al audio para VJ en vivo, hecho con Three.js, shaders GLSL y Vite.
 
+## Ensayo nocturno · Visual Engine 2.0
+
+![Exilio, La esclusa, Médula y Contrafase en el show](docs/noche.webp)
+
+[Entrar al show en modo ensayo](http://localhost:5173/?gallery=exilio) · [Ver comparación con música](docs/respuesta.webm) · [Controles, ensayos y créditos](docs/noche.md)
+
+En **Escenas → Ensayo nocturno**, cargá un tema local. `K`, `L`, `M` y `N` eligen Exilio, La esclusa, Médula y Contrafase. `A` activa el director. Las cuatro obras comparten con el laboratorio sus materiales, simulaciones y reloj de composición. En el show entran al mezclador, los looks, los proyectos, el rack y la salida. Si ya tenías un perfil guardado, revisá sus permisos de escena antes de usar AUTO.
+
+## Laboratorio visual · Colección 01
+
+[Abrir laboratorio](http://localhost:5173/lab.html) · [Ver las cuatro tomas y la guía](docs/laboratorio.md)
+
+Exilio, La esclusa, Médula y Contrafase se evalúan en una página independiente. Con **Activar audio** escuchás la secuencia de prueba. Podés elegir un archivo local, editar un material, comparar dos variantes en movimiento y grabar el resultado. `1`–`4` cambian de estudio, `H` oculta el panel y `F` abre la pantalla completa. El laboratorio queda fuera de AUTO, playlists y proyectos. Para llevarlo sin conexión, ejecutá `npm run build:lab` y copiá `dist/lab/lab.html`.
+
+## Visual Engine 2.0
+
+![Capturas de Atlas de sal, Herbario abisal y Delta de tinta](docs/visual.webp)
+
+En **Escenas** seleccioná **Atlas de sal** (`J`), **Herbario abisal** (`Y`) o **Delta de tinta** (`U`). Abrí **Visual Engine 2.0** debajo de la grilla para elegir el acento, la armonía, la semilla, la cámara y el ritmo de transformación. En **Ajustes → Límites visuales** podés acotar flash y estrobo y suavizar los cambios de luminancia del render.
+
+Si tenías un perfil guardado, marcá las nuevas obras en **Permisos, tiempos y seguridad** para habilitarlas en AUTO. Las listas de permisos existentes se respetan. [Guía de uso, biblioteca de componentes, mediciones y límites](docs/visual.md).
+
 ## Auto Director 2.0 · Inicio rápido
 
 1. En **Ajustes**, seleccioná la entrada de audio y el perfil gráfico. En una notebook con gráfica integrada empezá con **Eco**.
@@ -119,7 +141,7 @@ El panel abre en **Escenas**. Arriba tenés **Salida**, **Ajustes** y los indica
 
 | Pestaña | Qué controla |
 |---|---|
-| **Escenas** | Las 13 escenas, controles de MaradonaRelief, modo de Vaso Campeón, niveles de Patio Cumbiero, tempo, transiciones, mezclador A/B y modo automático. |
+| **Escenas** | Las 20 escenas, ensayo nocturno, Visual Engine 2.0, controles de MaradonaRelief, modo de Vaso Campeón, niveles de Patio Cumbiero, tempo, transiciones, mezclador A/B y modo automático. |
 | **Estilo** | Presets, paleta, movimiento, color, respuesta al audio y cámara. |
 | **FX** | Rack de efectos, bloom, aberración, inversión de colores y moduladores. |
 | **Texto** | Contenido, visibilidad, rebote, estilo, posición, movimiento y logo. |
@@ -255,6 +277,8 @@ La salida recibe análisis de audio, paleta, parámetros, escena, mezclador A/B,
 | `Q` | Encolar escena 11 (Casa Nocturna) |
 | `W` | Encolar escena 12 (Patio Cumbiero, nota MIDI 60) |
 | `E` | Encolar escena 13 (MaradonaRelief) |
+| `J` / `Y` / `U` | Atlas de sal / Herbario abisal / Delta de tinta |
+| `K` / `L` / `M` / `N` | Exilio / La esclusa / Médula / Contrafase |
 | `+` / `-` | Subir o bajar el nivel de Patio Cumbiero |
 | `Shift` + escena | Cambio inmediato sin esperar la cuantización |
 | `T` | Tap tempo (marcá el pulso 3 veces o más) |
@@ -283,7 +307,7 @@ Cada escena se renderiza en su propio render target y se mezclan A y B al vuelo;
 
 - **Crossfader A/B** (0–1): con B en `—` elegí una escena B o mové el fader (toma la escena siguiente). **⇄ Invertir A/B** intercambia capas y **↺ Cortar a A** vuelve a una sola escena.
 - **Transición** para cambios de escena y `X`: `Corte inmediato`, `1 tiempo`, `2 tiempos` o `1 compás` (los cambios se cuantizan según el selector de Escenas).
-- **Modo de mezcla**: `Crossfade`, `Aditivo`, `Screen` o `Luma wipe`. La mezcla viaja a la salida como `mx` (`[A, B, crossfade, modo]`).
+- **Modo de mezcla**: `Crossfade`, `Aditivo`, `Screen`, `Luma wipe`, `Marea`, `Teselas` o `Estratos`. La mezcla viaja a la salida como `mx` (`[A, B, crossfade, modo]`).
 
 ### Rack de FX
 
@@ -360,5 +384,5 @@ test/         Tests de configuración, estado, texto, física, tempo, scheduler,
 ## Limitaciones conocidas
 
 - La captura de audio del sistema depende de Chrome/Edge y de las opciones del diálogo de compartir pantalla.
-- Las fuentes se cargan desde Google Fonts; para un show totalmente offline conviene self-hostearlas.
+- La versión web carga fuentes desde Google Fonts. El HTML autónomo usa las fuentes instaladas o sus alternativas locales para evitar solicitudes de red.
 - El flash es un destello blanco a pantalla completa: usar con precaución en personas fotosensibles.

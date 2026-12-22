@@ -5,12 +5,14 @@ import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { State, SCENE_PALETTES } from './State.js';
 import { graphics, pixelRatio } from '../config/graphics.js';
 import { FrameMetrics } from './FrameMetrics.js';
+import { GpuTimer } from '../visual/GpuTimer.js';
 import { TRANSITION_BEATS, TRANSITION_MODES } from '../config/settings.js';
 import {
   FinalShader,
   RGBSplitShader,
   MixPass,
   FeedbackPass,
+  LuminancePass,
   KaleidoShader,
   MirrorShader,
   PixelateShader,
@@ -42,6 +44,7 @@ export class Engine {
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     this.renderer.info.autoReset = false;
     this.metrics = new FrameMetrics();
+    this.gpu=new GpuTimer(this.renderer.getContext(),this.metrics);
     this.renderer.setPixelRatio(pixelRatio(innerWidth,innerHeight,devicePixelRatio,State.quality,1,graphics[State.profile]));
     this.renderer.setSize(innerWidth, innerHeight);
     this.hasFrame = false;
@@ -78,11 +81,15 @@ export class Engine {
     this.composer.addPass(this.rgbSplitPass);
     this.composer.addPass(this.strobePass);
     this.composer.addPass(this.finalPass);
+    this.limiter=new LuminancePass();
+    this.composer.addPass(this.limiter);
 
     // Render targets para la escena A y B del mezclador.
     const rtOpts = { type: THREE.HalfFloatType, depthBuffer: true };
     this.rtA = new THREE.WebGLRenderTarget(1, 1, rtOpts);
     this.rtB = new THREE.WebGLRenderTarget(1, 1, rtOpts);
+    this.rtA.depthTexture=new THREE.DepthTexture(1,1);
+    this.rtB.depthTexture=new THREE.DepthTexture(1,1);
     this._drawSize = new THREE.Vector2(1, 1);
     this._feedbackWasOn = false;
 
@@ -116,6 +123,9 @@ export class Engine {
       this.metrics.losses++;
     };
     this.onRestore = () => {
+      for(const s of this.scenes) if(s.stage) s.invalid=true;
+      this.limiter.resetHistory();
+      this.gpu=new GpuTimer(this.renderer.getContext(),this.metrics);
       this.contextLost = false;
       this.renderer.info.autoReset = false;
       this._lastFrame = 0;
@@ -140,6 +150,7 @@ export class Engine {
     this.composer.dispose();
     this.rtA.dispose();
     this.rtB.dispose();
+    this.gpu.dispose();
     this.renderer.dispose();
     this.renderer.domElement.remove();
   }
@@ -149,7 +160,7 @@ export class Engine {
     if (!scene) return null;
     if (!scene._inited) {
       scene.setProfile(State.pressure?graphics.eco:graphics[State.profile]);
-      try { scene.init(); }
+      try { scene.init(this.renderer); }
       catch (error) {
         try { scene.dispose(); } catch { scene.group.clear(); }
         throw error;
@@ -179,7 +190,7 @@ export class Engine {
       const failed=error=>this.onSceneError?.(index,error);
       try {
         const scene = this.ensureScene(index);
-        if (scene.generative && !this.contextLost && this.renderer.extensions.has('KHR_parallel_shader_compile')) {
+        if ((scene.generative || scene.work) && !this.contextLost && this.renderer.extensions.has('KHR_parallel_shader_compile')) {
           this.renderer.compileAsync(this.sceneNodes[index],this.camera).catch(failed);
         }
       } catch (error) { failed(error); }
@@ -206,7 +217,7 @@ export class Engine {
     this.transition.progress = 0;
   }
 
-  setScene(idx, { immediate = false, beats: directedBeats } = {}) {
+  setScene(idx, { immediate = false, beats: directedBeats,mode } = {}) {
     const i = Math.trunc(idx);
     if (!Number.isInteger(i) || i < 0 || i >= this.scenes.length) return;
     this.ensureScene(i);
@@ -235,7 +246,7 @@ export class Engine {
     State.curScene = i;
     State.crossfade = 0;
     State.mixAnimating = true;
-    this.transition = { active: true, progress: 0, beats };
+    this.transition = { active: true, progress: 0, beats,mode };
     this.applyScenePalette(i);
   }
 
@@ -346,7 +357,7 @@ export class Engine {
 
   updateAdaptive() {
     const a = this.adaptive;
-    const avg = a.ms / Math.max(1, a.frames);
+    const avg = Math.max(a.ms / Math.max(1, a.frames),this.gpu?.mean??0);
     a.ms = 0;
     a.frames = 0;
     a.timer = 0;
@@ -406,15 +417,17 @@ export class Engine {
     const { chaos, air, energy } = State.visualMacros;
     const { impact, burst } = State.live;
     const fx = Object.assign(this._rack ??= {},State.visual.fx);
-    fx.feedback = Math.min(1, State.fx.feedback + air * .48 + burst * .25);
-    fx.kaleido = Math.min(1, State.fx.kaleido + chaos * .65);
-    fx.zoomBlur = Math.min(1, State.fx.zoomBlur + energy * .12 + impact * .45 + burst * .72);
+    fx.feedback = Math.min(1, fx.feedback + air * .48 + burst * .25);
+    fx.kaleido = Math.min(1, fx.kaleido + chaos * .65);
+    fx.zoomBlur = Math.min(1, fx.zoomBlur + energy * .12 + impact * .45 + burst * .72);
     if (State.safety) {
       const fixed=State.visual.fixedFx;
       if (fixed) for (const key in fixed) if (fixed[key]) fx[key]=State.visual.fx[key];
       for (const key in fx) if (key!=='strobe' && !State.safety.effects.includes(key)) fx[key]=0;
+      const work=this.scenes?.[State.curScene]?.work;
+      if(work) for(const key in fx) if(!fixed?.[key] && !work.effects.includes(key)) fx[key]=0;
     }
-    fx.strobe=Math.min(fx.strobe,State.safety?.strobe??State.strobeLimit??1);
+    fx.strobe=Math.min(fx.strobe,State.limits.strobe,State.safety?.strobe??State.strobeLimit??1);
     if (State.pressure) fx.feedback=fx.zoomBlur=fx.kaleido=0;
     const on = this._enabled ??= {};
     for (const key in fx) on[key] = fx[key] > .01;
@@ -440,6 +453,7 @@ export class Engine {
   }
 
   updateCamera(scene, analyzer) {
+    if(scene.directCamera) return scene.directCamera(this.camera);
     const { swayX, swayY, zoom } = analyzer.springs;
     const motion = scene.cameraMotion ?? 1;
     this.camera.position.set(
@@ -466,6 +480,15 @@ export class Engine {
     if (this.disposed || this.contextLost || (State.live.frozen && this.hasFrame)) return;
     const active = this.scenes[State.sceneA];
     if (!active) return;
+    this.gpu?.begin();
+    try { this.draw(dt,time,analyzer,active); }
+    finally { this.gpu?.end(); }
+  }
+
+  get mixMode() {
+    return this.transition.active && this.transition.mode || State.transitionMode;
+  }
+  draw(dt,time,analyzer,active) {
 
     // Medición para la resolución adaptativa (ignora saltos de pestaña oculta).
     const nowMs = performance.now();
@@ -497,15 +520,15 @@ export class Engine {
     // Mantener ambas simulaciones al día, pero evitar dibujar el canal
     // invisible. Aditivo y Screen siguen usando A incluso con el fader a 1.
     const useB = !!sceneB && State.crossfade > 0;
-    const onlyB = useB && State.crossfade === 1 &&
-      (State.transitionMode === 'fade' || State.transitionMode === 'wipe');
+    const replace=this.mixMode!=='add' && this.mixMode!=='screen';
+    const onlyB = useB && State.crossfade === 1 && replace;
     const profile = State.pressure?graphics.eco:graphics[State.profile];
     const mixing = useB && !onlyB;
     ctx.cheap = !profile.bloom;
     // Reducir el trabajo progresivamente, evitando saltos de densidad al
     // entrar y salir de un fundido o al tocar el fader manual.
     const twoChannels = mixing ? Math.min(1,4*State.crossfade,
-      State.transitionMode==='fade' || State.transitionMode==='wipe' ? 4*(1-State.crossfade) : 1) : 0;
+      replace ? 4*(1-State.crossfade) : 1) : 0;
     const fraction = profile.points * (1-twoChannels*(1-profile.mix)) * (this.adaptive.scale ?? 1);
     active.budget?.(fraction);
     active.update(ctx);
@@ -521,7 +544,11 @@ export class Engine {
     this.mixPass.uniforms.tA.value = onlyB ? this.rtB.texture : this.rtA.texture;
     this.mixPass.uniforms.tB.value = useB ? this.rtB.texture : this.rtA.texture;
     this.mixPass.uniforms.uMix.value = useB ? State.crossfade : 0;
-    this.mixPass.uniforms.uMode.value = MIX_MODE_INDEX[State.transitionMode] ?? 0;
+    this.mixPass.uniforms.uMode.value = MIX_MODE_INDEX[this.mixMode] ?? 0;
+    if(this.mixPass.uniforms.depthA) {
+      this.mixPass.uniforms.depthA.value=this.rtA.depthTexture;
+      this.mixPass.uniforms.depthB.value=useB?this.rtB.depthTexture:this.rtA.depthTexture;
+    }
 
     // Bloom controlado para mantener contraste y saturación limpia
     const blend = useB ? State.crossfade : 0;
@@ -531,6 +558,7 @@ export class Engine {
     const bloom = Math.min(3, State.visual.bloomBase + drama * .48 + air * .36 + impact * .6 + burst * .85);
     this.bloomPass.strength = bloom + THREE.MathUtils.lerp(
       active.bloomPulse ?? pulse, sceneB?.bloomPulse ?? pulse, blend);
+    this.bloomPass.strength*=THREE.MathUtils.lerp(active.work?.bloom??1,sceneB?.work?.bloom??1,blend);
     this.bloomPass.enabled = profile.bloom && !(State.autoQuality && this.adaptive.bloomOff);
 
     this.updateRack(time);
@@ -541,13 +569,15 @@ export class Engine {
     }
     this.strobePass.uniforms.uAmt.value *= THREE.MathUtils.lerp(
       active.strobe ?? 1, sceneB?.strobe ?? 1, blend);
-    this.strobePass.uniforms.uAmt.value=Math.min(State.safety?.strobe??State.strobeLimit??1,this.strobePass.uniforms.uAmt.value);
+    this.strobePass.uniforms.uAmt.value=Math.min(State.limits.strobe,State.safety?.strobe??State.strobeLimit??1,this.strobePass.uniforms.uAmt.value);
 
     this.rgbSplitPass.uniforms.uAb.value = 0.18 + analyzer.kick * 1.15 + analyzer.hat * 0.35;
     const split = Math.min(3, State.visual.abAmount + chaos * 1.6 + burst * 1.8);
     this.rgbSplitPass.uniforms.uAmt.value = split * THREE.MathUtils.lerp(
       active.rgbSplit ?? 1, sceneB?.rgbSplit ?? 1, blend);
     this.finalPass.uniforms.uT.value = time;
+    const optical=active.work?.id==='fase'||useB&&sceneB.work?.id==='fase';
+    this.limiter?.configure(Math.max(State.limits.slew,optical?.38:0),dt);
 
     this.composer.render();
     this.metrics?.record(this.renderer.info);

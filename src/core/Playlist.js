@@ -2,7 +2,8 @@
 // Los cambios se disparan sobre bordes de compás para entrar a tiempo.
 
 export const MAX_PLAYLIST_ITEMS = 64;
-export const SCENE_COUNT = 13;
+import { works, legacyCount } from '../visual/Works.js';
+export const SCENE_COUNT = legacyCount+works.length;
 
 const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
 

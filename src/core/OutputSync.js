@@ -2,6 +2,7 @@ import { State, PALETTES, houseFlag, patioLevel } from './State.js';
 import { reliefConfig } from '../config/relief.js';
 import { configuration, generators } from '../generative/Composition.js';
 import { profileKey } from '../config/graphics.js';
+import { workAt,limits } from '../visual/Works.js';
 import { TEXT_MOTIONS } from '../config/text.js';
 import { FX_RACK, TRANSITION_MODES, defaultFxRack } from '../config/settings.js';
 import { macros, liveState } from '../config/performance.js';
@@ -150,10 +151,12 @@ export class OutputSync {
       return;
     }
 
-    // El estado se envía a ~30 Hz (suficiente para el render de salida) para
-    // no saturar el postMessage ni el hilo principal con trabajo duplicado.
+    // Las simulaciones de Visual Engine transportan posición y cámara.
+    // Para 60 FPS evitar repetir la misma pose en dos cuadros consecutivos.
     const now = performance.now();
-    if (now - this.lastSend < 30) return;
+    const live=workAt(State.sceneA) || workAt(State.sceneB);
+    const interval=live && State.profile!=='eco' && State.fpsCap!==30?12:30;
+    if (now - this.lastSend < interval) return;
     this.lastSend = now;
 
     // Leer layout (innerText/offsetLeft) a 60 Hz fuerza reflows. Lo hacemos ~12 Hz.
@@ -183,6 +186,7 @@ export class OutputSync {
       p: State.visual.params,
       safety:State.safety, pressure:State.pressure, fixedFx:State.visual.fixedFx,strobeLimit:State.strobeLimit,
       ft: State.flowTime,
+      art:{},limits:State.limits,
       shockAge: State.shockAge,
       profile: State.profile, paletteMode: State.paletteMode, hueAuto: State.hueAuto,
       current: State.palCur,
@@ -215,9 +219,12 @@ export class OutputSync {
       bt: State.beatCount,
       bs: State.bpmSource,
       blk: State.blackout,
-      mx: [State.sceneA, State.sceneB, State.crossfade, State.transitionMode],
+      mx: [State.sceneA, State.sceneB, State.crossfade, this.engine?.mixMode??State.transitionMode],
       fx: { ...State.visual.fx }
     };
+    for(const i of [State.sceneA,State.sceneB]) {
+      if(workAt(i) && State.artFrames[i]) msg.art[i]=State.artFrames[i];
+    }
     for (const {id,clock} of generators) {
       msg[id]=State.visual[id];
       msg[clock]=State[clock];
@@ -255,6 +262,12 @@ export class OutputSync {
     }
     if (State.isOutput) {
       State.fixedFx=d.fixedFx;
+      State.limits=limits(d.limits);
+      if(d.art && Array.isArray(d.mx)) for(const i of d.mx.slice(0,2)) {
+        const w=workAt(i),v=d.art[i];
+        if(w && v?.wave?.length===32 && w.shots[v.previous] && w.shots[v.shot] &&
+          (!w.budget.agents || v.birds?.length===6*w.budget.agents)) State.artFrames[i]=v;
+      }
       State.strobeLimit=d.strobeLimit;
       State.safety=Array.isArray(d.safety?.effects)?d.safety:null;
       if (State.pressure!==!!d.pressure) {

@@ -29,15 +29,22 @@ import { preservePreviousSession, saveAutosave } from './core/Project.js';
 import { soakOptions, startSoak } from './core/Soak.js';
 import { graphics } from './config/graphics.js';
 import { ShowControl } from './generative/ShowControl.js';
+import { works,flashLimit,indexOfWork } from './visual/Works.js';
+import { Artwork } from './visual/Artwork.js';
+import { StudyArtwork } from './visual/Stage.js';
+import { loadModel } from './visual/Exilio.js';
+import { VisualClock } from './visual/Score.js';
 
 // Cargar ajustes antes de crear el Engine para que calidad/params estén listos.
 const soak = !State.isOutput && soakOptions(location.search);
+const gallery=!State.isOutput && !soak?indexOfWork(new URLSearchParams(location.search).get('gallery')):null;
 if (soak) {
   State.diagnosticRun=true;
   State.profile=soak.profile;
   State.fpsCap=graphics[soak.profile].fps;
-} else loadSettings();
-const backupReady = !soak && !State.isOutput && preservePreviousSession();
+} else if(gallery!=null) State.diagnosticRun=true;
+else loadSettings();
+const backupReady = !State.diagnosticRun && !State.isOutput && preservePreviousSession();
 
 const strobe = document.getElementById('strobe-overlay');
 let audioStatusText = '';
@@ -74,11 +81,13 @@ const scenes = [
   new VasoGPU(),
   new NightHouseGPU(),
   new PatioCumbieroGPU(),
-  relief
+  relief,
+  ...works.map((w,i)=>w.study?new StudyArtwork(w,i):new Artwork(w,i))
 ];
 
+await loadModel().catch(error=>console.warn('Exilio sin malla',error));
 const engine = new Engine(document.getElementById('canvas-container'), scenes);
-engine.setScene(5, { immediate: true }); // Arranca en Synth Ocean GPU
+engine.setScene(gallery??5, { immediate: true });
 
 const tempo = analyzer.tempo;
 const modulators = new Modulators(State.modulators);
@@ -105,7 +114,7 @@ if (import.meta.env.DEV) {
 const midi = new MidiController({
   onSceneChange: idx => hud?.selectScene(idx),
   onParamChange: (key, val) => hud?.syncSingleParam(key, val),
-  onFlash: on => (strobe.style.opacity = on && !State.blackout ? State.safety?.flash??.6 : 0),
+  onFlash: on => (strobe.style.opacity = on ? flashLimit(State) : 0),
   onStatus: msg => {
     const el = document.getElementById('midi-status');
     if (el) el.innerText = msg;
@@ -143,12 +152,22 @@ engine.onSceneError=(index,error)=>{
 if (import.meta.env.DEV) window.__vjules.director=autoDirector;
 
 hud.init();
+if(gallery!=null) {
+  const study=scenes[gallery].work.study;
+  analyzer.sectionDemo=!study;
+  document.getElementById('btn-hide-txt').click();
+  if(study) {
+    document.getElementById('rehearsal').open=true;
+    document.getElementById('art-studio').open=true;
+  } else document.getElementById('btn-show-panel').click();
+}
 outputSync.init();
 const measure = soak && startSoak(engine,State,soak,autoDirector);
 if (soak && !soak.panel) document.getElementById('hud').style.display='none';
 
 if (!State.isOutput) {
   const show = new ShowControl();
+  const visualClock=new VisualClock();
   let last = performance.now();
   const audioTick = () => {
     const now = performance.now();
@@ -185,7 +204,10 @@ if (!State.isOutput) {
     modulators.update({ beats: tempo.beats, analyzer, state: State });
     if (!State.blackout) playlist.update(tempo.beats);
     // La vista dirigida incorpora las rutas activas sin modificar sus bases.
-    try { autoDirector.update(dt,scenes.length,playlist.playing); }
+    try {
+      autoDirector.update(dt,scenes.length,playlist.playing);
+      visualClock.advance(dt,State,analyzer.music,autoDirector);
+    }
     catch (err) { autoDirector.recover(err); }
     // Con la salida abierta y la vista previa oculta no hace falta refrescar
     // los medidores del HUD a 60 Hz; el transporte queda en 4 Hz.
@@ -230,7 +252,7 @@ if (!State.isOutput) {
         hud.setProjectStatus('Falló el autosave. Exportá el show como JSON.', true);
       }
     }, 15000);
-  } else if (!soak) {
+  } else if (!State.diagnosticRun) {
     hud.setProjectStatus('Sin espacio para respaldar la sesión anterior. Autosave pausado; exportá el show.', true);
   }
 }
@@ -275,7 +297,7 @@ function animate() {
   // Congelar sólo la imagen 3D: reloj, mezcla, seguridad y overlays siguen activos.
   const brightness=String(State.safety?.brightness??1);
   if (outputSync.stage.style.opacity!==brightness) outputSync.stage.style.opacity=brightness;
-  if (State.safety && +strobe.style.opacity>State.safety.flash) strobe.style.opacity=State.safety.flash;
+  if (+strobe.style.opacity>flashLimit(State)) strobe.style.opacity=flashLimit(State);
   try { engine.render(dt, State.flowTime, analyzer); }
   catch (err) {
     engine.metrics.fault=String(err).slice(0,120);

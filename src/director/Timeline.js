@@ -1,4 +1,5 @@
 import { byScene } from '../generative/Composition.js';
+import { isTheme } from '../visual/Works.js';
 
 // La sección musical describe el audio. La fase describe la intención visual.
 // Un silencio o un acento puede alterar el clima sin cambiar de escena.
@@ -36,7 +37,7 @@ export function advanceTimeline(d,dt) {
   const drop=m.drop && d.timer>=4 && d.now-d.lastDrop>18;
   if (drop) d.lastDrop=d.now;
   if (d.targets && !drop && (m.candidate==='build' || !due)) return;
-  const excluded=!p.scenes.includes(s.curScene) || (!p.themes && s.curScene>=7);
+  const excluded=!p.scenes.includes(s.curScene) || (!p.themes && isTheme(s.curScene));
   const change=d.age>=duration && !drop && !calm &&
     (m.phrase || m.confidence<.45 || d.age>duration+16);
   return excluded || change?'scene':'variation';

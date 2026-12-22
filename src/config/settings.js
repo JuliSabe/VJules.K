@@ -92,7 +92,10 @@ export const TRANSITION_MODES = [
   { id: 'fade', label: 'Crossfade' },
   { id: 'add', label: 'Aditivo' },
   { id: 'screen', label: 'Screen' },
-  { id: 'wipe', label: 'Luma wipe' }
+  { id: 'wipe', label: 'Luma wipe' },
+  { id: 'tide', label: 'Marea · refracción' },
+  { id: 'shatter', label: 'Teselas · dispersión' },
+  { id: 'strata', label: 'Estratos · profundidad' }
 ];
 
 export const SNAPSHOT_SLOTS = 4;

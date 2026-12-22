@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>VJules.K · Laboratorio</title>
+  <link rel="icon" href="data:,">
+</head>
+<body>
+  <canvas id="screen"></canvas>
+  <aside id="panel">
+    <header><strong>VJules.K <i>/ LAB 01</i></strong><button id="hide" title="Ocultar · H">Ocultar · H</button></header>
+    <nav id="works"></nav>
+    <p id="note"></p>
+    <label>Ensayo<select id="pattern">
+      <option value="club">Presión · 128 BPM</option>
+      <option value="half">Ruptura · 96 BPM</option>
+      <option value="air">Suspensión · 80 BPM</option>
+    </select></label>
+    <div class="row"><button id="sound">Activar audio</button><button id="restart">Repetir</button><button id="pause">Pausa</button></div>
+    <label class="file">Escuchar archivo local<input type="file" id="song" accept="audio/*"></label>
+    <div id="timeline"><div></div></div>
+    <output id="music"></output>
+    <section id="knobs"></section>
+    <details>
+      <summary>Material · fragmento GLSL</summary>
+      <p>Editá el color <code>c</code> de B. Disponés de <code>uvLab</code>, <code>clockTime</code>, <code>low</code>, <code>middle</code> y <code>drive</code>.</p>
+      <textarea id="code" aria-label="Acabado GLSL" spellcheck="false" rows="5" maxlength="1600"></textarea>
+      <div class="row"><button id="apply">Probar</button><button id="silver">Ej. Plata</button><button id="clear">Original</button></div>
+      <output id="log"></output>
+    </details>
+    <label>Calidad<select id="quality">
+      <option value="auto">Automática</option><option value="0">Eco</option>
+      <option value="1">Equilibrada</option><option value="2">Alta</option>
+    </select></label>
+    <output id="meter"></output>
+    <div class="row"><input id="preset" maxlength="36" placeholder="Nombre del preset" aria-label="Nombre del preset"><button id="save">Guardar</button></div>
+    <div class="row"><select id="saved" aria-label="Presets guardados"></select><button id="remove">Borrar</button></div>
+    <div class="row"><button id="copy">Fijar A</button><button id="compare" disabled>Comparar</button><button id="full">Pantalla · F</button></div>
+    <div id="split" hidden>
+      <label>A / B<select id="mix"><option value="-1">Divisor</option><option value="0">Fundido</option><option value="4">Marea</option><option value="5">Teselas</option></select></label>
+      <input type="range" id="wipe" value="50" aria-label="Posición del cruce">
+    </div>
+    <button id="record">Grabar 15 s · WebM</button>
+    <a id="download" hidden>Descargar toma</a>
+    <footer>1–4 · Obra &nbsp; / &nbsp; Espacio · Pausa &nbsp; / &nbsp; Doble clic · Panel</footer>
+  </aside>
+  <div role="status" id="status"></div>
+  <script type="module" src="./src/lab/main.js"></script>
+</body>
+</html>

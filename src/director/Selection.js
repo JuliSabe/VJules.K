@@ -1,4 +1,5 @@
 import { catalog } from './Profiles.js';
+import { isTheme,workAt } from '../visual/Works.js';
 import { byScene, Sequence } from '../generative/Composition.js';
 import { styles } from '../generative/styles.js';
 
@@ -56,12 +57,14 @@ export function rank(d,count) {
   const rows=[];
   for (let i=0;i<Math.min(count,catalog.length);i++) {
     const [universe,family,movement,material,energy,cost]=catalog[i];
-    const required=!p.scenes.includes(s.curScene) || !p.themes && s.curScene>=7;
+    const required=!p.scenes.includes(s.curScene) || !p.themes && isTheme(s.curScene);
+    const peak=music.drop || music.section==='climax' || music.phrase && music.level>.32;
     const reason=!p.scenes.includes(i)?'perfil':
       d.failed.has(i)?'fallo':i===s.curScene?'actual':
-      i>=7 && !p.themes?'temáticas desactivadas':
+      isTheme(i) && !p.themes?'temáticas desactivadas':
       pressure && cost>1?'carga':
-      i>=7 && !d.forced && !required && (music.level<.23 || now-d.lastTheme<360)?'reserva temática':'';
+      isTheme(i) && !d.forced && !required && (music.level<.23 || now-d.lastTheme<360 ||
+        d.analyzer.music && !peak && p.scenes.some(j=>!isTheme(j)))?'reserva temática':'';
     if (reason) { rows.push({i,reason}); continue; }
     const fatigue=memory.fatigue('scene',i,now)*2+
       memory.fatigue('family',family,now)*.65+memory.fatigue('material',material,now)*.4+
@@ -69,7 +72,10 @@ export function rank(d,count) {
     const same=universe===catalog[s.curScene][0];
     const continuity=same?(now-d.universeSince>300?-1:p.coherence):0;
     const fit=1-Math.abs(energy-d.intensity);
-    const score=fit*2+continuity-fatigue*(.6+p.creativity)+d.rand()*p.creativity
+    const id=workAt(i)?.id;
+    const affinity=id==='esclusa'&&music.section==='build'||id==='exilio'&&peak||
+      id==='medula'&&music.section==='break'||id==='fase'&&d.analyzer.music?.rhythm?.syncopation>.42;
+    const score=fit*2+(affinity?.83:0)+continuity-fatigue*(.6+p.creativity)+d.rand()*p.creativity
       -cost*(s.profile==='eco'?.25:.07);
     rows.push({i,score,reason:`afinidad ${fit.toFixed(2)}, fatiga ${fatigue.toFixed(2)}, costo ${cost}`});
   }

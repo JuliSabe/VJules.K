@@ -7,6 +7,7 @@ import { Controls, locks } from '../director/Controls.js';
 import { PerformanceGuard } from '../director/Performance.js';
 import { advanceTimeline } from '../director/Timeline.js';
 import { catalog, shows, profile } from '../director/Profiles.js';
+import { isTheme,workAt } from '../visual/Works.js';
 
 export class AutoDirector {
   memory=new VisualMemory();
@@ -123,6 +124,7 @@ export class AutoDirector {
       if (s.live.frozen || s.mixAnimating || this.services.scheduler?.pending) return false;
       this.hold=false;
       if (action==='next') {
+        if(workAt(s.curScene)) s.visualCue=s.curScene;
         const spec=byScene.get(s.curScene);
         if (spec && s.visual[spec.id].style!=='original' && !this.blocked(spec.id)) {
           const seconds=s.visual[spec.id].seconds, start=s[spec.clock];
@@ -178,7 +180,7 @@ export class AutoDirector {
       if (this.scene!=null) s.directorCue=null;
       if (catalog[this.scene]?.[0]!==catalog[i][0]) this.universeSince=this.now;
       this.scene=i;
-      if (i>=7) this.lastTheme=this.now;
+      if (isTheme(i)) this.lastTheme=this.now;
       this.age=0;
       this.observed=null;
       this.memory.record({...identity(i),shape:null,camera:null,composition:null,pattern:null,seed:null,mutation:null},this.now);
@@ -214,7 +216,10 @@ export class AutoDirector {
         i=choice;
         prepare(this,i);
         const beats=this.pressure?0:this.forced?1:this.intensity>.68?2:4;
-        try { this.onSceneChange?.(i,{beats,immediate:beats===0}); }
+        const out=workAt(previous),incoming=workAt(i);
+        const modes=(incoming??out)?.transitions.filter(mode=>!out || out.transitions.includes(mode));
+        const mode=modes?.length?modes[Math.floor(this.rand()*modes.length)]:undefined;
+        try { this.onSceneChange?.(i,{beats,immediate:beats===0,mode}); }
         catch (err) {
           this.failed.add(i);
           this.note(`Escena ${i+1} descartada: ${String(err).slice(0,100)}`);
@@ -243,7 +248,9 @@ export class AutoDirector {
         if (score>best) { best=score; this.targets=look; }
       }
     }
-    const pool=p.effects.filter(k=>!this.pressure || k==='mirror'||k==='pixelate');
+    const work=workAt(i);
+    if(work && internal && !this.hold && (this.music.drop || this.music.phrase && lane===1)) s.visualCue=i;
+    const pool=p.effects.filter(k=>(!work || work.effects.includes(k)) && (!this.pressure || k==='mirror'||k==='pixelate'));
     if (this.intensity<.24 || this.phase==='Resolución' || !pool.includes(this.effect)) this.effect='';
     if (previous===i && (lane===2 || lane===-1) && this.intensity>=.24 && this.phase!=='Resolución') {
       this.effect=pool.sort((a,b)=>this.memory.fatigue('effect',a,this.now)-

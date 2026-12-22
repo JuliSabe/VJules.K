@@ -1,6 +1,7 @@
 import { graphics, profileKey } from '../config/graphics.js';
 import { byId } from '../generative/Composition.js';
 import { shows } from '../director/Profiles.js';
+import { indexOfWork } from '../visual/Works.js';
 
 // Prueba local, sin permisos de audio ni escritura de proyectos.
 export function soakOptions(search) {
@@ -13,7 +14,7 @@ export function soakOptions(search) {
     profile: profileKey(q.get('profile') || 'eco'),
     director:Object.hasOwn(shows,q.get('director'))?q.get('director'):null,
     panel:q.get('panel')==='1',
-    scene: byId.get(q.get('scene'))?.scene ?? null
+    scene: byId.get(q.get('scene'))?.scene ?? indexOfWork(q.get('scene'))
   };
 }
 

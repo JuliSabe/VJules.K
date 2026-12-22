@@ -1,4 +1,5 @@
 ﻿import { State } from '../core/State.js';
+import { workAt } from '../visual/Works.js';
 import { MACROS, unit } from '../config/performance.js';
 import { PARAM_DEFS, FX_DEFS, FX_RACK, ALL_BY_KEY } from '../config/settings.js';
 
@@ -42,7 +43,8 @@ const DEFAULT_MAP = {
     60: 'scene:11',
     61: 'live:impact', 62: 'live:frozen', 63: 'live:burst',
     64: 'look:0', 65: 'look:1', 66: 'look:2',
-    67: 'look:3', 68: 'look:4', 69: 'look:5', 70: 'look:6'
+    67: 'look:3', 68: 'look:4', 69: 'look:5', 70: 'look:6',
+    71:'scene:16',72:'scene:17',73:'scene:18',74:'scene:19'
   },
   relative: {},
   cc14: {},
@@ -54,7 +56,9 @@ const DEFAULT_MAP = {
 const MAX_BANKS = 4;
 const ACTION_PREFIXES = ['scene:', 'snapshot:', 'playlist:', 'transition:', 'bank:', 'live:', 'look:'];
 const macroDefs = new Map(MACROS.map(d => [`macro.${d.key}`, { ...d, min: 0, max: 1 }]));
+const artDefs=new Map(['cut','force','response','travel','complexity'].map(key=>['art.'+key,{key,min:0,max:1}]));
 function currentValue(target) {
+  if(artDefs.has(target)) return State.studio[workAt(State.curScene)?.id]?.[artDefs.get(target).key];
   if (macroDefs.has(target)) return State.macros[macroDefs.get(target).key];
   return target in State.params ? State.params[target] : State[target];
 }
@@ -440,6 +444,14 @@ export class MidiController {
   }
 
   setParamValue(target, value) {
+    if(artDefs.has(target)) {
+      const c=State.studio[workAt(State.curScene)?.id],key=artDefs.get(target).key;
+      if(c && key in c) {
+        c[key]=Math.max(key==='complexity'?.15:0,unit(value));
+        this.onParamChange?.(target,c[key]);
+      }
+      return;
+    }
     if (macroDefs.has(target)) {
       State.macros[macroDefs.get(target).key] = unit(value);
       this.onParamChange?.(target, unit(value));
@@ -479,7 +491,7 @@ export class MidiController {
       return;
     }
 
-    const def = macroDefs.get(target) ?? ALL_BY_KEY.get(target);
+    const def = artDefs.get(target) ?? macroDefs.get(target) ?? ALL_BY_KEY.get(target);
     if (!def || def.type === 'select') return;
 
     if (this.pickupEnabled) {
@@ -510,7 +522,7 @@ export class MidiController {
       return;
     }
 
-    const def = macroDefs.get(target) ?? ALL_BY_KEY.get(target);
+    const def = artDefs.get(target) ?? macroDefs.get(target) ?? ALL_BY_KEY.get(target);
     if (!def || def.type === 'select') return;
     const current = currentValue(target);
     const span = def.max - def.min;

@@ -2,9 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PALETTES, SCENE_PALETTES, State } from '../src/core/State.js';
 import { PARAM_DEFS } from '../src/config/settings.js';
+import { SCENE_COUNT } from '../src/core/Playlist.js';
 
 test('cada escena tiene una paleta válida', () => {
-  assert.equal(SCENE_PALETTES.length, 13);
+  assert.equal(SCENE_PALETTES.length, SCENE_COUNT);
   for (const key of SCENE_PALETTES) {
     assert.ok(PALETTES[key], `paleta faltante: ${key}`);
   }

@@ -78,6 +78,7 @@ export const RGBSplitShader = {
 
 const MIX_FRAGMENT = /* glsl */ `
   uniform sampler2D tA, tB;
+  uniform sampler2D depthA, depthB;
   uniform float uMix;
   uniform float uMode;
   varying vec2 vUv;
@@ -92,7 +93,35 @@ const MIX_FRAGMENT = /* glsl */ `
     float m = clamp(uMix, 0.0, 1.0);
     vec3 col;
 
-    if (uMode > 0.5 && uMode < 1.5) {
+    if (uMode > 3.5 && m>0. && m<1.) {
+      float envelope=4.*m*(1.-m);
+      vec2 uv=vUv;
+      if(uMode<4.5){
+        float w=sin(uv.y*9.+m*6.+sin(uv.x*8.))+sin(uv.x*17.-m*4.)*.42;
+        vec2 drift=vec2(w,cos(uv.x*12.+w))*.064*envelope;
+        float d=.68*uv.x+.32*uv.y+.09*w;
+        float x=smoothstep(d-.18,d+.18,m*1.7-.35);
+        col=mix(texture2D(tA,uv+drift).rgb,texture2D(tB,uv-drift).rgb,x);
+      }else if(uMode<5.5){
+        vec2 scale=vec2(76.,48.);
+        vec2 id=floor(uv*scale);
+        float z=hash(id);
+        float x=smoothstep(z*.78,z*.78+.22,m);
+        vec2 offset=(vec2(hash(id+32.),z)-.5)*envelope*.19;
+        float shrink=1.-smoothstep(.14,.49,abs(x-.5));
+        vec2 point=(fract(uv*scale)-.5);
+        vec2 src=uv-point/scale*shrink;
+        col=mix(texture2D(tA,src+offset*m).rgb,texture2D(tB,src-offset*(1.-m)).rgb,x);
+        col*=1.-.68*shrink*smoothstep(.18,.5,length(point));
+      }else{
+        float nearA=clamp((1.-texture2D(depthA,uv).x)*90.,0.,1.);
+        float nearB=clamp((1.-texture2D(depthB,uv).x)*90.,0.,1.);
+        float d=.22+.34*uv.y+.23*nearA-.2*nearB+.13*length(uv-.5);
+        float x=smoothstep(d-.15,d+.15,1.4*m-.2);
+        vec2 flow=(uv-.5)*envelope*.14;
+        col=mix(texture2D(tA,uv-flow*nearA).rgb,texture2D(tB,uv+flow*nearB).rgb,x);
+      }
+    } else if (uMode > 0.5 && uMode < 1.5) {
       // Aditivo
       col = a + b * m;
     } else if (uMode > 1.5 && uMode < 2.5) {
@@ -122,6 +151,7 @@ export class MixPass extends Pass {
     this.uniforms = {
       tA: { value: null },
       tB: { value: null },
+      depthA:{value:null},depthB:{value:null},
       uMix: { value: 0 },
       uMode: { value: 0 }
     };
@@ -256,6 +286,37 @@ export class FeedbackPass extends Pass {
     this._fsQuad.dispose();
     this.prevRT.dispose();
     this.tmpRT.dispose();
+  }
+}
+
+// Historial independiente del feedback artístico. Se aplica al resultado
+// tonemapeado y limita el cambio por píxel incluso en un corte entre escenas.
+export class LuminancePass extends FeedbackPass {
+  constructor() {
+    super();
+    this.enabled=false;
+    this.uniforms.fresh={value:true};
+    this.feedbackMaterial.fragmentShader=/* glsl */`
+      uniform sampler2D tCur,tPrev;
+      uniform float uAmt;
+      uniform bool fresh;
+      varying vec2 vUv;
+      void main(){
+        vec3 c=clamp(texture2D(tCur,vUv).rgb,0.,1.);
+        vec3 old=texture2D(tPrev,vUv).rgb;
+        float delta=abs(dot(c-old,vec3(.2126,.7152,.0722)));
+        float alpha=fresh?1.:min(1.,uAmt/max(delta,.00001));
+        gl_FragColor=vec4(mix(old,c,alpha),1.);
+      }`;
+  }
+  configure(limit,dt) {
+    if(!this.enabled) this.resetHistory();
+    this.enabled=limit>0;
+    this.uniforms.uAmt.value=(.8+7.*(1.-limit))*Math.min(dt,.034);
+  }
+  render(renderer,writeBuffer,readBuffer) {
+    this.uniforms.fresh.value=this._needsClear;
+    super.render(renderer,writeBuffer,readBuffer);
   }
 }
 

@@ -16,6 +16,15 @@ export class AudioCapture {
   }
 
   releaseSource() {
+    if(this.player) {
+      this.player.pause();
+      this.player.removeAttribute('src');
+      this.player.load();
+      this.player.hidden=true;
+      URL.revokeObjectURL(this.fileUrl);
+      this.player=null;
+      this.analyser?.disconnect();
+    }
     if (this.srcNode) {
       try {
         this.srcNode.disconnect();
@@ -43,6 +52,41 @@ export class AudioCapture {
     this.onStatus?.('DEMO', '#667');
   }
 
+  connectAnalyzer(mode) {
+    this.analyser = this.audioCtx.createAnalyser();
+    this.analyser.fftSize = 4096;
+    this.analyser.minDecibels = mode==='input'?-100:-96;
+    this.analyser.maxDecibels = mode==='input'?-20:-16;
+    this.analyser.smoothingTimeConstant = 0.35;
+    this.srcNode.connect(this.analyser);
+    this.freqData = new Uint8Array(this.analyser.frequencyBinCount);
+    this.timeData = new Float32Array(this.analyser.fftSize);
+  }
+
+  async playFile(file,player) {
+    this.releaseSource();
+    this.audioCtx??=new AudioContext();
+    this.player=player;
+    player.hidden=false;
+    player.src=this.fileUrl=URL.createObjectURL(file);
+    this.srcNode=this.fileNode??=this.audioCtx.createMediaElementSource(player);
+    this.connectAnalyzer('line');
+    this.analyser.connect(this.audioCtx.destination);
+    this.mode='line';
+    this.ready=true;
+    this.interrupted=false;
+    const id=++this.sourceId;
+    player.onseeked=()=>{if(this.player===player) this.sourceId++;};
+    this.sourceLabel='ARCHIVO LOCAL';
+    this.onStatus?.(this.sourceLabel,'#00ffcc');
+    try { await Promise.all([this.audioCtx.resume(),player.play()]); }
+    catch(error) {
+      if(id!==this.sourceId||this.player!==player) return;
+      this.stop();
+      throw error;
+    }
+  }
+
   async initStream(stream, label, mode = 'system') {
     const tracks = stream.getAudioTracks();
     if (!tracks.length) {
@@ -59,14 +103,7 @@ export class AudioCapture {
       if (this.keepAlive!==stream) return;
 
       this.srcNode = this.audioCtx.createMediaStreamSource(new MediaStream(tracks));
-      this.analyser = this.audioCtx.createAnalyser();
-      this.analyser.fftSize = 4096;
-      this.analyser.minDecibels = mode==='input'?-100:-96;
-      this.analyser.maxDecibels = mode==='input'?-20:-16;
-      this.analyser.smoothingTimeConstant = 0.35;
-      this.srcNode.connect(this.analyser);
-      this.freqData = new Uint8Array(this.analyser.frequencyBinCount);
-      this.timeData = new Float32Array(this.analyser.fftSize);
+      this.connectAnalyzer(mode);
     } catch (error) {
       if (this.keepAlive===stream) {
         this.releaseSource();

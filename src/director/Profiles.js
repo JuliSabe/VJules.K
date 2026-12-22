@@ -1,5 +1,6 @@
 import { FX_RACK } from '../config/settings.js';
 import { styles } from '../generative/styles.js';
+import { works,legacyCount,isTheme } from '../visual/Works.js';
 
 // Ponderación del pulso grave frente al contenido medio y percusivo.
 export const rhythms = {
@@ -23,7 +24,8 @@ export const catalog = [
   ['Fiesta','Figura','Baile','Metal',.73,2],
   ['Fiesta','Arquitectura','Paseo','Noche',.41,3],
   ['Fiesta','Arquitectura','Baile','Noche',.65,2],
-  ['Homenaje','Retrato','Órbita','Relieve',.55,3]
+  ['Homenaje','Retrato','Órbita','Relieve',.55,3],
+  ...works.map(w=>w.identity)
 ];
 export const shows = {
   multi:['Multigénero','multi','electronica',.78,1,[0,1,2,3,4,5,6,7,8,9,10,11,12]],
@@ -34,6 +36,7 @@ export const shows = {
   ambient:['Ambiental','multi','social',.31,.5,[0,2,3,5,6]],
   custom:['Personalizado','multi','retro',.7,1,[0,1,2,3,4,5,6]]
 };
+for(const show of Object.values(shows)) show[5].push(...works.map((_,i)=>legacyCount+i));
 export const ranges = {
   intensity:['Intensidad máxima',.1,1,.01], creativity:['Creatividad',0,1,.01],
   coherence:['Coherencia',0,1,.01], speed:['Evolución',.35,2,.05],
@@ -64,7 +67,7 @@ export function profile(id,data,palettes) {
   p.effects=subset('effects',effects,id==='ambient'||id==='social'?['feedback']:effects);
   p.themes=typeof data?.themes==='boolean'?data.themes:id!=='ambient';
   // Evitar un catálogo vacío cuando se apagan las temáticas.
-  if (!p.themes && p.scenes.every(i=>i>=7)) p.scenes.unshift(0);
+  if (!p.themes && p.scenes.every(isTheme)) p.scenes.unshift(0);
   return p;
 }
 

@@ -8,6 +8,7 @@ import { macros, liveState } from '../config/performance.js';
 import { sanitizePlaylist, SCENE_COUNT } from './Playlist.js';
 import { reliefConfig } from '../config/relief.js';
 import { generatorState, restoreGenerators } from '../generative/Composition.js';
+import { studio } from '../visual/Works.js';
 import { profileKey } from '../config/graphics.js';
 import { library } from '../director/Profiles.js';
 import { QUANTIZE_BEATS } from './SceneScheduler.js';
@@ -86,6 +87,7 @@ export function serializeProject(extra = {}) {
     vasoDance: State.vasoDance,
     relief: { ...State.relief },
     ...generatorState(State), profile: State.profile,
+    studio:studio(State.studio),
     bpm: State.bpm,
     bpmSource: State.bpmSource,
     params: controls.params,
@@ -189,6 +191,7 @@ export function applyProject(data, hooks = {}) {
   State.vasoDance = data.vasoDance === true;
   State.relief = reliefConfig(data.relief);
   restoreGenerators(State,data,true);
+  State.studio=studio(data.studio);
   const text = data.text;
   if (text && typeof text === 'object') {
     if (typeof text.content === 'string') State.textContent = text.content.slice(0, 80);

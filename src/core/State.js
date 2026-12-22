@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { works, pigments, studio, limits } from '../visual/Works.js';
 import { library } from '../director/Profiles.js';
 import { restoreGenerators } from '../generative/Composition.js';
 import { macros, liveState } from '../config/performance.js';
@@ -7,6 +8,7 @@ import { DEFAULT_TEXT } from '../config/text.js';
 import { RELIEF_PALETTES, reliefConfig } from '../config/relief.js';
 
 export const PALETTES = {
+  ...pigments,
   ...RELIEF_PALETTES,
   neon: ['#050818', '#00ffcc', '#ff2a8a', '#d8f6ff'],
   cyber: ['#0a0020', '#7a2cff', '#00f0ff', '#ff3df0'],
@@ -25,7 +27,7 @@ export const PALETTES = {
   patio: ['#081519', '#356064', '#d69358', '#ffe4ae'],
 };
 
-export const SCENE_PALETTES = ['neon', 'cyber', 'oceano', 'atardecer', 'fuego', 'synthwave', 'cyber', 'anyma', 'arrakis', 'campeon', 'fuegos', 'patio', 'noche-celeste'];
+export const SCENE_PALETTES = ['neon', 'cyber', 'oceano', 'atardecer', 'fuego', 'synthwave', 'cyber', 'anyma', 'arrakis', 'campeon', 'fuegos', 'patio', 'noche-celeste',...works.map(w=>w.palette)];
 
 export const PATIO_LEVELS = ['Llegada', 'Balanceo', 'Baile', 'Fiesta'];
 export function patioLevel(value) {
@@ -41,6 +43,7 @@ export function houseFlag(value) {
 }
 
 export const State = {
+  studio:studio(), limits:limits(), artFrames:{},
   shows:library(null,Object.keys(PALETTES)),
   directed:null, directorRate:1, pressure:false, manualMotion:true,
   get visual() { return this.directed ?? this; },

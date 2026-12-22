@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { State, PALETTES } from '../src/core/State.js';
+import { State, PALETTES, SCENE_PALETTES } from '../src/core/State.js';
 import { Looks, factoryLooks, captureLook, sanitizeLooks } from '../src/core/Looks.js';
 import { serializeProject, applyProject } from '../src/core/Project.js';
 import { MidiController } from '../src/input/MidiController.js';
@@ -20,7 +20,7 @@ test('cada escena tiene tres variantes válidas y conserva la selección A/B', (
   Object.assign(State, { sceneA: 1, sceneB: 4, crossfade: .42, transition: 'cut' });
   State.params.sensitivity = 2.4;
   State.fx.strobe = .3;
-  for (let i = 0; i < 13; i++) {
+  for (let i = 0; i < SCENE_PALETTES.length; i++) {
     State.curScene = i;
     const items = factoryLooks(i);
     assert.equal(new Set(items.map(l => l.palette)).size, 3);
@@ -83,7 +83,7 @@ test('el proyecto conserva la biblioteca; un snapshot conserva la biblioteca act
 
 test('se limitan ranuras, nombres, paletas, parámetros y macros importados', () => {
   const entry = { name: 'a'.repeat(40), palette: 'neon', params: { speed: 200 }, macros: { air: -1, chaos: 9 } };
-  const data = sanitizeLooks({ '0:1': entry, '13:1': entry, '0:5': entry, '1:1': { ...entry, palette: 'constructor' } });
+  const data = sanitizeLooks({ '0:1': entry, [`${SCENE_PALETTES.length}:1`]: entry, '0:5': entry, '1:1': { ...entry, palette: 'constructor' } });
   assert.deepEqual(Object.keys(data), ['0:1']);
   assert.equal(data['0:1'].name.length, 24);
   assert.equal(data['0:1'].params.speed, 3);
