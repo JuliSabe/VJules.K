@@ -12,7 +12,7 @@ export class Artwork extends BaseScene {
   constructor(work,index) {
     super(work.name);
     this.work=work;
-    this.index=legacyCount+index;
+    this.index=work.slot??(legacyCount+index);
     this.paletteVariants=work.variants;
     this.rgbSplit=.08;
     this.strobe=.28;

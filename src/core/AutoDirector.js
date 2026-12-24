@@ -208,7 +208,8 @@ export class AutoDirector {
     const s=this.state,p=this.p;
     let i=s.curScene;
     const previous=i;
-    const free=s.autoScenes && !playlist && !this.locked && !internal && !s.mixAnimating &&
+    const pinned=s.fusion?.enabled && s.fusion.locks.subject;
+    const free=s.autoScenes && !pinned && !playlist && !this.locked && !internal && !s.mixAnimating &&
       s.sceneB<0 && !this.services.scheduler?.pending && !this.blocked('scene');
     if (free) {
       const choice=rank(this,count);

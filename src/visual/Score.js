@@ -2,6 +2,7 @@ import { randomStream } from '../generative/Composition.js';
 import { workAt } from './Works.js';
 import { Flock } from './Flock.js';
 import { interpret } from './Interpretation.js';
+import { FusionScore } from './Fusion.js';
 
 const unit=x=>Math.max(0,Math.min(1,x));
 const smooth=x=>x*x*(3-2*x);
@@ -118,8 +119,12 @@ export class Score {
 
 export class VisualClock {
   scores=new Map();
+  fusion=new FusionScore();
   advance(dt,state,music,director) {
     if(state.blackout || state.live.frozen) return;
+    state.fusionFrame=this.fusion.advance(dt,state.fusion,music,state.auto?director:null,
+      workAt(state.curScene)?.id,state.dryRun);
+    if(state.mixAnimating&&state.fusionFrame)state.fusionFrame.link=false;
     this.channel(state.sceneA,dt,state,music,director);
     if(state.sceneB!==state.sceneA) this.channel(state.sceneB,dt,state,music,director);
   }

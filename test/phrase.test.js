@@ -1,0 +1,51 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { TempoTracker } from '../src/audio/TempoTracker.js';
+import { advanceTimeline } from '../src/director/Timeline.js';
+
+// El mismo bombo en todos los tiempos. El motivo de los agudos empieza
+// desplazado tres tiempos respecto del arranque del transporte.
+function passage(mode,manual=false) {
+  const t=new TempoTracker({bpm:120});
+  if(manual) t.setBpm(120);
+  const hits=[],features={quality:1,status:'ok',power:new Float64Array(6)};
+  let seed=73;
+  for(let tick=0;tick<128*30;tick++){
+    const beat=Math.floor(tick/30);
+    features.onset=features.kick=tick%30===0?1:0;
+    if(tick%30===0) for(let b=0;b<6;b++){
+      seed=seed*16807%2147483647;
+      features.power[b]=mode==='noise'?10**(seed/1e9):
+        mode==='gain'?1+beat%16:mode==='bar'?1+10*+(beat%4===0 && b>2):
+        beat%16===3 && b>1?30:1;
+    }
+    t.update(1/60,{features},{audioActive:true,now:tick/60});
+    if(t.rhythm.phrase) hits.push(beat);
+  }
+  return {hits,t};
+}
+test('frase por timbre con pulso plano, sin inventar compás, en automático y con tempo manual',()=>{
+  for(const manual of [false,true]){
+    const {hits,t}=passage('motif',manual);
+    assert.ok(hits.length>=4);
+    assert.deepEqual(hits,[...new Set(hits)]);
+    assert.ok(hits.every(i=>i%16===3));
+    assert.equal(t.phrases.period,16);
+    assert.equal(t.rhythm.meter,0);
+    t.update(.02,{features:{quality:0,status:'interrupted'}},{audioActive:true,now:64});
+    assert.equal(t.phrases.count,0);
+  }
+});
+test('volumen, ruido y un compás idéntico repetido no bastan para declarar frases',()=>{
+  for(const mode of ['noise','gain','bar']) assert.deepEqual(passage(mode).hits,[],mode);
+});
+test('AUTO deja entrar una frase al vencer la escena aunque el look sea reciente',()=>{
+  const d={state:{curScene:4,autoScenes:true,params:{autoEvery:30}},music:{section:'groove',signal:1,energy:.4,level:.5,confidence:.9},
+    p:{hours:1,response:1,intensity:.75,speed:1,minutes:1,scenes:[4,18]},targets:{},
+    timer:1,age:63,elapsed:80,lastRest:0,barRate:1,intensity:.5,rate:1,blocked:()=>false};
+  assert.equal(advanceTimeline(d,.016),undefined);
+  d.music.phrase=true;
+  assert.equal(advanceTimeline(d,.016),'scene');
+  d.music.candidate='build';
+  assert.equal(advanceTimeline(d,.016),undefined);
+});

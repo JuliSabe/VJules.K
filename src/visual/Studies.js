@@ -27,18 +27,26 @@ export const studies=[
     labels:['Veta','Remolino'],cut:.52,force:.73,voice:{bass:1.38,mid:1.12,treble:.23}
   },
   {
-    id:'fase',title:'Contrafase',seed:16,key:'N',bloom:.02,
+    id:'fase',title:'Contrafase',seed:16,key:'N',bloom:.02,optical:true,
     identity:['Estampa','Trama','Desfase','Tinta',.65,1],
     forms:['Registro','Cruce','Fuga'],accents:['Reserva','Pliegue','Línea'],
     looks:['Grafito','mono','Cobalto','Pulso','synthwave'],
     note:'Dos planchas de tinta y una reserva naranja. La música altera el registro entre las líneas y desplaza los pliegues.',
     labels:['Trama','Desfase'],cut:.31,force:.59,voice:{bass:.48,mid:.94,treble:.7}
+  },
+  {
+    id:'calado',title:'Calado',slot:4,seed:87,key:'5',bloom:.04,optical:true,
+    identity:['Estampa','Relieve','Excavación','Papel',.56,1],
+    forms:['Garganta','Archipiélago','Confluencia'],accents:['Sombra','Cobre','Fibra'],
+    looks:['Pizarra','indigo','Terracota','Duna','ocre'],
+    note:'Capas de papel recortado. El grave abre la garganta, los contratiempos separan las islas y las frases desplazan la luz.',
+    labels:['Estratos','Deriva'],cut:.53,force:.62,voice:{bass:.9,mid:.68,treble:.4}
   }
 ].map(w=>({
   study:true,name:w.title,description:w.note,budget:{},layers:[],
   shots:[0,1,2].map(()=>[0,0,4,38,0,0,0]),
   palette:'mineral',variants:['mineral',w.looks[1],w.looks[4],'hielo'],
-  effects:w.id==='fase'?['feedback']:['feedback','zoomBlur'],
+  effects:w.optical?['feedback']:['feedback','zoomBlur'],
   transitions:w.id==='exilio'?['shatter','strata']:['tide','strata'],
   colors:['#081229','#167c83','#ffb22c','#f9eed9'],...w
 }));

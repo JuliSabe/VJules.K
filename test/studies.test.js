@@ -51,8 +51,9 @@ test('ataque, contratiempo, caída y reposo se separan sin un BPM fijo',()=>{
   const state={manualMotion:true,visual:{params:{speed:1}}};
   for(const [i,w] of studies.entries()){
     const score=new Score(w,w.seed),v=score.view,c=workConfig(w);
-    assert.equal(indexOfWork(w.id),16+i);
-    assert.deepEqual(factoryLooks(16+i).map(l=>l.art.mood),[10,0,11]);
+    const scene=[16,17,18,19,4][i];
+    assert.equal(indexOfWork(w.id),scene);
+    assert.deepEqual(factoryLooks(scene).map(l=>l.art.mood),[10,0,11]);
     const tick=()=>score.advance(.016,m,c,state);
     m.events={transient:true,drop:true};
     m.status='demo';tick();

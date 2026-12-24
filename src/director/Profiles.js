@@ -1,6 +1,6 @@
 import { FX_RACK } from '../config/settings.js';
 import { styles } from '../generative/styles.js';
-import { works,legacyCount,isTheme } from '../visual/Works.js';
+import { works,workAt,legacyCount,isTheme } from '../visual/Works.js';
 
 // Ponderación del pulso grave frente al contenido medio y percusivo.
 export const rhythms = {
@@ -16,7 +16,7 @@ export const catalog = [
   ['Viaje','Corredor','Avance','Neón',.72,2],
   ['Abstracto','Campo','Ondas','Partículas',.36,1],
   ['Abstracto','Curva','Órbita','Metal',.57,1],
-  ['Elementos','Campo','Ascenso','Fuego',.88,2],
+  workAt(4).identity,
   ['Elementos','Campo','Ondas','Agua',.21,2],
   ['Viaje','Corredor','Avance','Partículas',.62,1],
   ['Cine','Figura','Impacto','Metal',.87,3],

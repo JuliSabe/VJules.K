@@ -1,0 +1,16 @@
+#fusion .fusion-row{display:grid;align-items:center;grid-template-columns:1.35fr 1.6fr 3em 3.8em;gap:5px;margin:7px 0;font-size:11px}
+#fusion .fusion-row label{display:block;margin:0}
+#fusion input,#fusion select,#fusion label{min-width:0;max-width:100%;box-sizing:border-box}
+#fusion .fusion-row input{width:100%;margin:0}
+#fusion .fusion-row output{font-variant-numeric:tabular-nums;text-align:right;font-size:10px}
+#fusion button[data-pin]{padding:4px;font-size:10px}
+#fusion .mix-pair{display:flex;align-items:center;gap:6px;margin:6px 0}
+#fusion .mix-pair label{display:flex;flex-direction:row;align-items:center;gap:6px;flex:1}
+#fusion>.btn-grid{grid-template-columns:1fr 1fr 1.55fr}
+#fusion>.btn-grid button{padding:7px 3px;font-size:11px}
+#fusion details:not([open]) summary::after{content:'+'}
+#fusion .control-row{margin:7px 0}
+#fusion .mix-pair select,#fusion-name{flex:1}
+#fusion .mix-pair button{flex:none}
+#fusion-status{font-size:11px;margin:6px 0}
+#fusion summary{cursor:pointer}

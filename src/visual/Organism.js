@@ -1,7 +1,7 @@
 import * as T from 'three';
 import { backdrop,shader,instanced } from './Library.js';
 import { randomStream } from '../generative/Composition.js';
-import { GLSL_NOISE_3D } from '../shaders/common.glsl.js';
+import { finishMaterial } from './FusionShader.js';
 
 export function abyss({group,u}) {
   backdrop(group,u,/* glsl */`
@@ -11,8 +11,8 @@ export function abyss({group,u}) {
       float rays=strata(vec2((p.x+.3)/(1.36-p.y)*7.+t,p.y*.48-t));
       float lum=exp(-2.8*length(p-vec2(-.27,.58)));
       float veil=disc(p-vec2(.05,-.08),.29,.34);
-      vec3 water=ink*.42+body*(lum*(rays*.77+.14)+veil*.11);
-      gl_FragColor=vec4(water,1.);
+      vec3 water=ink*1.24+body*(lum*(rays*.38+.21)+veil*.15);
+      gl_FragColor=vec4(water+fxMist*vec3(.12,.19,.28)*lum*(.3+rays),1.);
     }`);
 }
 
@@ -51,80 +51,68 @@ export function splitSheet(columns,rows) {
   return g;
 }
 
-const finVertex=GLSL_NOISE_3D+/* glsl */`
+const petalVertex=/* glsl */`
 varying vec3 world,st;
-attribute float seam;
 void main(){
   float j=float(gl_InstanceID);
-  float ring=mod(j,11.);
-  float layer=floor(j/11.);
-  float t=clockTime*.38;
-  float v=uv.y, w=uv.x*2.-1.;
-  float phi=ring*TAU/11.+layer*.75+seed;
-  float pulse=wave[gl_InstanceID%32];
-  float curl=sin(phi*3.+t*.8)+.6*pulse;
-  float fan=peak(form,2.), bell=peak(form,3.);
-  float bud=peak(form,1.);
-  float gap=smoothstep(.05,.95,fan+bell*.62)*sin(v*3.14159);
-  w=w*(1.-.32*gap)+.32*gap*(abs(w)<.001?seam:sign(w));
-  float a=phi*(1.-.26*fan)+t*.16+v*(.7+.76*curl+.75*middle);
-  float len=(4.9-layer*.75)*(.91+.15*cos(phi*2.+t)+low*.23);
-  float curve=sin(3.14159*v);
-  float radius=.19+len*(v*(.88-.6*bell)+curve*(.23+.35*bell));
-  float y=(v*(.2+.66*bud+.59*fan)-.28)*len+curve*curl*.73;
-  y+=1.4*bell*cos(v*3.14)+v*len*.28*sin(phi*2.+t*.32);
-  float width=(.91+.23*bud+.23*accent)*pow(max(.0,curve),.68);
-  width*=1.-.9*step(2.5,layer);
-  float twist=t*.71+phi+v*(2.2+form*1.7)+pulse;
-  float pleat=sin(w*24.+v*9.+t)*.043*curve;
-  vec3 p=vec3(radius+w*w*curve*.44,y,w*width);
-  p.x+=sign(w)*gap*curve*.27;
-  p.yz=turn(twist)*vec2(w*width*.25+pleat,p.z)+vec2(y,0.);
-  p.xz=turn(a)*p.xz;
-  p.y+=.32*snoise3(p*.69+vec3(0.,t*.42,0.))*curve;
-  p.xy=turn(.36+sin(t*.22)*.23+fan*.54)*p.xy;
-  p.yz=turn(.72+.28*cos(t*.3)+.36*tide)*p.yz;
+  float t=clockTime*.31;
+  float v=uv.y,w=uv.x*2.-1.,u=(j+.5)/36.;
+  float phi=j*2.399963+seed+.19*t+.13*sin(t*.6);
+  float pulse=clamp(wave[gl_InstanceID%32],-.7,.7);
+  float open=.64+.17*peak(form,2.)-.14*peak(form,0.)+.15*low+.08*middle;
+  float roll=smoothstep(.66,1.,v);
+  float scallop=sin(6.*w+phi)+.35*sin(14.*w+phi+t);
+  float a=phi+w*(1.66-1.03*u)*(.63+.37*v)+.73*v;
+  float span=.08+4.92*pow(u,1.16)*(.4+.72*open+.05*cos(phi*4.));
+  float r=span*(.09+.91*v+.16*sin(3.14*v)-.17*w*w*v);
+  r+=v*(.11+.25*u)*w+roll*u*(.22*scallop+.21*pulse);
+  float z=-1.55+v*(3.18-1.54*u*u)+sin(v*3.14)*u*(1.8*open-.34);
+  z+=v*(.25*w-.74*w*w*w*w+.12*cos(phi*3.+t));
+  z+=roll*u*(.11*scallop-.48*open+.28*pulse+.12*strike);
+  vec3 p=vec3(turn(a)*vec2(r,0.),z);
+  vec2 drift=currentAt(.5+p.xy*.085);
+  p.xy+=drift*v*2.9;
+  p.z+=v*(drift.y*2.+fxRelief*.25*sin(21.*z));
+  p*=1.+.32*fxZoom;
+  p.yz=turn(.17*sin(.51*t)+.14*peak(form,3.))*p.yz;
   world=p;
-  st=vec3(w,v,layer);
+  st=vec3(w,v,u);
   gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
 }`;
 
-const finFragment=/* glsl */`
+const petalFragment=finishMaterial+/* glsl */`
 varying vec3 world,st;
 void main(){
   vec3 view=normalize(cameraPosition-world);
   vec3 n=normalize(cross(dFdx(world),dFdy(world)));
   float facing=abs(dot(n,view));
-  float rim=pow(1.-facing,2.);
+  float rim=pow(max(0.,1.-facing),2.);
   vec3 l=normalize(vec3(-.72,.8,.46+lightness));
-  float diffuse=.23+.6*abs(dot(n,l));
-  float spec=pow(abs(dot(n,normalize(view+l))),22.);
-  float edge=abs(st.x);
-  float spine=exp(-abs(st.x)*72.);
-  float ribs=st.y*42.+sin(st.x*3.1)*1.2-edge*4.;
-  float veins=smoothstep(.76,1.,cos(ribs*TAU))*(1.-smoothstep(.08,.65,fwidth(ribs)));
-  float film=.5+.5*cos(6.*facing+world.y*1.6+.32*clockTime+2.*lightness);
-  float stripe=.5+.5*sin(14.*st.x+world.y*3.+st.y*21.);
-  float mask=smoothstep(.6,.99,edge);
-  vec3 surface=mix(body,fire,clamp(.12+.65*film+.35*mask-.13*st.z,0.,1.));
-  vec3 col=surface*diffuse*(.72+.28*stripe)*(.47+st.y*.62);
-  col+=paper*(spec*.59+spine*.48+rim*.28+veins*.13+mask*.18);
-  col+=fire*(.18+high*.35+strike*.18)*exp(-abs(st.y-fract(clockTime*.19)) * 24.);
-  if(detail>.42) col+=body*grain(st.xy*vec2(80.,11.))*.16;
-  col*=.64+.42*smoothstep(-2.,2.,world.z);
-  gl_FragColor=vec4(col,1.);
+  float diffuse=.26+.77*max(0.,dot(n,l));
+  float lip=exp(-abs(1.-st.y)*23.);
+  float silk=grain(vec2(st.x*135.+sin(st.y*5.+st.x*8.),st.y*9.));
+  float exposure=smoothstep(.28,1.,st.y);
+  vec3 col=mix(body*.65,fire,.61*exposure+.26*lip);
+  col*=(.12+diffuse)*(.34+.83*exposure)*(.88+.19*silk);
+  col+=paper*.09*pow(max(dot(n,normalize(l+view)),0.),18.)*exposure;
+  col+=mix(fire,paper,.31)*(rim*.37+lip*(.13+.07*accent+.16*high))*exposure;
+  col*=.54+.5*smoothstep(-.85,.73,world.z);
+  vec2 petalUV=.5+world.xy*.082+.045*vec2(st.x,st.y);
+  vec3 skin=coat(col,petalUV,.67*st.y+.14*world.z+.09*st.x,n,1.);
+  skin*=mix(1.,.31+.89*exposure,fxAmount);
+  skin+=fxAmount*fxWeight[1]*exposure*(.055+.17*diffuse)*vec3(.28,.82,.79);
+  gl_FragColor=vec4(skin+fxAmount*lip*.13*paper,1.);
 }`;
 
 export function membranes({group,u}) {
-  const mat=shader(u,finVertex,finFragment,{side:T.DoubleSide});
+  const mat=shader(u,petalVertex,petalFragment,{side:T.DoubleSide});
   // Dos mallas precalculadas, sin recompilar ni reasignar al cambiar de LOD.
-  const fine=instanced(group,splitSheet(20,80),44,mat);
-  const coarse=instanced(group,splitSheet(10,44),44,mat);
+  const fine=instanced(group,new T.PlaneGeometry(1,1,48,24),36,mat);
+  const coarse=instanced(group,new T.PlaneGeometry(1,1,24,14),36,mat);
   return (v,detail)=>{
     fine.visible=detail>.42;
     coarse.visible=!fine.visible;
-    (fine.visible?fine:coarse).geometry.userData.split(v.form>1.05);
-    coarse.count=fine.count=Math.round(11+v.complexity*22+(22-11*v.complexity)*Math.max(0,v.addition-1));
+    coarse.count=fine.count=Math.round(31+v.complexity*5);
   };
 }
 
@@ -139,6 +127,7 @@ export function spores({group,u,work}) {
       p.y=17.*(fract(position.y+t*.04)-.5);
       p.xy+=vec2(sin(t+p.z)+cos(p.y*.5+t*.4),sin(p.x+t*.5));
       p.xz=turn(.17*t+.46*cos(p.y*.55+t))*p.xz;
+      p.xy+=7.*currentAt(.5+p.xy*.052);
       vec4 pos=modelViewMatrix*vec4(p,1.);
       gl_Position=projectionMatrix*pos;
       gl_PointSize=clamp((22.+high*8.)/max(1.,-pos.z),1.,9.);

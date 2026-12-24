@@ -33,6 +33,29 @@ Ahora `AudioEngine.tick(dt, params, now)` coordina captura, características, te
 5. **Auto Director** usa los eventos, intensidades y confianzas. El perfil define la ponderación visual de graves/percusión y los acentos. Sin frases confiables siguen las revisiones en segundos. Las escenas continúan recibiendo su interfaz histórica. La ruta de compatibilidad de pruebas con envolventes antiguas no hace detección de frases.
 6. **Carga**: Web Audio mantiene la FFT. Un Worker de reloj con un solo mensaje pendiente desacopla el muestreo del render y evita acumular trabajo. El DSP adicional sigue en el hilo principal. Elegimos conservar `AnalyserNode` y la salida HTML offline; no se instaló un AudioWorklet. Una pausa de más de 500 ms reinicia la calibración. Bajo carga se pueden perder ataques. El panel sólo pinta abierto y a un máximo de 8 Hz. El navegador puede suspender pestañas; un dispositivo desconectado o un contexto cerrado pueden requerir volver a elegir la entrada.
 
+### Frases por timbre
+
+Antes, `Rhythm.pattern()` sólo recibía ataques alineados, dependía del contraste entre los primeros golpes de compás y perdía su historial ante saltos del BPM candidato. En un bombo uniforme podía haber fase fiable sin un solo evento de frase.
+
+Se conserva ese análisis y se compara la autocorrelación de banda ancha con otra reforzada por el crecimiento de graves. `PhraseTracker` sigue el transporte confirmado, incluso con tempo manual si hay audio. Acumula potencia relativa de seis bandas entre −0,15 y +0,19 pulsos alrededor del tiempo. La decisión llega unos 95 ms después a 120 BPM, más el tiempo de muestreo. Compara el cambio respecto de cuatro pulsos atrás y busca parecidos a 8, 16, 32 o 64 pulsos. Exige contraste local, semejanza del contexto, al menos 20 pulsos previos y fase fiable. Esta vía puede detectar una repetición aunque `meter` siga vacío. El período indica qué distancia dio la mejor coincidencia; no determina la duración exacta de una frase.
+
+AUTO puede aprovechar una frase una vez vencida la escena aunque el último look sea reciente. Continúan los límites de subida, pausa, mezcla y control manual. En diagnóstico, el contador y la última detección permanecen visibles aunque el evento sólo dure un tick.
+
+Reproducción de las mismas mediciones de Web Audio cada 16 ms, segundos 42–142 de las [seis pistas de ensayo](noche.md#grabaciones-y-derechos). En la versión anterior hubo cero frases en todas. Comparación con la nueva detección:
+
+| Pista | Beats antes → ahora | Posibles frases nuevas |
+|---|---:|---:|
+| Tech House | 192 → 192 | 3 |
+| House | 91 → 91 | 1 |
+| Progressive | 14 → 16 | 0 |
+| Melodic | 39 → 39 | 0 |
+| Cumbia | 0 → 16 | 0 |
+| Techno minimal | 0 → 0 | 0 |
+
+La lectura del director recibió los cuatro eventos al reinyectar esas mediciones. La reproducción acelerada en el navegador activó la protección por falta de avance de render: esa prueba sólo verifica el envío del evento. No hay anotaciones de referencia para medir precisión musical. Cambios de arreglo únicos, intros libres y mezclas con poco pulso pueden pasar inadvertidos. `test/phrase.test.js` cubre un motivo desplazado con bombo uniforme, variación de ganancia, compás repetido, ruido y el vencimiento de escena.
+
+En una prueba aparte en tiempo real (Chrome, 960×540, *Wrist Watch*, segundos 87–145), AUTO pasó de Calado a Contrafase. El analizador registró 81 beats, seis posibles frases y cuatro intervalos de análisis mayores de 100 ms. Mantuvo el tempo durante 53,46 de 57,92 s de señal activa. No se activó la protección de render.
+
 ## Validación reproducible
 
 ```powershell

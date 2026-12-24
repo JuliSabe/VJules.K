@@ -3,6 +3,7 @@
 // - Con audio activo compara rejillas de ataques de distintas bandas.
 import { Rhythm } from './Rhythm.js';
 import { Periodicity } from './Periodicity.js';
+import { PhraseTracker } from './PhraseTracker.js';
 // - Tap tempo y reloj MIDI (24 ppqn) fijan un BPM manual temporal.
 
 export const DEMO_BPM = 124;
@@ -13,6 +14,8 @@ const BEATS_PER_BAR = 4;
 export class TempoTracker {
   rhythm=new Rhythm();
   periodicity=new Periodicity();
+  reinforced=new Periodicity();
+  phrases=new PhraseTracker();
   constructor({ bpm = DEMO_BPM, now = () => performance.now() / 1000 } = {}) {
     this.now = now;
     this.baseBpm = bpm;
@@ -36,6 +39,9 @@ export class TempoTracker {
     this.prevKick = 0;
     this.rhythm.reset();
     this.periodicity.reset();
+    this.reinforced.reset();
+    this.phrases.reset();
+    this.previousBass=null;
     this.pendingTempo=this.pendingTime=0;
     this.taps = [];
     this.lastTapAt = -Infinity;
@@ -64,23 +70,35 @@ export class TempoTracker {
 
     const r=this.rhythm, f=analyzer?.features;
     r.beat=r.offbeat=r.bar=r.phrase=false;
+    r.phraseConfidence=0;
     r.next=null;
     const kick = analyzer?.kick || 0;
     const kickTrig = kick > 0.5 && this.prevKick <= 0.5;
     this.prevKick = kick;
 
     if (this.manualBpm != null) {
+      this.previousBass=null;
       if(r.n) r.reset();
       if(this.periodicity.length) this.periodicity.reset();
+      if(this.reinforced.length) this.reinforced.reset();
       this.bpm = this.manualBpm;
       this.source = this.manualSource;
       this._advance(dt);
+      if(!audioActive || !f?.power || f.quality<.25 || this.calibration!==analyzer.calibrationId){
+        this.phrases.reset();
+        this.calibration=analyzer?.calibrationId;
+      } else if(this.phrases.sample(this,f)){
+        r.phrase=true;
+        r.phraseConfidence=this.phrases.confidence;
+      }
       return this;
     }
 
     this.source = 'auto';
 
     if (!audioActive) {
+      this.phrases.reset();
+      this.previousBass=null;
       // Sin captura: mismo reloj absoluto que el patrón demo del analizador.
       if (this.bpm !== this.baseBpm) this.bpm = this.baseBpm;
       this.detectedBpm = this.baseBpm;
@@ -88,6 +106,7 @@ export class TempoTracker {
       this.locked = false;
       if (r.n) r.reset();
       if(this.periodicity.length) this.periodicity.reset();
+      if(this.reinforced.length) this.reinforced.reset();
       this.beats = now * (this.bpm / 60);
       this._sync();
       return this;
@@ -95,17 +114,28 @@ export class TempoTracker {
 
     const invalid=f && (f.quality<.25 || f.status==='interrupted');
     if(this.calibration!==analyzer?.calibrationId
-      || (invalid && (f.quiet>.85 || f.status==='interrupted' || f.status==='calibrating'))) {
+      || (invalid && (f.quiet>=.85 || f.status==='interrupted' || f.status==='calibrating'))) {
       r.reset();
       this.periodicity.reset();
+      this.reinforced.reset();
       this.calibration=analyzer?.calibrationId;
+      this.phrases.reset();
+      this.previousBass=null;
     }
     if(r.n && now-r.times[r.n-1]>2.5) r.reset();
     const attack=f?f.onset:(kickTrig?1:0);
-    if(f?.pulseStrength!=null) this.periodicity.sample(now,f.pulseStrength);
+    if(f?.pulseStrength!=null) {
+      const bass=f.power?Math.log(1e-6+f.power[0]+f.power[1]):0;
+      const rise=invalid?0:Math.max(0,bass-(this.previousBass??bass));
+      this.previousBass=invalid?null:bass;
+      this.periodicity.sample(now,f.pulseStrength);
+      if(f.power) this.reinforced.sample(now,f.pulseStrength+.18*Math.min(4,rise));
+    }
     if(!invalid && attack>.45) r.push(now,attack,f?f.kick:kick);
     const age=r.n?now-r.times[r.n-1]:Infinity;
-    const p=this.periodicity;
+    // Conservar la curva de banda ancha en mezclas sin bombo regular.
+    const wide=this.periodicity,bass=this.reinforced;
+    const p=bass.streak>=4 && bass.strength>wide.strength+.045 ? bass:wide;
     const fit=r.confidence*Math.exp(-Math.max(0,age-1.2)*2);
     const periodic=Math.min(.94,p.strength*2.35)*Math.min(1,p.streak/4);
     const agrees=Math.abs(p.bpm-r.bpm)<3;
@@ -145,6 +175,13 @@ export class TempoTracker {
       r.offbeat=offset>.36 && r.phaseConfidence>=.6;
       r.syncopation+=.12*((offset>.2?1:0)-r.syncopation);
       if(r.beat) r.pattern(r.weights[r.n-1],Math.round(this.beats));
+    }
+    // El detector de acentos puede llegar antes que la ventana espectral
+    // del mismo pulso. Entregar un único evento a AUTO y a las dos escenas.
+    if(r.phrase) this.phrases.last=Math.round(this.beats);
+    if(f?.power && r.phaseConfidence>.55 && this.phrases.sample(this,f)){
+      r.phrase=true;
+      r.phraseConfidence=Math.max(r.phraseConfidence,this.phrases.confidence);
     }
     return this;
   }
@@ -206,6 +243,9 @@ export class TempoTracker {
     this.detectedBpm = this.bpm;
     this.rhythm.reset();
     this.periodicity.reset();
+    this.reinforced.reset();
+    this.phrases.reset();
+    this.previousBass=null;
     this.source = 'auto';
   }
 }

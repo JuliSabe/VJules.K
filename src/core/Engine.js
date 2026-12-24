@@ -6,6 +6,7 @@ import { State, SCENE_PALETTES } from './State.js';
 import { graphics, pixelRatio } from '../config/graphics.js';
 import { FrameMetrics } from './FrameMetrics.js';
 import { GpuTimer } from '../visual/GpuTimer.js';
+import { FusionRuntime,nativeSubjects } from '../visual/FusionRuntime.js';
 import { TRANSITION_BEATS, TRANSITION_MODES } from '../config/settings.js';
 import {
   FinalShader,
@@ -53,6 +54,7 @@ export class Engine {
     // Threshold en 0.68: solo las crestas y partículas brillantes disparan Bloom
     this.bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.45, 0.55, 0.68);
     this.mixPass = new MixPass();
+    this.fusion=new FusionRuntime();
     this.feedbackPass = new FeedbackPass();
     this.kaleidoPass = new ShaderPass(KaleidoShader);
     this.mirrorPass = new ShaderPass(MirrorShader);
@@ -123,6 +125,7 @@ export class Engine {
       this.metrics.losses++;
     };
     this.onRestore = () => {
+      this.fusion.dispose();
       for(const s of this.scenes) if(s.stage) s.invalid=true;
       this.limiter.resetHistory();
       this.gpu=new GpuTimer(this.renderer.getContext(),this.metrics);
@@ -139,6 +142,7 @@ export class Engine {
   dispose() {
     if (this.disposed) return;
     this.disposed = true;
+    this.fusion.dispose();
     clearTimeout(this._resizeTimer);
     removeEventListener('resize',this.onResize);
     this.renderer.domElement.removeEventListener('webglcontextlost',this.onLost);
@@ -520,33 +524,52 @@ export class Engine {
     // Mantener ambas simulaciones al día, pero evitar dibujar el canal
     // invisible. Aditivo y Screen siguen usando A incluso con el fader a 1.
     const useB = !!sceneB && State.crossfade > 0;
+    const v=State.fusionFrame;
+    const linked=useB && !State.mixAnimating && v?.link && v.amount>0;
     const replace=this.mixMode!=='add' && this.mixMode!=='screen';
-    const onlyB = useB && State.crossfade === 1 && replace;
+    const onlyB = useB && State.crossfade === 1 && replace && !linked;
     const profile = State.pressure?graphics.eco:graphics[State.profile];
     const mixing = useB && !onlyB;
     ctx.cheap = !profile.bloom;
     // Reducir el trabajo progresivamente, evitando saltos de densidad al
     // entrar y salir de un fundido o al tocar el fader manual.
-    const twoChannels = mixing ? Math.min(1,4*State.crossfade,
+    const twoChannels = linked?1:mixing ? Math.min(1,4*State.crossfade,
       replace ? 4*(1-State.crossfade) : 1) : 0;
     const fraction = profile.points * (1-twoChannels*(1-profile.mix)) * (this.adaptive.scale ?? 1);
     active.budget?.(fraction);
-    active.update(ctx);
-    if (sceneB) {
-      sceneB.budget?.(fraction);
-      sceneB.update(ctx);
-    }
+    sceneB?.budget?.(fraction);
+    const fluid=[active,sceneB].find(s=>s?.work?.id==='medula');
+    fluid?.update(ctx);
+    const quality=profile===graphics.eco?0:profile===graphics.high&&!mixing?2:1;
+    this.fusion.prepare(this.renderer,v,dt,ctx.aspect,quality,fluid?.stage?.u);
+    const compose=(scene,texture,amount)=>{
+      if(!scene)return;
+      if(scene!==fluid){
+        // El solver de fragmentos lee el campo durante update, antes del dibujo.
+        if(scene.work?.id==='exilio')this.fusion.bind(scene.stage?.u);
+        scene.update(ctx);
+      }
+      this.fusion.bind(scene.stage?.u??scene.u,texture,amount);
+    };
+    compose(sceneB);
+    if(linked)this.renderScene(bIdx,this.rtB,analyzer);
+    const source=linked?this.rtB.texture:null,weight=linked?State.crossfade:0;
+    compose(active,source,weight);
     analyzer.trig = false;
     if (!onlyB) this.renderScene(State.sceneA, this.rtA, analyzer);
-    if (useB) this.renderScene(bIdx, this.rtB, analyzer);
+    if(useB&&!linked)this.renderScene(bIdx,this.rtB,analyzer);
 
     // Mezcla A/B
     this.mixPass.uniforms.tA.value = onlyB ? this.rtB.texture : this.rtA.texture;
     this.mixPass.uniforms.tB.value = useB ? this.rtB.texture : this.rtA.texture;
-    this.mixPass.uniforms.uMix.value = useB ? State.crossfade : 0;
+    this.fusion.bind(this.mixPass.uniforms,source,weight);
+    const legacy=s=>+!nativeSubjects.has(s?.work?.id);
+    this.mixPass.uniforms.legacyA.value=legacy(onlyB?sceneB:active);
+    this.mixPass.uniforms.legacyB.value=useB&&!linked?legacy(sceneB):0;
+    this.mixPass.uniforms.uMix.value = useB&&!linked ? State.crossfade : 0;
     this.mixPass.uniforms.uMode.value = MIX_MODE_INDEX[this.mixMode] ?? 0;
     if(this.mixPass.uniforms.depthA) {
-      this.mixPass.uniforms.depthA.value=this.rtA.depthTexture;
+      this.mixPass.uniforms.depthA.value=onlyB?this.rtB.depthTexture:this.rtA.depthTexture;
       this.mixPass.uniforms.depthB.value=useB?this.rtB.depthTexture:this.rtA.depthTexture;
     }
 
@@ -576,7 +599,8 @@ export class Engine {
     this.rgbSplitPass.uniforms.uAmt.value = split * THREE.MathUtils.lerp(
       active.rgbSplit ?? 1, sceneB?.rgbSplit ?? 1, blend);
     this.finalPass.uniforms.uT.value = time;
-    const optical=active.work?.id==='fase'||useB&&sceneB.work?.id==='fase';
+    const optical=active.work?.optical||useB&&sceneB.work?.optical||v?.amount*v?.lines>.12;
+    if(optical)this.strobePass.uniforms.uAmt.value=0;
     this.limiter?.configure(Math.max(State.limits.slew,optical?.38:0),dt);
 
     this.composer.render();

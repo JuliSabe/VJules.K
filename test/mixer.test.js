@@ -110,7 +110,8 @@ test('el render omite canales invisibles y conserva A en aditivo y Screen', () =
   const pass = (...keys) => ({ uniforms: Object.fromEntries(keys.map(k => [k, { value: 0 }])) });
   Object.assign(engine, {
     renderer: { getPixelRatio: () => 1 }, camera: { aspect: 1 }, adaptive: {}, rtA: {}, rtB: {},
-    renderScene: index => draws.push(index), mixPass: pass('tA','tB','uMix','uMode'), bloomPass: {},
+    renderScene: index => draws.push(index), mixPass: pass('tA','tB','uMix','uMode','legacyA','legacyB'), bloomPass: {},
+    fusion:{prepare(){},bind(){}},
     updateRack() {}, strobePass: pass('uAmt'), rgbSplitPass: pass('uAb','uAmt'),
     finalPass: pass('uT'), composer: { render() {} }
   });

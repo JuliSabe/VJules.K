@@ -2,7 +2,7 @@
 
 Las escenas 17 a 20 se describen en [Ensayo nocturno](noche.md), con comparación audiovisual, música local y tratamientos para el show.
 
-![Tres cuadros del render de VJules.K: arquitectura suspendida, membranas y paisaje de tinta](visual.webp)
+![Tres cuadros del render de VJules.K: arquitectura suspendida, rosa y paisaje de tinta](visual.webp)
 
 ## Primera sesión
 
@@ -11,7 +11,7 @@ Con `npm run dev` hay tres vistas de ensayo que arrancan sin texto ni panel. Usa
 | Obra | Ensayo | Qué observar |
 |---|---|---|
 | 14 · Atlas de sal | [J](http://localhost:5173/?gallery=atlas) | Los vanos se subdividen y se separan del agua. Seguí los cambios de altura y cómo la cámara descubre pasarelas detrás de los arcos. |
-| 15 · Herbario abisal | [Y](http://localhost:5173/?gallery=bloom) | En Vela y Medusa se abre la costura central de las membranas. Los ataques viajan de una lámina a otra. |
+| 15 · Rosa de seda | [Y](http://localhost:5173/?gallery=bloom) | El grave abre la espiral de pétalos y los ataques se propagan por los bordes. |
 | 16 · Delta de tinta | [U](http://localhost:5173/?gallery=delta) | Las aves intercambian posición y velocidad. Las cordilleras se desplazan a distinta profundidad y dejan espacio al cielo. |
 
 Elegí una de las tres en **Escenas** y desplegá **Visual Engine 2.0**. En **Acento** podés dejar que la composición evolucione sola o destacar un componente específico. **Armonía** permite conservar el tratamiento propio, derivar una paleta análoga o complementaria, o pasar a monocromo. Para hacer una prueba de contraste, compará Delta con Migración y Monocroma contra Sello y la paleta `sumi`.
@@ -34,7 +34,7 @@ Se mantuvieron `BaseScene`, el compositor, los cuatro generadores y el orden de 
 | `Artwork.js` | Adaptador Three.js y registro de capas. Mantiene materiales y objetos entre cuadros. Actualiza uniformes y presupuesto antes de dibujar. |
 | `Library.js` | Funciones GLSL de ruido, distancia a disco, textura fractal, instancias, fondo, armonía y cámara. Interpola azimut, altura, radio, centro, travelling y FOV durante la mutación. Después sostiene el encuadre. |
 | `Arcades.js` | Extrusión de arcos y gramática recursiva de sustitución. Se reutilizan instancias para arquitectura, escaleras y reflejos. |
-| `Organism.js` | Malla con índices intercambiables, propagación sobre un anillo elástico de 32 nodos, color iridiscente según incidencia, nervaduras y partículas transparentes. |
+| `Organism.js` | Pétalos instanciados a intervalos del ángulo áureo, propagación sobre un anillo elástico de 32 nodos, luz rasante y polen. |
 | `Landscape.js` | Horizonte con eclipse o sol impreso, nueve capas de relieve con ruido 3D y aves instanciadas. El horizonte y las aves se comparten entre dos obras. |
 | `GpuTimer.js` | Muestras asíncronas mediante `EXT_disjoint_timer_query_webgl2` si está disponible. Un query pendiente como máximo, sin esperar en el hilo de render. |
 
@@ -56,7 +56,7 @@ En **Escenas → Mezcla**, Marea desvía las coordenadas de ambas imágenes; Tes
 
 | Técnica | Presupuesto y decisión |
 |---|---|
-| Geometría y partículas | Arcos con uno o dos niveles de recursión; láminas de 10×44 o 20×80 segmentos. Hasta 44 láminas, 3.600 esporas y 256 aves por bandada. La fracción gráfica depende de perfil, resolución y mezcla. |
+| Geometría y partículas | Arcos con uno o dos niveles de recursión; pétalos de 24×14 o 48×24 segmentos. Hasta 36 pétalos, 480 partículas de polen y 256 aves por bandada. La fracción gráfica depende de perfil, resolución y mezcla. |
 | Luz y textura | Difusión, especular, luz de borde y oclusión aproximada en shader. Se omiten octavas, textura fina y reflejos según presupuesto. El agua usa copias invertidas; los haces submarinos se proyectan sobre el fondo. Se evitó el coste de mapas de sombra, raymarching volumétrico y refracción física por píxel. |
 | Composición | Un render por canal visible. El modo Estratos reutiliza la profundidad de cada uno. La escala baja hasta 60 %. Bajo presión se reducen el bloom y los efectos caros. El objetivo es 60 FPS en Equilibrado/Alto y 30 en Eco. |
 | Tiempo GPU | Se consulta aproximadamente cada 15 cuadros. La media suavizada complementa el intervalo de presentación. **Ajustes → Diagnóstico de render** informa cuando la extensión está ausente. |

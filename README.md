@@ -2,25 +2,35 @@
 
 Motor de visuales reactivo al audio para VJ en vivo, hecho con Three.js, shaders GLSL y Vite.
 
+## Composición · Visual Engine 3.0
+
+![Seis combinaciones en el show](docs/fusion.webp)
+
+[Probar Tinta magnética](http://localhost:5173/?fusion=1) · [Originales e híbridos con música](docs/fusion.webm) · [Una composición, tres temas](docs/tinta.webm) · [Guía y mediciones](docs/fusion.md)
+
+En **Escenas → Composición**, elegí una combinación o usá B como material de A. Para sostener una figura durante un tema, fijá **Sujeto** e iniciá AUTO. El panel empieza apagado en proyectos anteriores.
+
 ## Ensayo nocturno · Visual Engine 2.0
 
-![Exilio, La esclusa, Médula y Contrafase en el show](docs/noche.webp)
+![Rosa de seda, Calado, Médula y Contrafase con música local](docs/calado.webp)
 
 [Entrar al show en modo ensayo](http://localhost:5173/?gallery=exilio) · [Ver comparación con música](docs/respuesta.webm) · [Controles, ensayos y créditos](docs/noche.md)
 
-En **Escenas → Ensayo nocturno**, cargá un tema local. `K`, `L`, `M` y `N` eligen Exilio, La esclusa, Médula y Contrafase. `A` activa el director. Las cuatro obras comparten con el laboratorio sus materiales, simulaciones y reloj de composición. En el show entran al mezclador, los looks, los proyectos, el rack y la salida. Si ya tenías un perfil guardado, revisá sus permisos de escena antes de usar AUTO.
+En **Escenas → Ensayo nocturno**, cargá un tema local. `K`, `L`, `M`, `N` y `5` eligen Exilio, La esclusa, Médula, Contrafase y [Calado](http://localhost:5173/?gallery=calado). `A` activa el director. Las cinco obras comparten con el laboratorio sus materiales, simulaciones y reloj de composición. En el show entran al mezclador, los looks, los proyectos, el rack y la salida. Si ya tenías un perfil guardado, revisá sus permisos de escena antes de usar AUTO.
+
+**Compatibilidad:** la escena 5 de proyectos, playlists y notas MIDI (40) ahora abre Calado en lugar de Inferno. La escena 15 mantiene la clave `bloom` y abre [Rosa de seda](http://localhost:5173/?gallery=bloom). El diagnóstico de Audio Engine muestra la última frase detectada y su confianza. [Método y resultados](docs/audio.md#frases-por-timbre).
 
 ## Laboratorio visual · Colección 01
 
 [Abrir laboratorio](http://localhost:5173/lab.html) · [Ver las cuatro tomas y la guía](docs/laboratorio.md)
 
-Exilio, La esclusa, Médula y Contrafase se evalúan en una página independiente. Con **Activar audio** escuchás la secuencia de prueba. Podés elegir un archivo local, editar un material, comparar dos variantes en movimiento y grabar el resultado. `1`–`4` cambian de estudio, `H` oculta el panel y `F` abre la pantalla completa. El laboratorio queda fuera de AUTO, playlists y proyectos. Para llevarlo sin conexión, ejecutá `npm run build:lab` y copiá `dist/lab/lab.html`.
+Exilio, La esclusa, Médula, Contrafase y Calado se evalúan en una página independiente. Con **Activar audio** escuchás la secuencia de prueba. Podés elegir un archivo local, editar un material, comparar dos variantes en movimiento y grabar el resultado. `1`–`5` cambian de estudio, `H` oculta el panel y `F` abre la pantalla completa. El laboratorio queda fuera de AUTO, playlists y proyectos. Para llevarlo sin conexión, ejecutá `npm run build:lab` y copiá `dist/lab/lab.html`.
 
 ## Visual Engine 2.0
 
-![Capturas de Atlas de sal, Herbario abisal y Delta de tinta](docs/visual.webp)
+![Capturas de Atlas de sal, Rosa de seda y Delta de tinta](docs/visual.webp)
 
-En **Escenas** seleccioná **Atlas de sal** (`J`), **Herbario abisal** (`Y`) o **Delta de tinta** (`U`). Abrí **Visual Engine 2.0** debajo de la grilla para elegir el acento, la armonía, la semilla, la cámara y el ritmo de transformación. En **Ajustes → Límites visuales** podés acotar flash y estrobo y suavizar los cambios de luminancia del render.
+En **Escenas** seleccioná **Atlas de sal** (`J`), **Rosa de seda** (`Y`) o **Delta de tinta** (`U`). Abrí **Visual Engine 2.0** debajo de la grilla para elegir el acento, la armonía, la semilla, la cámara y el ritmo de transformación. En **Ajustes → Límites visuales** podés acotar flash y estrobo y suavizar los cambios de luminancia del render.
 
 Si tenías un perfil guardado, marcá las nuevas obras en **Permisos, tiempos y seguridad** para habilitarlas en AUTO. Las listas de permisos existentes se respetan. [Guía de uso, biblioteca de componentes, mediciones y límites](docs/visual.md).
 
@@ -277,7 +287,7 @@ La salida recibe análisis de audio, paleta, parámetros, escena, mezclador A/B,
 | `Q` | Encolar escena 11 (Casa Nocturna) |
 | `W` | Encolar escena 12 (Patio Cumbiero, nota MIDI 60) |
 | `E` | Encolar escena 13 (MaradonaRelief) |
-| `J` / `Y` / `U` | Atlas de sal / Herbario abisal / Delta de tinta |
+| `J` / `Y` / `U` | Atlas de sal / Rosa de seda / Delta de tinta |
 | `K` / `L` / `M` / `N` | Exilio / La esclusa / Médula / Contrafase |
 | `+` / `-` | Subir o bajar el nivel de Patio Cumbiero |
 | `Shift` + escena | Cambio inmediato sin esperar la cuantización |

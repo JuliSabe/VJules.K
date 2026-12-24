@@ -76,7 +76,9 @@ export const RGBSplitShader = {
   `
 };
 
-const MIX_FRAGMENT = /* glsl */ `
+import { ports,finishMaterial,portUniforms } from '../visual/FusionShader.js';
+const MIX_FRAGMENT = ports+finishMaterial+/* glsl */ `
+  uniform float legacyA,legacyB;
   uniform sampler2D tA, tB;
   uniform sampler2D depthA, depthB;
   uniform float uMix;
@@ -87,9 +89,19 @@ const MIX_FRAGMENT = /* glsl */ `
     return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
   }
 
+  vec3 readLayer(sampler2D image,sampler2D depthMap,vec2 uv,float legacy){
+    if(legacy<.5||fxAmount<.001)return texture2D(image,uv).rgb;
+    vec2 st=.5+(uv-.5)*(1.-.29*fxZoom)+currentAt(uv)*.46;
+    vec3 rgb=texture2D(image,st).rgb;
+    float lum=dot(rgb,vec3(.26,.64,.1));
+    float depth=clamp((1.-texture2D(depthMap,st).x)*68.,0.,1.);
+    float height=.55*depth+.45*sqrt(clamp(lum,0.,1.));
+    vec3 n=normalize(vec3(-18.*vec2(dFdx(height),dFdy(height)),1.));
+    return veil(coat(rgb,st,height,n,smoothstep(.01,.18,height)),uv);
+  }
   void main() {
-    vec3 a = texture2D(tA, vUv).rgb;
-    vec3 b = texture2D(tB, vUv).rgb;
+    vec3 a=readLayer(tA,depthA,vUv,legacyA);
+    vec3 b=readLayer(tB,depthB,vUv,legacyB);
     float m = clamp(uMix, 0.0, 1.0);
     vec3 col;
 
@@ -101,7 +113,7 @@ const MIX_FRAGMENT = /* glsl */ `
         vec2 drift=vec2(w,cos(uv.x*12.+w))*.064*envelope;
         float d=.68*uv.x+.32*uv.y+.09*w;
         float x=smoothstep(d-.18,d+.18,m*1.7-.35);
-        col=mix(texture2D(tA,uv+drift).rgb,texture2D(tB,uv-drift).rgb,x);
+        col=mix(readLayer(tA,depthA,uv+drift,legacyA),readLayer(tB,depthB,uv-drift,legacyB),x);
       }else if(uMode<5.5){
         vec2 scale=vec2(76.,48.);
         vec2 id=floor(uv*scale);
@@ -111,7 +123,7 @@ const MIX_FRAGMENT = /* glsl */ `
         float shrink=1.-smoothstep(.14,.49,abs(x-.5));
         vec2 point=(fract(uv*scale)-.5);
         vec2 src=uv-point/scale*shrink;
-        col=mix(texture2D(tA,src+offset*m).rgb,texture2D(tB,src-offset*(1.-m)).rgb,x);
+        col=mix(readLayer(tA,depthA,src+offset*m,legacyA),readLayer(tB,depthB,src-offset*(1.-m),legacyB),x);
         col*=1.-.68*shrink*smoothstep(.18,.5,length(point));
       }else{
         float nearA=clamp((1.-texture2D(depthA,uv).x)*90.,0.,1.);
@@ -119,7 +131,7 @@ const MIX_FRAGMENT = /* glsl */ `
         float d=.22+.34*uv.y+.23*nearA-.2*nearB+.13*length(uv-.5);
         float x=smoothstep(d-.15,d+.15,1.4*m-.2);
         vec2 flow=(uv-.5)*envelope*.14;
-        col=mix(texture2D(tA,uv-flow*nearA).rgb,texture2D(tB,uv+flow*nearB).rgb,x);
+        col=mix(readLayer(tA,depthA,uv-flow*nearA,legacyA),readLayer(tB,depthB,uv+flow*nearB,legacyB),x);
       }
     } else if (uMode > 0.5 && uMode < 1.5) {
       // Aditivo
@@ -149,6 +161,7 @@ export class MixPass extends Pass {
     super();
     this.needsSwap = false;
     this.uniforms = {
+      ...portUniforms(),legacyA:{value:0},legacyB:{value:0},
       tA: { value: null },
       tB: { value: null },
       depthA:{value:null},depthB:{value:null},

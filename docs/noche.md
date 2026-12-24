@@ -1,5 +1,9 @@
 # Ensayo nocturno en el show
 
+![Rosa de seda, Calado, Médula y Contrafase](calado.webp)
+
+[Calado](http://localhost:5173/?gallery=calado) ocupa la escena 5 (MIDI 40), antes Inferno. También está en el [laboratorio](http://localhost:5173/lab.html?art=calado). El grave abre un corte entre estratos de papel y el contratiempo separa sus cuencas. Comparte con Contrafase el filtrado de líneas, la anulación del estrobo del rack y el suavizado mínimo de luminancia. Médula incorpora relieve, luz móvil por frase y dos vórtices acoplados. En Contrafase el disco alterna entre el fondo y el frente de las dos planchas de tinta. [Rosa de seda](http://localhost:5173/?gallery=bloom) conserva la tecla `Y` del antiguo Herbario.
+
 ![Cuatro capturas del compositor](noche.webp)
 
 [Exilio](http://localhost:5173/?gallery=exilio) · [La esclusa](http://localhost:5173/?gallery=esclusa) · [Médula](http://localhost:5173/?gallery=medula) · [Contrafase](http://localhost:5173/?gallery=fase)
@@ -9,7 +13,7 @@ Con `npm run dev`, esos enlaces abren el programa completo en ensayo. Se omiten 
 ## Prueba de escucha
 
 1. Bajá el volumen antes de elegir un archivo. El reproductor local lo reproduce en bucle y lo conecta al analizador de línea mediante Web Audio. Una búsqueda reinicia la calibración. Abrir una captura desconecta el archivo y viceversa. No se sube ni se guarda en el proyecto.
-2. En Manual, elegí **Exilio** y alterná **Respuesta de la obra**. Esperá el retorno de los fragmentos. La referencia desactiva el envío musical a estas cuatro obras, incluido el canal B. La reproducción, las rutas del usuario, el rack y el director siguen activos. Para aislar el efecto dejá los valores de ensayo y usá **Reiniciar obra** antes de repetir el pasaje.
+2. En Manual, elegí **Exilio** y alterná **Respuesta de la obra**. Esperá el retorno de los fragmentos. La referencia desactiva el envío musical a los cinco estudios, incluido el canal B. La reproducción, las rutas del usuario, el rack y el director siguen activos. Para aislar el efecto dejá los valores de ensayo y usá **Reiniciar obra** antes de repetir el pasaje.
 3. **Original** recupera el tratamiento del laboratorio dentro del compositor del show. El tone mapping, la paleta, la cámara, el bloom y los límites locales pueden cambiar el resultado respecto de `lab.html`. **Noche · AUTO** permite que el tratamiento cambie; el botón superior **Iniciar AUTO** controla la dirección del show. Usá **Asistido** para mantener una escena. `H` oculta el panel, `F` activa pantalla completa.
 4. Probá los tres looks de fábrica, cambiá la armonía o fijá un tratamiento en **Visual Engine 2.0**. En **Show** guardá el proyecto desde la entrada habitual. Las notas MIDI por defecto 71–74 seleccionan las cuatro obras. Con MIDI Learn asigná respuesta, cámara, complejidad y los dos deslizadores específicos de cada obra. Los destinos `art.*` siguen a la obra seleccionada.
 5. Para probar dos capas elegí La esclusa en A y Médula en B, transición Marea, mezcla 50 %, feedback 18 % y zoom blur 15 %. Abrí **Salida** y volvé a activar la vista previa para exigir ambas ventanas.

@@ -4,7 +4,7 @@
 
 En `24e8ea9` ya había 13 escenas activas, render A/B con descarte de canales invisibles, inicialización en tiempos libres, resolución adaptativa, recuperación de contexto, plantillas de looks, MIDI, moduladores, análisis musical y transporte por `postMessage`. La previa deja de dibujar al abrir Salida, salvo que el operador vuelva a habilitarla. Se conserva el análisis por worker. El catálogo temático sigue en sus posiciones originales.
 
-Core Crystal (`crystal`), Wave Matrix (`wave`), Torus Knot (`knot`) y Synth Ocean (`ocean`) derivan su composición de secuencias independientes. Inferno y Star Voyage también usan distribuciones iniciales reproducibles. El AUTO existente, la física, el audio en vivo y las simulaciones heredadas pueden producir diferencias entre presentaciones.
+Core Crystal (`crystal`), Wave Matrix (`wave`), Torus Knot (`knot`) y Synth Ocean (`ocean`) derivan su composición de secuencias independientes. Star Voyage también usa una distribución inicial reproducible. El AUTO existente, la física, el audio en vivo y las simulaciones heredadas pueden producir diferencias entre presentaciones.
 
 `GenerativeScene.compose` toma los colores del show y aplica la paleta del estilo cuando corresponde. Para las tres escenas nuevas interpola desplazamientos de cámara y cuatro pesos de deformación. Core Crystal mueve 48 instancias, Torus Knot modifica la línea central del tubo y Synth Ocean comparte altura de superficie entre agua y partículas, con normales derivadas de la pendiente. Wave Matrix usa sus propios operadores en `Field.js`.
 

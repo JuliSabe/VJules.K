@@ -13,14 +13,14 @@ export const works = [
     voice:{bass:.6,mid:.4,treble:.2}, budget:{instances:720,agents:96}, seed:875
   },
   {
-    id:'bloom', name:'Herbario abisal', key:'Y', bloom:.82,
-    identity:['Bioma','Membrana','Floración','Nácar',.67,2],
-    description:'Una colonia de branquias, filamentos y pliegues que propagan ondas de tensión.',
+    id:'bloom', name:'Rosa de seda', key:'Y', bloom:.14,
+    identity:['Bioma','Corola','Floración','Seda',.57,2],
+    description:'Pétalos de terciopelo en espiral. El grave abre la corola y los ataques recorren sus bordes.',
     layers:['abyss','membranes','spores'], effects:['feedback','zoomBlur','kaleido'], transitions:['tide','shatter'],
-    forms:['Branquia','Orquídea','Vela','Medusa'], accents:['Seda','Esporas','Filamentos'],
-    shots:[[-.15,.12,14,44,.4,0,1],[.7,.5,12,49,-1,.3,1.5],[-.5,-.48,10,54,.4,1,-.6]],
-    palette:'nacar', variants:['nacar','indigo','ocre','mono'], looks:['Liquen','indigo','Anémona','Coral','ocre'],
-    voice:{bass:.3,mid:.9,treble:.7}, budget:{instances:44,points:3600}, seed:4621
+    forms:['Capullo','Espiral','Plenitud','Repliegue'], accents:['Seda','Polen','Ribete'],
+    shots:[[-.09,.13,14,44,0,0,.7],[.31,.36,13,46,-.35,0,.8],[-.44,-.23,11.6,47,.25,.2,-.6]],
+    palette:'carmesi', variants:['carmesi','indigo','ocre','mono'], looks:['Porcelana','mono','Carmesí','Ámbar','ocre'],
+    voice:{bass:.8,mid:.7,treble:.5}, budget:{instances:36,points:480}, seed:4621
   },
   {
     id:'delta', name:'Delta de tinta', key:'U', bloom:.035,
@@ -31,18 +31,20 @@ export const works = [
     shots:[[0,0,19,42,0,0,1.5],[-.13,.05,17,43,-1,0,1],[.16,-.08,16,45,1,-.8,-2]],
     palette:'sumi', variants:['sumi','indigo','mono'], looks:['Niebla','mono','Junco','Bermellón','ocre'],
     voice:{bass:.2,mid:.7,treble:1}, budget:{instances:9,agents:256}, seed:91
-  },...studies
+  },...studies.filter(w=>w.slot==null)
 ];
 
 export const legacyCount=13;
 export const isTheme=i=>i>=7 && i<legacyCount;
-export const workAt=i=>works[i-legacyCount];
+const replacements=studies.filter(w=>w.slot!=null);
+export const workAt=i=>i>=legacyCount?works[i-legacyCount]:replacements.find(w=>w.slot===i);
 export function indexOfWork(id) {
   const i=works.findIndex(w=>w.id===id);
-  return i<0?null:legacyCount+i;
+  return i<0?replacements.find(w=>w.id===id)?.slot??null:legacyCount+i;
 }
 export const pigments={
   mineral:studies[0].colors,
+  carmesi:['#261838','#a20956','#ff3975','#ffe1db'],
   ocre:['#261832','#904534','#f28a45','#ffe6bd'],
   indigo:['#09132c','#405f91','#79c5bd','#f1d9bc'],
   nacar:['#020e1b','#136f72','#ff735d','#ffedbb'],
@@ -71,7 +73,7 @@ export function workConfig(work,data) {
   return config;
 }
 export function studio(data) {
-  return Object.fromEntries(works.map(w=>[w.id,workConfig(w,data?.[w.id])]));
+  return Object.fromEntries([...works,...replacements].map(w=>[w.id,workConfig(w,data?.[w.id])]));
 }
 export function limits(data) {
   const bound=(x,max,def)=>Number.isFinite(x)?Math.max(0,Math.min(max,x)):def;

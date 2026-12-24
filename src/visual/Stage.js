@@ -3,15 +3,37 @@ import { portrait } from './Exilio.js';
 import { dam } from './Esclusa.js';
 import { pigment } from './Medula.js';
 import { print } from './Contrafase.js';
-import { Artwork } from './Artwork.js';
+import { relief } from './Calado.js';
+import { Artwork,layers } from './Artwork.js';
 import { graphics } from '../config/graphics.js';
 import { workConfig } from './Works.js';
+import { FusionRuntime } from './FusionRuntime.js';
+import { FusionScore } from './Fusion.js';
 export { sheet,noiseMap } from './Surface.js';
 
-const builders={exilio:portrait,esclusa:dam,medula:pigment,fase:print};
+function flower({scene,u,work}){
+  const updates=work.layers.map(k=>layers[k]({group:scene,u,work})).filter(Boolean);
+  return {update(r,dt,v){
+    u.low.value+=.6*(v.cut-.5);
+    u.strike.value+=.6*(v.force-.5);
+    for(const fn of updates)fn(v,u.detail.value);
+  }};
+}
+const builders={exilio:portrait,esclusa:dam,medula:pigment,fase:print,calado:relief,bloom:flower};
 export class Stage extends Surface {
   constructor(work,config,quality,field,renderer) {
     super(work,config,quality,field,renderer,builders[work.id]);
+  }
+  compose(renderer,m,dt){
+    this.fusion??=new FusionRuntime();
+    this.direction??=new FusionScore();
+    const v=this.direction.advance(dt,this.config.fusion,m,null,this.work.id);
+    this.fusion.prepare(renderer,v,dt,this.u.aspect.value,this.quality,this.u);
+    this.fusion.bind(this.u);
+  }
+  dispose(){
+    this.fusion?.dispose();
+    super.dispose();
   }
 }
 
@@ -24,7 +46,7 @@ export class StudyArtwork extends Artwork {
   init(renderer) {
     this.renderer=renderer;
     this.field=noiseMap();
-    this.strobe=this.work.id==='fase'?0:.09;
+    this.strobe=this.work.optical?0:.09;
     this.rebuild();
   }
   rebuild() {

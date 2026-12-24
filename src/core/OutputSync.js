@@ -186,7 +186,7 @@ export class OutputSync {
       p: State.visual.params,
       safety:State.safety, pressure:State.pressure, fixedFx:State.visual.fixedFx,strobeLimit:State.strobeLimit,
       ft: State.flowTime,
-      art:{},limits:State.limits,
+      art:{},limits:State.limits,fusionFrame:State.fusionFrame,
       shockAge: State.shockAge,
       profile: State.profile, paletteMode: State.paletteMode, hueAuto: State.hueAuto,
       current: State.palCur,
@@ -262,6 +262,7 @@ export class OutputSync {
     }
     if (State.isOutput) {
       State.fixedFx=d.fixedFx;
+      State.fusionFrame=d.fusionFrame?.weights?.length===6?d.fusionFrame:null;
       State.limits=limits(d.limits);
       if(d.art && Array.isArray(d.mx)) for(const i of d.mx.slice(0,2)) {
         const w=workAt(i),v=d.art[i];

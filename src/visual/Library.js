@@ -1,7 +1,8 @@
 import * as T from 'three';
+import { ports,portUniforms } from './FusionShader.js';
 
 // Interfaz común de las capas. Intensidades en espacio lineal antes del pase final.
-const shared=/* glsl */`
+const shared=ports+/* glsl */`
 uniform vec3 ink,body,fire,paper;
 uniform float clockTime,aspect,detail,seed,form,accent,drive,strike,low,middle,high,tide,lightness;
 uniform float wave[32];
@@ -40,7 +41,7 @@ export function uniforms() {
     clockTime:0,aspect:1,detail:1,seed:0,form:0,accent:0,drive:0,strike:0,low:0,middle:0,high:0,
     night:0,impact:0,counter:0,lens:0,tint:0,metallic:0,
     tide:0,lightness:0,wave:new Float32Array(32)};
-  return Object.fromEntries(Object.entries(values).map(([k,value])=>[k,{value}]));
+  return {...portUniforms(),...Object.fromEntries(Object.entries(values).map(([k,value])=>[k,{value}]))};
 }
 
 const hsl={};

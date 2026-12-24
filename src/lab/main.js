@@ -7,6 +7,8 @@ import { studies,settings } from './catalog.js';
 import { Stage,sheet,noiseMap } from '../visual/Stage.js';
 import { loadModel } from '../visual/Exilio.js';
 import { record } from './record.js';
+import { FusionPanel,fusionHTML } from '../ui/FusionPanel.js';
+import '../ui/fusion.css';
 
 const el=id=>document.getElementById(id);
 const query=new URLSearchParams(location.search);
@@ -23,6 +25,12 @@ const divider=sheet(mix.uniforms,`
 const cam=new T.Camera(),storage='vjulesk_lab_01';
 const workById=id=>studies.find(w=>w.id===id);
 let work=workById(query.get('art'))??studies[0],config=settings(work);
+el('fusion-lab').innerHTML=fusionHTML(true);
+const fusionPanel=new FusionPanel({subjects:studies,
+  state:()=>({curScene:studies.indexOf(work),fusion:config.fusion}),
+  select:(i,fusion)=>choose(studies[i],{fusion}),
+  save:()=>{if(paused&&B)draw(0);}
+});
 let renderer,gpu,A,B,pinned,compare=false,paused=false,lost=false,quality=1;
 let revision=0,frames=0,mark=0,last=0,bad=0,notice,next=0,stopRecord;
 function status(text) {
@@ -117,6 +125,7 @@ function run(now) {
   }
 }
 function sync() {
+  fusionPanel.sync();
   el('note').textContent=work.note;
   el('code').value=config.finish;
   el('log').textContent='';
@@ -219,7 +228,7 @@ function list(save=false) {
 }
 el('save').onclick=()=>{
   const name=el('preset').value.trim()||`${work.title} · ${config.seed}`;
-  presets=[{name,id:work.id,config:{...config}},...presets.filter(p=>p.name!==name)].slice(0,60);
+  presets=[{name,id:work.id,config:structuredClone(config)},...presets.filter(p=>p.name!==name)].slice(0,60);
   list(true);
   el('saved').value='0';
 };
@@ -231,7 +240,7 @@ el('remove').onclick=()=>{
   if(el('saved').value!=='') {presets.splice(+el('saved').value,1);list(true);}
 };
 el('copy').onclick=()=>{
-  pinned={id:work.id,config:{...config}};
+  pinned={id:work.id,config:structuredClone(config)};
   status(`A · ${work.title} / ${config.seed}`);
   sync();
   if(compare) reset();

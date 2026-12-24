@@ -36,7 +36,10 @@ export function advanceTimeline(d,dt) {
     || d.timer>interval+12);
   const drop=m.drop && d.timer>=4 && d.now-d.lastDrop>18;
   if (drop) d.lastDrop=d.now;
-  if (d.targets && !drop && (m.candidate==='build' || !due)) return;
+  // Una variación reciente no debe tapar el comienzo de frase al vencer
+  // la duración de escena. Mantener el descanso y el bloqueo en la subida.
+  const boundary=m.phrase && s.autoScenes && !d.locked && d.age>=duration && !calm;
+  if (d.targets && !drop && (m.candidate==='build' || (!due && !boundary))) return;
   const excluded=!p.scenes.includes(s.curScene) || (!p.themes && isTheme(s.curScene));
   const change=d.age>=duration && !drop && !calm &&
     (m.phrase || m.confidence<.45 || d.age>duration+16);

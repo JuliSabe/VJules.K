@@ -74,7 +74,8 @@ export function rank(d,count) {
     const fit=1-Math.abs(energy-d.intensity);
     const id=workAt(i)?.id;
     const affinity=id==='esclusa'&&music.section==='build'||id==='exilio'&&peak||
-      id==='medula'&&music.section==='break'||id==='fase'&&d.analyzer.music?.rhythm?.syncopation>.42;
+      id==='medula'&&music.section==='break'||id==='fase'&&d.analyzer.music?.rhythm?.syncopation>.42||
+      id==='calado'&&music.phrase||id==='bloom'&&music.section==='build';
     const score=fit*2+(affinity?.83:0)+continuity-fatigue*(.6+p.creativity)+d.rand()*p.creativity
       -cost*(s.profile==='eco'?.25:.07);
     rows.push({i,score,reason:`afinidad ${fit.toFixed(2)}, fatiga ${fatigue.toFixed(2)}, costo ${cost}`});

@@ -5,13 +5,14 @@ import { macros, liveState } from '../config/performance.js';
 import { reliefConfig, RELIEF_SLIDERS } from '../config/relief.js';
 import { configuration, byScene } from '../generative/Composition.js';
 import { works,workAt,workConfig } from '../visual/Works.js';
+import { fusionConfig } from '../visual/Fusion.js';
 
 const variations = [
   ['Prisma', 'hielo', 'Núcleo', 'Refracción', 'acid'],
   ['Madrugada', 'oceano', 'Autopista', 'Nitro', 'fuego'],
   ['Marea', 'hielo', 'Ondas', 'Interferencia', 'cyber'],
   ['Seda', 'mono', 'Órbita', 'Vórtice', 'neon'],
-  ['Ceniza', 'mono', 'Brasas', 'Erupción', 'atardecer'],
+  workAt(4).looks,
   ['Abisal', 'oceano', 'Horizonte', 'Tormenta', 'cyber'],
   ['Nebulosa', 'orbital', 'Travesía', 'Salto', 'hielo'],
   ['Mármol', 'mono', 'Despertar', 'Coloso', 'fuego'],
@@ -43,6 +44,7 @@ function cleanLook(data, scene) {
   for (const { key } of rack) look.fx[key] = bound(data.fx?.[key], 0, 1, 0);
   const spec=byScene.get(scene);
   if(workAt(scene) && data.art) look.art=workConfig(workAt(scene),data.art);
+  if(data.fusion)look.fusion=fusionConfig(data.fusion);
   if (spec && data[spec.id]) look[spec.id]=configuration(data[spec.id],spec);
   if (scene === 9) look.vasoDance = data.vasoDance === true;
   if (scene === 11) look.patioLevel = patioLevel(data.patioLevel);
@@ -87,6 +89,7 @@ export function captureLook(name) {
   return cleanLook({ ...baseControls(), name, palette: State.paletteKey,
     macros: State.macros, relief: State.relief, vasoDance: State.vasoDance,
     art:State.studio[workAt(State.curScene)?.id],
+    fusion:State.fusion,
     ...(spec && {[spec.id]:State[spec.id]}), patioLevel: State.patioLevel }, State.curScene);
 }
 
@@ -107,6 +110,7 @@ export class Looks {
     if (to.relief) State.relief.palette = to.relief.palette;
     const w=workAt(State.curScene);
     if(w && to.art) Object.assign(State.studio[w.id],workConfig(w,to.art));
+    if(to.fusion)State.fusion=fusionConfig(to.fusion);
     const spec=byScene.get(State.curScene);
     if (spec && to[spec.id]) State[spec.id]=configuration(to[spec.id],spec);
     this.fade = { from, to, startColors, endColors, beats: TRANSITION_BEATS[State.transition] ?? 0, elapsed: 0 };

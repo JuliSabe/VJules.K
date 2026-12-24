@@ -2,6 +2,7 @@ import { State, PALETTES, SCENE_PALETTES, houseFlag, patioLevel } from './State.
 import { reliefConfig } from '../config/relief.js';
 import { generatorState, restoreGenerators } from '../generative/Composition.js';
 import { studio,limits } from '../visual/Works.js';
+import { fusionConfig,savedFusions } from '../visual/Fusion.js';
 import { profileKey } from '../config/graphics.js';
 import { library } from '../director/Profiles.js';
 import { QUANTIZE_BEATS } from './SceneScheduler.js';
@@ -122,6 +123,8 @@ export function resetSettings() {
   State.relief = reliefConfig();
   restoreGenerators(State);
   State.studio=studio();
+  State.fusion=fusionConfig();
+  State.fusionFrame=null;
   State.profile = 'balanced';
   State.textFont = DEFAULT_TEXT.font;
   State.textColorMode = DEFAULT_TEXT.colorMode;
@@ -162,6 +165,7 @@ export function saveSettings() {
       relief: State.relief,
       ...generatorState(State,false), profile: State.profile,
       studio:State.studio,limits:State.limits,
+      fusion:State.fusion,fusions:State.fusions,
       houseFlag: State.houseFlag,
       patioLevel: State.patioLevel,
       text: {
@@ -257,6 +261,8 @@ export function loadSettings() {
     State.relief = reliefConfig(data.relief);
     restoreGenerators(State,data);
     State.studio=studio(data.studio);
+    State.fusion=fusionConfig(data.fusion);
+    State.fusions=savedFusions(data.fusions,SCENE_PALETTES.length);
     State.limits=limits(data.limits);
     State.profile = profileKey(data.profile);
 

@@ -1,4 +1,5 @@
 import { graphic } from './Surface.js';
+import { finishMaterial } from './FusionShader.js';
 
 // Sección del dique y su contracampo reflejado. El espesor de la boca,
 // los contrafuertes y el visitante están en planos de paralaje distintos.
@@ -16,7 +17,7 @@ float haze(vec2 p,float pan,float t){
   }
   return air;
 }`;
-export const dam=graphic(atmosphere+/* glsl */`
+export const dam=graphic(atmosphere+finishMaterial+/* glsl */`
 float slot(float x,float w){return 1.-smoothstep(w,w+.0012,abs(x));}
 float concrete(vec2 p){
   float tile=hash21(floor(p*vec2(12.,6.)));
@@ -85,7 +86,10 @@ vec3 gate(vec2 p,float pan,float t,float door,float heat){
     c=mix(c,face,smoothstep(0.,.001,edge));
   }
   // Integración de bruma en capas entre el visitante y el dique.
-  float air=haze(p,pan,t);
+  vec2 wallUV=vec2(.5+.41*p.x,.5+(p.y-.22)/(.55+abs(p.x-pan)));
+  vec3 sideNormal=normalize(vec3(-sign(q.x)*.54,.16,.73));
+  c=coat(c,wallUV,dist+.15*abs(q.x),sideNormal,smoothstep(-.004,.012,wall));
+  float air=haze(p,pan,t)*(1.+fxMist*1.6);
   c+=vec3(1.,.64,.36)*air*(.53+heat)*1.52;
   c+=hot*(.11+.16*heat)*exp(-max(0.,wall)*10.)*exp(-gap*1.7);
   return c;
@@ -99,7 +103,8 @@ void main(){
     .31*releaseWave+.22*smoothstep(.58,.76,drive)+.15*impact-night*(.15*sin(t*.45)+.13),.11,1.);
   float heat=force*(.23+drive+.34*accent+.3*low);
   vec2 p=(coord-.5)*vec2(aspect,1.);
-  p*=max(1.,1.24/aspect)*(.995+.063*cos(t*.24+seed)-.07*tide);
+  p*=max(1.,1.24/aspect)*(.995+.063*cos(t*.24+seed)-.07*tide-.23*fxZoom);
+  p+=currentAt(coord)*vec2(.36,.14);
   p.y+=.19;
   float water=max(0.,-p.y);
   vec2 rip=vec2(p.x*(6.+1./(water+.03)),2./(water+.064)+.42*t);

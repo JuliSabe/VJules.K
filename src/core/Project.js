@@ -9,6 +9,7 @@ import { sanitizePlaylist, SCENE_COUNT } from './Playlist.js';
 import { reliefConfig } from '../config/relief.js';
 import { generatorState, restoreGenerators } from '../generative/Composition.js';
 import { studio } from '../visual/Works.js';
+import { fusionConfig,savedFusions } from '../visual/Fusion.js';
 import { profileKey } from '../config/graphics.js';
 import { library } from '../director/Profiles.js';
 import { QUANTIZE_BEATS } from './SceneScheduler.js';
@@ -88,6 +89,7 @@ export function serializeProject(extra = {}) {
     relief: { ...State.relief },
     ...generatorState(State), profile: State.profile,
     studio:studio(State.studio),
+    fusion:fusionConfig(State.fusion),fusions:savedFusions(State.fusions,SCENE_COUNT),
     bpm: State.bpm,
     bpmSource: State.bpmSource,
     params: controls.params,
@@ -192,6 +194,9 @@ export function applyProject(data, hooks = {}) {
   State.relief = reliefConfig(data.relief);
   restoreGenerators(State,data,true);
   State.studio=studio(data.studio);
+  State.fusion=fusionConfig(data.fusion);
+  State.fusions=savedFusions(data.fusions,SCENE_COUNT);
+  State.fusionFrame=null;
   const text = data.text;
   if (text && typeof text === 'object') {
     if (typeof text.content === 'string') State.textContent = text.content.slice(0, 80);

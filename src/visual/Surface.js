@@ -104,6 +104,7 @@ export class Surface {
     const {score,config:c,camera}=this;
     score.advance(dt,m,c,this.state);
     this.apply(renderer,score.view,dt,width/height,this.colors);
+    this.compose?.(renderer,m,dt);
     this.u.viewportLab?.value.set(width,height);
     if(output) this.target.setSize(width,height);
     renderer.setRenderTarget(output?this.target:null);

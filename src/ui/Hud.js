@@ -1,7 +1,9 @@
 import { State, PALETTES, PATIO_LEVELS } from '../core/State.js';
 import { waveSpec, generators, byScene } from '../generative/Composition.js';
 import { works,workAt,legacyCount,flashLimit } from '../visual/Works.js';
+import { studies } from '../visual/Studies.js';
 import { StudioPanel,studioHTML,safetyHTML } from './StudioPanel.js';
+import { FusionPanel,fusionHTML } from './FusionPanel.js';
 import { applyCommand } from '../generative/ShowControl.js';
 import { styles } from '../generative/styles.js';
 import { graphics } from '../config/graphics.js';
@@ -98,6 +100,26 @@ export class Hud {
     this.lookPanel = new LookPanel(this);
     this.direction = new DirectorPanel(this);
     this.studioPanel=new StudioPanel();
+    this.fusionPanel=new FusionPanel({
+      subjects:this.engine.scenes.map((s,i)=>({name:s.name,id:workAt(i)?.id})),
+      state:()=>State,save:saveSettingsSoon,
+      select:(i,c)=>{
+        this.scheduler?.cancel();
+        this.director.touch('scene',30);
+        State.fusion=c;
+        this.engine.resetMixer();
+        this.applyScene(i,{immediate:true});
+      },
+      mix:(i,fade)=>{
+        if(i<0)this.engine.resetMixer();
+        else{
+          if(State.mixAnimating)this.engine.resetMixer();
+          this.engine.selectB(i);
+          this.engine.setManualCrossfade(fade);
+        }
+        this.syncMixerUI();
+      }
+    });
     this.bindEvents();
     this.makeDraggable(this.vjText, () => {
       State.textPosition = 'custom';
@@ -334,12 +356,13 @@ export class Hud {
       </div>
 
       <div id="tab-scenes" class="tab-content active">
+        ${fusionHTML()}
         <details class="adv-group" id="rehearsal">
           <summary>Ensayo nocturno · música local</summary>
           <input type="file" id="track-file" accept="audio/*" hidden>
           <button id="choose-track" style="width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Elegir música local…</button>
           <audio id="track" controls loop hidden style="width:100%"></audio>
-          <div class="btn-grid">${works.filter(w=>w.study).map(w=>`<button data-study="${w.id}">${w.name}</button>`).join('')}</div>
+          <div class="btn-grid">${studies.map(w=>`<button data-study="${w.id}">${w.name}</button>`).join('')}</div>
           <div class="btn-grid"><button id="original">Original</button><button id="night">Noche · AUTO</button></div>
           <button id="dry" aria-pressed="false">Respuesta de la obra: activa</button>
           <div class="hint">Para aislar la respuesta usá Manual. AUTO, el rack y las rutas siguen escuchando. Ajustá el tratamiento en Visual Engine.</div>
@@ -1420,6 +1443,7 @@ export class Hud {
   }
 
   syncSceneButtons() {
+    this.fusionPanel?.sync();
     this.studioPanel?.sync();
     this.hud.querySelectorAll('[data-study]').forEach(btn=>
       btn.classList.toggle('active',btn.dataset.study===workAt(State.curScene)?.id));
@@ -1517,6 +1541,7 @@ export class Hud {
   }
 
   syncAll() {
+    this.fusionPanel?.sync();
     this.studioPanel?.sync();
     this.syncGenerator();
     this.syncMusic();
@@ -1620,6 +1645,11 @@ export class Hud {
     const sig = `${a}|${b}|${cf.toFixed(2)}`;
     if (sig === this.mixCache) return;
     this.mixCache = sig;
+    if(this.fusionPanel){
+      document.getElementById('fusion-source').value=b;
+      document.getElementById('fusion-fade').disabled=b<0;
+      document.getElementById('fusion-fade').value=cf;
+    }
     const selA = document.getElementById('mix-a');
     if (selA) selA.value = String(a);
     const selB = document.getElementById('mix-b');
@@ -1882,6 +1912,11 @@ export class Hud {
   }
 
   syncSingleParam(key, value) {
+    if(key.startsWith('fusion.')){
+      this.fusionPanel.sync();
+      saveSettingsSoon();
+      return;
+    }
     if(key.startsWith('art.')) {
       this.studioPanel.sync();
       saveSettingsSoon();
@@ -1972,6 +2007,7 @@ export class Hud {
     this.transportLast = now;
     this.direction.tick(now);
     this.studioPanel.tick(now);
+    if(this.fusionPanel.root.open)this.fusionPanel.tick();
     this.updateMusic();
     updateAudioPanel(this.analyzer,now);
 

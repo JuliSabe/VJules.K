@@ -1,0 +1,130 @@
+// La composición sobrevive al cambio de sujeto. Los valores de edición se
+// guardan por separado de la interpretación temporal del director.
+export const materials=['Propio','Tinta mineral','Porcelana','Cobre','Papel','Obsidiana'];
+export const routes={
+  amount:'Presencia',flow:'Corriente',lines:'Trama',relief:'Estratos',
+  erosion:'Erosión',mist:'Bruma',light:'Luz rasante',zoom:'Acercamiento'
+};
+const keys=Object.keys(routes);
+export const recipes=[
+  ['Tinta magnética','fase',1,.87,.95,.52,.06,.12,.08,.28,.14],
+  ['Flor líquida','bloom',1,.97,.86,.07,.08,.03,.36,.55,.35],
+  ['Escultura estratificada','exilio',4,.96,0,.19,.98,.05,.26,.57,.22],
+  ['Arquitectura óptica','esclusa',2,.83,0,.95,.21,0,.19,.39,.08],
+  ['Erosión','exilio',5,.95,.98,.04,.09,1,.25,.74,.19],
+  ['Botánica topográfica','bloom',4,.94,0,.54,.89,.06,.25,.32,.22],
+  ['Grabado submarino','medula',3,.71,.51,.78,.41,.08,.12,.48,.12],
+  ['Delta de cobre','calado',3,.74,.86,.12,.38,.23,.06,.39,.1],
+  ['Vigilia','bloom',2,.91,.12,.04,.13,0,.64,.25,.13],
+  ['Bajorrelieve','exilio',3,.85,.06,.28,.59,.08,.17,.52,.22]
+].map(([name,subject,material,...values])=>({name,subject,material,
+  ...Object.fromEntries(keys.map((key,i)=>[key,values[i]]))}));
+const unit=x=>Math.min(1,Math.max(0,x));
+export function fusionConfig(raw){
+  const c={enabled:raw?.enabled===true,evolve:raw?.evolve!==false,link:raw?.link===true,
+    material:Number.isInteger(raw?.material)&&materials[raw.material]?raw.material:0,
+    locks:{}};
+  for(const key of keys)c[key]=Number.isFinite(raw?.[key])?unit(raw[key]):key==='amount'?.85:0;
+  for(const k of ['subject','material',...keys])c.locks[k]=raw?.locks?.[k]===true;
+  return c;
+}
+export function applyRecipe(c,r){
+  c.enabled=true;
+  c.revision=(c.revision??0)+1;
+  for(const k of ['material',...keys])if(!c.locks[k])c[k]=r[k];
+}
+export function stabilize(c,v){
+  if(v&&c.enabled&&c.evolve){
+    for(const k of keys)if(!c.locks[k])c[k]=v[k];
+    if(!c.locks.material)c.material=v.weights.indexOf(Math.max(...v.weights));
+  }
+  c.evolve=false;
+}
+export function savedFusions(data,count){
+  return Array.isArray(data)?data.filter(p=>typeof p?.name==='string'&&Number.isInteger(p.scene)&&
+    p.scene>=0&&p.scene<count).slice(0,48).map(p=>({name:p.name.slice(0,36),scene:p.scene,
+      config:fusionConfig(p.config),b:Number.isInteger(p.b)&&p.b>=0&&p.b<count?p.b:-1,
+      fade:Number.isFinite(p.fade)?unit(p.fade):0})):[];
+}
+export class FusionScore {
+  frame={weights:[1,0,0,0,0,0],time:0,hit:0,side:0,energy:0,phrase:0,balance:0,swing:0};
+  history=[];
+  age=0;
+  choose(d,section,subject){
+    const rest=section==='break'||section==='silence'||d?.phase==='Resolución';
+    const peak=section==='drop'||section==='climax';
+    const energy=rest?.08:peak?.95:d?.intensity??this.frame.energy;
+    let best=Infinity;
+    for(const r of recipes){
+      const cost=Math.abs(energy-(.37*r.flow+.3*r.lines+.22*r.relief+.3*r.erosion))+
+        (this.history.includes(r.name)?1:0)+(this.target?.material===r.material?.32:0)+
+        (r.subject===subject?-.32:0)+(rest?r.lines*.7-r.mist*.35:0)+
+        (d?.pressure?r.flow:0)+(d?.memory?.fatigue('fusion',r.name,d.now)??0)*.35;
+      if(cost<best){best=cost;this.next=r;}
+    }
+    // El perfil aporta el punto de partida; combinar de forma independiente
+    // el movimiento, la textura y la luz según el pasaje y la exposición.
+    const move=unit(.32+energy*.88+this.frame.side*.25+.22*this.frame.balance);
+    const grain=unit(1-.43*this.next.relief-.26*this.next.flow);
+    this.target={...this.next,
+      flow:d?.pressure?0:unit(this.next.flow*move+.17*this.frame.energy),
+      lines:unit(this.next.lines*grain*(rest?.28:1)+.19*this.frame.swing),
+      mist:unit(this.next.mist+.49*(1-energy)),
+      light:unit(this.next.light+.23*this.frame.phrase),
+      erosion:unit(this.next.erosion*move*(rest?.2:1)),
+      zoom:unit(this.next.zoom+.16*energy-.1*this.next.flow)};
+    this.history.unshift(this.target.name);
+    this.history.length=Math.min(4,this.history.length);
+    this.age=0;
+    d?.memory?.record({fusion:this.target.name},d.now);
+    d?.memory?.decision(d.now,{fusion:this.target.name,subject,section});
+  }
+  advance(dt,c,m,d,subject,dry=false){
+    if(!c?.enabled){this.target=null;this.age=0;this.active=false;return null;}
+    const v=this.frame, e=m.events,q=m.confidence,f=m.features;
+    const gain=dry||['demo','interrupted'].includes(m.status)||m.section==='silence'?0:
+      unit((f.quality??0)*(d?.p?.response??1));
+    const section=gain&&q.section>=.6?m.section:'';
+    const phrase=gain&&e.phrase&&q.phrase>.55;
+    const drop=gain&&e.drop&&q.section>=.65;
+    const auto=d&&c.evolve;
+    if(this.config!==c||this.version!==c.revision){
+      this.age=0;
+      this.target=null;
+      this.config=c;
+      this.version=c.revision;
+    }
+    if(!auto)this.target=null;
+    if(!d?.hold){
+      this.age+=dt;
+      v.time+=dt*(.23+.82*v.energy);
+      if(auto&&gain>=.25&&!d.blocked?.('look')&&!d.state?.mixAnimating&&
+         ((drop&&this.age>5)||(this.age>11&&(phrase||section&&section!==this.section))||
+          this.age>30&&Math.abs(v.energy-(this.previousEnergy??0))>.13)){
+        this.choose(d,section,subject);
+        this.previousEnergy=v.energy;
+      }
+      this.section=section;
+    }
+    v.hit=Math.max(v.hit*Math.exp(-dt/.18),gain*Math.max(q.kick||0,e.beat?q.beat||0:0,e.transient?(q.transient||0)*.65:0));
+    v.side=Math.max(v.side*Math.exp(-dt/.33),gain*(e.offbeat?q.offbeat||0:0));
+    v.phrase=Math.max(v.phrase*Math.exp(-dt/2.6),drop?1:phrase?.7:0);
+    v.energy+=(gain*(f.intensity||0)-v.energy)*(1-Math.exp(-dt/.82));
+    const bass=f.low??0,drums=f.percussion??0;
+    const balance=(bass-drums)/(.12+bass+drums);
+    v.balance+=(gain*balance-v.balance)*(1-Math.exp(-dt/1.35));
+    v.swing+=(gain*(m.rhythm?.syncopation??0)*(q.tempo??0)-v.swing)*(1-Math.exp(-dt/2));
+    const target=this.target??c;
+    const speed=this.active&&dt>0?1-Math.exp(-dt/(this.target?2.7:.18)):1;
+    for(const k of keys){
+      const value=c.locks[k]||k==='amount'?c[k]:target[k];
+      v[k]=(v[k]??value)+(value-(v[k]??value))*speed;
+    }
+    const material=c.locks.material?c.material:target.material;
+    v.weights.forEach((x,i)=>v.weights[i]+=((i===material?1:0)-x)*speed);
+    v.name=this.target?.name??materials[material];
+    v.link=c.link;
+    this.active=true;
+    return v;
+  }
+}

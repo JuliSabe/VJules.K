@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { works, pigments, studio, limits } from '../visual/Works.js';
+import { works, workAt, pigments, studio, limits } from '../visual/Works.js';
+import { fusionConfig } from '../visual/Fusion.js';
 import { library } from '../director/Profiles.js';
 import { restoreGenerators } from '../generative/Composition.js';
 import { macros, liveState } from '../config/performance.js';
@@ -27,7 +28,7 @@ export const PALETTES = {
   patio: ['#081519', '#356064', '#d69358', '#ffe4ae'],
 };
 
-export const SCENE_PALETTES = ['neon', 'cyber', 'oceano', 'atardecer', 'fuego', 'synthwave', 'cyber', 'anyma', 'arrakis', 'campeon', 'fuegos', 'patio', 'noche-celeste',...works.map(w=>w.palette)];
+export const SCENE_PALETTES = ['neon', 'cyber', 'oceano', 'atardecer', workAt(4).palette, 'synthwave', 'cyber', 'anyma', 'arrakis', 'campeon', 'fuegos', 'patio', 'noche-celeste',...works.map(w=>w.palette)];
 
 export const PATIO_LEVELS = ['Llegada', 'Balanceo', 'Baile', 'Fiesta'];
 export function patioLevel(value) {
@@ -44,6 +45,7 @@ export function houseFlag(value) {
 
 export const State = {
   studio:studio(), limits:limits(), artFrames:{},
+  fusion:fusionConfig(),fusionFrame:null,fusions:[],
   shows:library(null,Object.keys(PALETTES)),
   directed:null, directorRate:1, pressure:false, manualMotion:true,
   get visual() { return this.directed ?? this; },

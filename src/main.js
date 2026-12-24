@@ -1,4 +1,5 @@
 import './style.css';
+import './ui/fusion.css';
 import { State } from './core/State.js';
 import { Engine } from './core/Engine.js';
 import { OutputSync } from './core/OutputSync.js';
@@ -11,7 +12,6 @@ import { CoreCrystalGPU } from './scenes/CoreCrystalGPU.js';
 import { NeonHighwayGPU } from './scenes/NeonHighwayGPU.js';
 import { WaveMatrixGPU } from './scenes/WaveMatrixGPU.js';
 import { TorusKnotGPU } from './scenes/TorusKnotGPU.js';
-import { InfernoGPU } from './scenes/InfernoGPU.js';
 import { SynthOceanGPU } from './scenes/SynthOceanGPU.js';
 import { StarVoyageGPU } from './scenes/StarVoyageGPU.js';
 import { Hud } from './ui/Hud.js';
@@ -29,7 +29,8 @@ import { preservePreviousSession, saveAutosave } from './core/Project.js';
 import { soakOptions, startSoak } from './core/Soak.js';
 import { graphics } from './config/graphics.js';
 import { ShowControl } from './generative/ShowControl.js';
-import { works,flashLimit,indexOfWork } from './visual/Works.js';
+import { works,workAt,flashLimit,indexOfWork } from './visual/Works.js';
+import { recipes,applyRecipe } from './visual/Fusion.js';
 import { Artwork } from './visual/Artwork.js';
 import { StudyArtwork } from './visual/Stage.js';
 import { loadModel } from './visual/Exilio.js';
@@ -37,7 +38,10 @@ import { VisualClock } from './visual/Score.js';
 
 // Cargar ajustes antes de crear el Engine para que calidad/params estén listos.
 const soak = !State.isOutput && soakOptions(location.search);
-const gallery=!State.isOutput && !soak?indexOfWork(new URLSearchParams(location.search).get('gallery')):null;
+const query=new URLSearchParams(location.search);
+const recipe=!State.isOutput&&!soak?recipes[Number(query.get('fusion'))-1]:null;
+const gallery=!State.isOutput && !soak?indexOfWork(recipe?.subject??query.get('gallery')):null;
+if(recipe)applyRecipe(State.fusion,recipe);
 if (soak) {
   State.diagnosticRun=true;
   State.profile=soak.profile;
@@ -73,7 +77,7 @@ const scenes = [
   new NeonHighwayGPU(),
   new WaveMatrixGPU(),
   new TorusKnotGPU(),
-  new InfernoGPU(),
+  new StudyArtwork(workAt(4)),
   new SynthOceanGPU(),
   new StarVoyageGPU(),
   new AnymaTitanGPU(),
@@ -156,7 +160,10 @@ if(gallery!=null) {
   const study=scenes[gallery].work.study;
   analyzer.sectionDemo=!study;
   document.getElementById('btn-hide-txt').click();
-  if(study) {
+  if(recipe){
+    document.getElementById('fusion').open=true;
+    document.getElementById('rehearsal').open=true;
+  }else if(study) {
     document.getElementById('rehearsal').open=true;
     document.getElementById('art-studio').open=true;
   } else document.getElementById('btn-show-panel').click();

@@ -2,6 +2,7 @@ import * as T from 'three';
 import { fragmentGeometry,fragmentMotion } from './Fragments.js';
 import { shader } from '../visual/Library.js';
 import { sheet } from './Surface.js';
+import { ports,finishMaterial } from './FusionShader.js';
 import meshUrl from '../lab/assets/marble.bin?url';
 import normalUrl from '../lab/assets/normal.jpg';
 import stoneUrl from '../lab/assets/stone.jpg';
@@ -30,7 +31,7 @@ export async function loadModel() {
 
 // Una partícula por cara: distancia de escape y su velocidad, con retorno
 // elástico al mármol. El viento usa fases distintas para cada fragmento.
-const solver=/* glsl */`
+const solver=ports+/* glsl */`
 uniform sampler2D origin;
 uniform float cut,force,drive,releaseWave,clockTime,stepTime,seed,low,form;
 uniform float impact,night,counter;
@@ -43,6 +44,13 @@ void main(){
   float blade=.88-.74*cut-.37*sin(clockTime*.59+seed)-.35*drive-.29*releaseWave-.044*form;
   blade+=night*(.37*sin(clockTime*.59+seed)+.22-.27*drive)-.42*impact;
   float f=smoothstep(blade,blade+.54,level);
+  if(fxErosion>.001){
+    float pool=texture2D(fxDye,.5+home.xy*.28).x;
+    float protect=smoothstep(-.44,.75,home.x-.17*face);
+    f=mix(f,smoothstep(.4,.83,pool+.14*impact+.09*noise)*protect,fxErosion);
+  }
+  f*=1.-.997*smoothstep(.18,.83,fxRelief);
+  f*=1.-fxAmount*.75*(1.-smoothstep(-.61,.62,home.x));
   float kick=f*(.12+noise*noise*2.8)*(.44+force+low+.8*releaseWave);
   float speed=old.y+stepTime*(17.*(kick-old.x)-5.4*old.y+f*(38.*impact+14.*counter));
   gl_FragColor=vec4(max(0.,old.x+stepTime*speed),speed,noise,f);
@@ -66,6 +74,9 @@ void main(){
   p*=1.-.59*smoothstep(.02,2.,d);
   float curl=anchor.y*4.+clockTime*.84+2.*j+counter;
   p+=anchor+vec3(1.,.16+.34*sin(curl)+.13*sin(31.*j),.46*cos(curl+2.*j))*d;
+  p.xy+=currentAt(.5+anchor.xy*.28)*min(3.,d*3.2);
+  p.x+=fxRelief*.025*sin(position.y*14.+fxTime);
+  p*=1.+fxZoom*.23-.19*fxRelief;
   vec4 v=modelViewMatrix*vec4(p,1.);
   vec3 n=normal;
   n.xy=spin*n.xy;
@@ -79,7 +90,7 @@ void main(){
   loose=d;
   gl_Position=projectionMatrix*v;
 }`;
-const fragment=/* glsl */`
+const fragment=finishMaterial+/* glsl */`
 uniform sampler2D stone,normalMap;
 varying vec3 N,T,B,E,P;
 varying vec2 uv0;
@@ -112,7 +123,15 @@ void main(){
   vec3 metal=vec3(1.,.63,.24)*(.055+.35*edge+softbox*.96)+vec3(.15,.025,.015);
   c=mix(c*(1.-night*.23),mix(metal,metal*(fire+.43),night*metallic),gold);
   c+=pow(max(0.,dot(r,key)),42.)*.29;
-  gl_FragColor=vec4(nocturne(c)+(hash21(gl_FragCoord.xy)-.5)*.035,1.);
+  vec3 skin=coat(nocturne(c),.5+P.xy*.28,P.y*.57+.11*P.z,n,1.);
+  float section=P.y*10.+.24*fxPhrase;
+  float gap=abs(fract(section)-.5);
+  float cutaway=smoothstep(.38,.94,fxRelief);
+  float widthCut=cutaway*(.064+.051*fxHit);
+  if(gap<widthCut)discard;
+  skin+=vec3(1.,.62,.29)*cutaway*exp(-abs(gap-widthCut)*24.)*(.34+.58*max(k,0.));
+  skin+=vec3(.17,.25,.31)*fxErosion*max(k,0.)/(1.+loose*4.);
+  gl_FragColor=vec4(skin+(hash21(gl_FragCoord.xy)-.5)*.035,1.);
 }`;
 
 export function portrait({scene,u},renderer) {
@@ -137,7 +156,8 @@ export function portrait({scene,u},renderer) {
       sky*=1.-.42*smoothstep(.29,.44,halo);
       sky+=.18*(coord.y-.3)+.05*film();
       vec3 aureole=fire*(.12+.31*drive)*exp(-abs(halo-.34-.065*impact)*14.);
-      gl_FragColor=vec4(mix(sky,ink*.5+sky*.055+aureole,night),1.);
+      vec3 haze=vec3(.21,.28,.37)*fxMist*exp(-halo*3.)*(.42+fb(p*4.+fxTime*.07));
+      gl_FragColor=vec4(mix(sky,ink*.5+sky*.055+aureole,night)+haze,1.);
     }`));
   return {
     update(r,dt,v) {

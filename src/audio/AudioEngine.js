@@ -8,7 +8,7 @@ import { rhythmicBalance } from './Features.js';
 export class AudioEngine extends SpectrumAnalyzer {
   tempo=new TempoTracker();
   music={features:this.features, rhythm:this.tempo.rhythm, bands:this.bands,
-    confidence:{}, events:{}, stats:{ms:0,maxMs:0,hz:0,gaps:0,beats:0,attacks:0,active:0,locked:0}};
+    confidence:{}, events:{}, stats:{ms:0,maxMs:0,hz:0,gaps:0,beats:0,attacks:0,active:0,locked:0,phrases:0}};
   ticks=0;
   windowStart=0;
   lastTick=null;
@@ -28,6 +28,8 @@ export class AudioEngine extends SpectrumAnalyzer {
       this.generation=this.calibrationId;
       s.reset(this.sourceKey);
       stats.beats=stats.attacks=stats.active=stats.locked=0;
+      stats.phrases=0;
+      stats.lastPhrase=null;
       this.lastBeat=null;
     }
     const r=t.rhythm;
@@ -38,7 +40,7 @@ export class AudioEngine extends SpectrumAnalyzer {
     confidence.tempo=clock?1:valid?t.confidence:0;
     confidence.phase=clock?1:valid?r.phaseConfidence:0;
     confidence.meter=demo?1:!clock && t.locked?Math.min(r.meterConfidence,confidence.phase):0;
-    confidence.phrase=demo?1:!clock && t.locked?Math.min(r.phraseConfidence,confidence.phase):0;
+    confidence.phrase=demo?1:valid && (clock || t.locked)?Math.min(r.phraseConfidence,confidence.phase):0;
     m.status=f.status;
     m.time=now;
     m.bpm=t.bpm;
@@ -55,6 +57,11 @@ export class AudioEngine extends SpectrumAnalyzer {
     events.offbeat=valid && (clock?f.onset>.45 && Math.abs(t.phase-.5)<.14:r.offbeat);
     events.bar=demo?events.clock && t.beat%4===0:confidence.meter>.52 && r.bar;
     events.phrase=demo?events.clock && t.beat%16===0:confidence.phrase>.55 && r.phrase;
+    if(events.phrase && !demo){
+      stats.phrases++;
+      stats.lastPhrase={time:now,confidence:confidence.phrase,
+        period:r.bar?null:t.phrases.period};
+    }
     events.transient=f.onset>.45;
     events.kick=f.kick>.5;
     if(events.beat) stats.beats++;

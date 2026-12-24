@@ -56,8 +56,11 @@ const DEFAULT_MAP = {
 const MAX_BANKS = 4;
 const ACTION_PREFIXES = ['scene:', 'snapshot:', 'playlist:', 'transition:', 'bank:', 'live:', 'look:'];
 const macroDefs = new Map(MACROS.map(d => [`macro.${d.key}`, { ...d, min: 0, max: 1 }]));
+import { routes } from '../visual/Fusion.js';
 const artDefs=new Map(['cut','force','response','travel','complexity'].map(key=>['art.'+key,{key,min:0,max:1}]));
+for(const key of Object.keys(routes))artDefs.set('fusion.'+key,{key,min:0,max:1,fusion:true});
 function currentValue(target) {
+  if(artDefs.get(target)?.fusion)return State.fusion[artDefs.get(target).key];
   if(artDefs.has(target)) return State.studio[workAt(State.curScene)?.id]?.[artDefs.get(target).key];
   if (macroDefs.has(target)) return State.macros[macroDefs.get(target).key];
   return target in State.params ? State.params[target] : State[target];
@@ -444,6 +447,13 @@ export class MidiController {
   }
 
   setParamValue(target, value) {
+    if(artDefs.get(target)?.fusion){
+      const {key}=artDefs.get(target);
+      State.fusion[key]=unit(value);
+      State.fusion.revision=(State.fusion.revision??0)+1;
+      this.onParamChange?.(target,State.fusion[key]);
+      return;
+    }
     if(artDefs.has(target)) {
       const c=State.studio[workAt(State.curScene)?.id],key=artDefs.get(target).key;
       if(c && key in c) {
