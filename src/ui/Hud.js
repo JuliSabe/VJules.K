@@ -145,10 +145,12 @@ export class Hud {
       }
     });
     this.loadFavorites();
+    this.favFilter='all';
     this.bindEvents();
     let savedMode = 'live';
     try { savedMode = localStorage.getItem('vjulesk_ui_mode') || 'live'; } catch {}
     this.setAppMode(savedMode, false);
+    this.showTab('tab-scenes');
     this.syncFavorites();
     this.makeDraggable(this.vjText, () => {
       State.textPosition = 'custom';
@@ -180,7 +182,6 @@ export class Hud {
     });
     const activeBtn = this.hud.querySelector('.tabs .tab-btn.active');
     if (activeBtn && activeBtn.dataset.scope === 'studio' && next === 'live') this.showTab('tab-scenes');
-    if (next === 'live' && this.hud.querySelector('.tab-content.active')?.id === 'tab-fx') this.showTab('tab-scenes');
     if (persist) try { localStorage.setItem('vjulesk_ui_mode', next); } catch {}
   }
 
@@ -225,11 +226,12 @@ export class Hud {
     });
     this.hud.querySelectorAll('[data-fav-filter]').forEach(btn => {
       btn.classList.toggle('active', btn.dataset.favFilter === this.favFilter);
+      btn.setAttribute('aria-pressed',String(btn.dataset.favFilter===this.favFilter));
     });
     const empty = document.getElementById('fav-empty');
     if (empty) empty.hidden = visible > 0;
     const count = document.getElementById('scene-count');
-    if (count) count.textContent = this.favFilter === 'fav' ? visible + ' favoritas' : visible + ' escenas';
+    if (count) count.textContent = this.favFilter === 'fav' ? (visible===1?'1 favorita':visible+' favoritas') : visible + ' escenas';
   }
 
   fmt(value) {
@@ -443,8 +445,8 @@ export class Hud {
       </div>
       <button id="btn-prev" style="display:none">Vista previa: OFF</button>
       <nav class="tabs" aria-label="Panel de control">
-        <button class="tab-btn" data-tab="tab-compose" data-scope="studio">Componer</button>
         <button class="tab-btn active" data-tab="tab-scenes" data-scope="both">Escenas</button>
+        <button class="tab-btn" data-tab="tab-compose" data-scope="both">Componer</button>
         <button class="tab-btn" data-tab="tab-direction" data-scope="both">Director</button>
         <button class="tab-btn" data-tab="tab-looks" data-scope="both">Looks</button>
         <button class="tab-btn" data-tab="tab-basic" data-scope="both">Estilo</button>
@@ -454,12 +456,9 @@ export class Hud {
         <button class="tab-btn" data-tab="tab-adv" data-scope="both">Ajustes</button>
       </nav>
 
-      <div id="tab-compose" class="tab-content" data-scope="studio">
-        <div class="panel-lead">
-          <strong>Composición modular</strong>
-          <span>Mezclá obras, sujetos y materiales. Ideal para preparar una pieza antes de salir en vivo.</span>
-        </div>
+      <div id="tab-compose" class="tab-content" data-scope="both">
         ${fusionHTML()}
+        <div class="hint" data-scope="live">Fijá el sujeto para mantenerlo en AUTO. En STUDIO podés editar las ocho rutas, usar B como material y guardar la composición.</div>
       </div>
 
       <div id="tab-scenes" class="tab-content active" data-scope="both">
@@ -513,7 +512,7 @@ export class Hud {
           <div class="btn-grid" id="patio-levels">
             ${PATIO_LEVELS.map((label, i) => `<button data-patio="${i + 1}">${i + 1} · ${label}</button>`).join('')}
           </div>
-          <details class="adv-group"><summary>MaradonaRelief · Luz y material</summary>
+          <details class="adv-group" data-scope="studio"><summary>MaradonaRelief · Luz y material</summary>
             <label class="control-row">Paleta
               <select data-relief="palette">
                 <option value="auto">Automática · según paleta o AUTO</option>
@@ -526,7 +525,7 @@ export class Hud {
             <button id="relief-restore">Restaurar retrato incluido</button>
             <div class="hint">Dejá el retrato o la profundidad en blanco para usar el busto procedural. El GLB tiene prioridad.</div>
           </details>
-          <details class="adv-group"><summary>Bandera · Casa Nocturna</summary>
+          <details class="adv-group" data-scope="studio"><summary>Bandera · Casa Nocturna</summary>
             <label class="control-row"><span><input type="checkbox" id="flag-visible"> Colgar en el tapial</span></label>
             <label class="control-row">Texto de la bandera<input type="text" id="flag-text" maxlength="48" placeholder="Hasta 48 caracteres"></label>
             <label class="control-row">Color de la tela<input type="color" id="flag-color"></label>
@@ -535,10 +534,6 @@ export class Hud {
       </div>
 
       <div id="tab-direction" class="tab-content" data-scope="both">
-        <div class="panel-lead">
-          <strong>Auto Director</strong>
-          <span>Perfiles de show, permisos y memoria. En LIVE dejá que dirija; en STUDIO afiná cada regla.</span>
-        </div>
         ${directorHTML(this.engine.scenes, this.sliderHTML(ALL_BY_KEY.get('autoEvery'), 'param'))}
         <details class="adv-group" id="rehearsal">
           <summary>Ensayo nocturno · música local</summary>
@@ -550,7 +545,7 @@ export class Hud {
           <button id="dry" aria-pressed="false">Respuesta de la obra: activa</button>
           <div class="hint">Para aislar la respuesta usá Manual. AUTO, el rack y las rutas siguen escuchando. Ajustá el tratamiento en Visual Engine.</div>
         </details>
-        <details class="adv-group"><summary>Generación por escena</summary>
+        <details class="adv-group" data-scope="studio"><summary>Generación por escena</summary>
           <label class="control-row">Editar sin lanzar
             <select id="generator-id">${generators.map(s => `<option value="${s.id}">${s.label}</option>`).join('')}</select>
           </label>
@@ -2158,7 +2153,7 @@ export class Hud {
     this.transportLast = now;
     this.direction.tick(now);
     this.studioPanel.tick(now);
-    if(this.fusionPanel.root.open)this.fusionPanel.tick();
+    if(this.fusionPanel.root.open && this.fusionPanel.root.parentElement.classList.contains('active'))this.fusionPanel.tick();
     this.updateMusic();
     updateAudioPanel(this.analyzer,now);
 

@@ -367,7 +367,8 @@ body {
   border-color: rgba(79, 209, 197, .22);
 }
 #hud[data-mode="studio"] .tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-#hud[data-mode="live"] .tabs .tab-btn[data-scope="studio"],
+#hud[data-mode="studio"] [data-scope="live"],
+#hud #fusion [hidden],
 #hud[data-mode="live"] [data-scope="studio"] { display: none !important; }
 
 /* Contenido general */
@@ -679,6 +680,9 @@ body {
 #hud .snapshot-slot button { padding: 7px 2px; font-size: 10px; }
 #hud #tab-adv > select { width: 100%; }
 #hud #director { gap: 7px; }
+#hud .track-controls { display:flex; align-items:center; justify-content:space-between; font-size:12px; }
+#hud .track-controls button { color:var(--ui-accent); }
+#hud #director .control-row > span { display:flex; justify-content:space-between; }
 #hud #director .control-row { font-size: 10.5px; }
 #hud #director .dir-check { font-size: 10px; color: #b2bec7; }
 #hud #director .dir-check b { color: var(--ui-accent); }
@@ -709,10 +713,13 @@ body {
 #hud #fusion .btn-grid button { padding: 7px 3px; font-size: 10px; }
 #hud #fusion .fusion-row { font-size: 10px; gap: 4px; }
 #hud #fusion button[data-pin] { font-size: 9px; padding: 3px 2px; }
-#hud #fusion .mix-pair { margin: 5px 0; gap: 5px; }
+#hud #fusion .mix-pair { margin: 7px 10px; gap: 5px; }
+#hud #fusion .fusion-row { margin-inline: 10px; }
+#hud #fusion .mix-pair button { min-width: 46px; padding: 7px; }
+#hud #fusion .mix-pair select { min-width: 0; }
 #hud #fusion summary { cursor: pointer; font-size: 10.5px; color: #b8c4cd; }
 #hud #fusion details > summary { padding: 4px 0; }
-#hud #fusion-status { font-size: 10px; margin: 4px 0; }
+#hud #fusion-status { font-size: 10px; margin: 4px 10px; }
 
 /* Refuerzo de ocultamiento por modo */
 #hud[data-mode="live"] #generation,

@@ -1,4 +1,4 @@
-# Auto Director 2.0
+# Auto Director
 
 ## Preparar una fecha
 
@@ -7,6 +7,17 @@
 3. En **Dirección artística y controles**, elegí música y estética por separado. Por ejemplo, `cumbia` con `social` da prioridad a la percusión y los medios dentro de un lenguaje cromático más suave. El perfil musical es una decisión del operador. No hay identificación de instrumentos, tonalidad, voz ni clasificación automática de género.
 4. Revisá paletas, permisos temáticos, brillo, flash y estrobo. Los límites del director regulan la opacidad del escenario, el flash blanco y la cantidad del pase de estrobo. No miden luminancia física ni detectan todos los destellos de los shaders, videos o equipos externos. Probá el contenido completo antes de usarlo en público.
 5. Elegí **Asistido** para conservar la escena o pulsá **A** para iniciar **Autónomo** desde Manual. Abrí **Salida** y mantené la vista previa apagada. Si querés dirigir escenas con una playlist, iniciá la lista. En **Diagnóstico del director** se ven permisos, fatiga, confianza, presión gráfica, criterios y eventos recientes.
+
+## Continuidad por tema
+
+Activá **Un sujeto por tema** en **Director → Autónomo** para suspender el recambio por minutos. La obra sigue variando. Si el perfil excluye la escena actual, AUTO puede salir de ella. **Nuevo tema** marca un relevo aunque el BPM sea idéntico. **Forzar transición** sigue disponible como intervención manual.
+
+- En ensayo, abrir otro archivo marca un tema. Mover el reproductor dentro del archivo conserva el tema.
+- Con captura, se busca un cambio de al menos 8 % frente a un tempo estable, durante seis segundos con confianza ≥ 0,68, y una transición o un cambio de arreglo en los últimos 18 segundos. Se requieren 30 segundos de señal y se descartan saltos cercanos a mitad/doble tempo. Tap, MIDI y DEMO quedan afuera de esta estimación.
+- Es una hipótesis: una canción con varios tempos puede producir un relevo y una mezcla sincronizada puede pasar inadvertida. La marca manual sirve para decidir el momento exacto.
+- Asistido, Mantener, Sujeto fijo con Componer activo, mezcla manual, playlist, bloqueos, cola y transiciones en curso conservan prioridad. Una marca retenida no encola un cambio tardío.
+
+La diversidad regula el peso del historial de escenas, transiciones y composiciones. Con coherencia ≥ 0,5 el director puede recuperar la paleta inicial de una obra al volver el ritmo después de una pausa, subida o clímax. La marca de tema renueva esa referencia y conserva el historial del show.
 
 ## Auditoría y responsabilidades
 
@@ -27,7 +38,7 @@ En `7ed6bf7`, `AutoDirector` sorteaba la escena y escribía parámetros en `Stat
 
 Los shaders y resortes conservan la respuesta inmediata. Los acentos de sección pasan por `MusicStructure.blend` una sola vez. El director espera 0,65 s antes de adoptar la sección probable, salvo en un drop, con un período de espera adicional de 18 s entre acentos. Los eventos de compás modifican gradualmente la velocidad de los relojes generativos. El motor busca frases recurrentes de 2, 4 u 8 compases; cuando faltan eventos se usan ventanas en segundos. El tempo manual y MIDI tienen prioridad sobre la estimación automática.
 
-Las revisiones alternan look, paleta y efecto. Un drop puede cambiar el acento sin lanzar otra escena. La duración en minutos escala con energía y evolución. En una transición autónoma se usan 2 o 4 tiempos, 1 al forzar y corte bajo presión. La duración manual de looks y mezcla permanece intacta. El arco de horas dosifica la intensidad, incluye descansos y continúa al terminar el horizonte configurado. No hay un corte al cumplir las horas del perfil.
+Las revisiones priorizan el look en desarrollo, el color en pausas y cambios de arreglo, y los acentos en frases y clímax. Un drop puede cambiar el acento sin lanzar otra escena. La duración en minutos escala con energía y evolución. En una transición autónoma se usan 2 o 4 tiempos, 1 al forzar y corte bajo presión. La duración manual de looks y mezcla permanece intacta. El arco de horas dosifica la intensidad y continúa al terminar el horizonte configurado. Los descansos siguen las pausas y silencios musicales.
 
 La selección excluye la escena actual, las escenas fallidas y las incompatibles. Puntúa la cercanía a la energía objetivo, continuidad de universo, carga, exposición reciente y coincidencias de familia, material y movimiento. La fatiga decae exponencialmente con una escala de 150 s y conserva una penalización por frecuencia. En los cuatro generadores iniciales se comparan cinco semillas. Las obras de [Visual Engine 2.0](visual.md) conservan su semilla y puntúan combinaciones de forma y plano según exposición, intensidad y memoria reciente. El director elige una transición compatible y acota los efectos automáticos a los que admite la obra.
 

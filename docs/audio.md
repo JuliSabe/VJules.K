@@ -16,7 +16,7 @@ Ahora `AudioEngine.tick(dt, params, now)` coordina captura, características, te
 |---|---|
 | `time`, `bpm`, `phase`, `source` | Segundos de `performance.now()`, BPM y fase 0–1 del transporte, fuente. El transporte sigue avanzando sin evidencia. |
 | `detectedBpm`, `next` | Candidato automático y tiempo absoluto del próximo pulso previsto, o `null`. La predicción exige confianza de fase ≥0,62 o un reloj impuesto. |
-| `events` | Booleanos de un tick: `clock` (reloj), `beat` (ataque alineado, simulado en DEMO), `offbeat`, `kick`, `transient`, `bar`, `phrase`, `drop`. Un contratiempo se estima cerca de la mitad del pulso. |
+| `events` | Booleanos de un tick: `clock` (reloj), `beat` (ataque alineado, simulado en DEMO), `offbeat`, `kick`, `transient`, `bar`, `phrase`, `boundary` (cambio de arreglo), `drop`. Un contratiempo se estima cerca de la mitad del pulso. |
 | `confidence` | Puntuaciones 0–1 de tempo, fase, compás (`meter`), frase, sección, transitorio, bombo, beat, contratiempo y drop. Son heurísticas, sin calibración probabilística. |
 | `status`, `inputDb`, `features.quality` | Estado de captura, RMS en dBFS y calidad basada en amplitud, puerta de sala y saturación. No mide relación señal/ruido de laboratorio. |
 | `bands`, `energy`, `tension` | Envolventes compatibles con el render. `features.relative` contiene la fracción suavizada de potencia por banda. |
@@ -40,6 +40,14 @@ Antes, `Rhythm.pattern()` sólo recibía ataques alineados, dependía del contra
 Se conserva ese análisis y se compara la autocorrelación de banda ancha con otra reforzada por el crecimiento de graves. `PhraseTracker` sigue el transporte confirmado, incluso con tempo manual si hay audio. Acumula potencia relativa de seis bandas entre −0,15 y +0,19 pulsos alrededor del tiempo. La decisión llega unos 95 ms después a 120 BPM, más el tiempo de muestreo. Compara el cambio respecto de cuatro pulsos atrás y busca parecidos a 8, 16, 32 o 64 pulsos. Exige contraste local, semejanza del contexto, al menos 20 pulsos previos y fase fiable. Esta vía puede detectar una repetición aunque `meter` siga vacío. El período indica qué distancia dio la mejor coincidencia; no determina la duración exacta de una frase.
 
 AUTO puede aprovechar una frase una vez vencida la escena aunque el último look sea reciente. Continúan los límites de subida, pausa, mezcla y control manual. En diagnóstico, el contador y la última detección permanecen visibles aunque el evento sólo dure un tick.
+
+### Lectura de graves y cambios de arreglo · 3.10
+
+En automático, el crecimiento relativo de graves con novedad espectral puede confirmar un beat alineado aunque el ataque de banda ancha sea débil. Se descuenta el aumento común a las demás bandas y se acepta como máximo un beat por índice. El reloj solo nunca confirma un ataque. Los contadores de ataques de banda ancha y beats miden eventos distintos.
+
+Mientras el tempo sigue estable, se acumulan muestras aunque baje brevemente la confianza de fase. La publicación de frases sigue exigiendo fase fiable. `boundary` compara cuatro pulsos con los ocho anteriores, descontando la variación interna de cada grupo. Puede llegar varios pulsos después de un cambio y se informa aparte: detectar un cambio de arreglo no demuestra que haya un motivo recurrente.
+
+Con la misma traza de 100 s de cumbia, el conteo pasó de 16 a 82 beats, con cero frases recurrentes en ambas ejecuciones. En las trazas de house pasó de 91 a 186 y en tech house se mantuvo en 192. Es una comparación de cobertura sobre características guardadas; faltan anotaciones humanas para medir precisión.
 
 Reproducción de las mismas mediciones de Web Audio cada 16 ms, segundos 42–142 de las [seis pistas de ensayo](noche.md#grabaciones-y-derechos). En la versión anterior hubo cero frases en todas. Comparación con la nueva detección:
 

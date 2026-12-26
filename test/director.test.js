@@ -4,7 +4,7 @@ import { State, PALETTES } from '../src/core/State.js';
 import { AutoDirector } from '../src/core/AutoDirector.js';
 import { library, profile, rhythms } from '../src/director/Profiles.js';
 import { VisualMemory, rank } from '../src/director/Selection.js';
-import { MusicReading } from '../src/director/Music.js';
+import { MusicReading, TrackReading } from '../src/director/Music.js';
 import { ShowControl } from '../src/generative/ShowControl.js';
 import { serializeProject, applyProject } from '../src/core/Project.js';
 import { soakOptions } from '../src/core/Soak.js';
@@ -175,6 +175,80 @@ test('perfiles musicales independientes del estilo y lectura con histéresis',()
   assert.equal(d.p.style,'electronica');
 });
 
+test('un sujeto por tema conserva la escena y respeta el pin, la playlist y la mezcla',()=>{
+  const {d,s,step,choices,services}=fixture();
+  d.dispatch('configure',{minutes:.5,perTrack:true});
+  d.dispatch('mode','auto');
+  for(let i=0;i<1800;i++) step();
+  assert.equal(choices.length,0);
+  assert.ok(d.memory.writes>3);
+  d.dispatch('track');
+  assert.equal(choices.length,1);
+  assert.equal(d.track.number,2);
+  s.fusion={enabled:true,locks:{subject:true}};
+  d.dispatch('track');
+  assert.equal(d.dispatch('force'),false);
+  s.fusion.locks.subject=false;
+  services.playlist={playing:true};
+  d.dispatch('track');
+  services.playlist.playing=false;
+  s.sceneB=3;
+  d.dispatch('track');
+  s.sceneB=-1;
+  d.dispatch('mode','assist');
+  d.dispatch('track');
+  assert.equal(choices.length,1);
+});
+
+test('mezcla DJ: requiere contraste y tempo estable, descarta octavas y búsquedas locales',()=>{
+  const t=new TrackReading();
+  const music={features:{quality:1},status:'ok',source:'auto',events:{},section:'groove',
+    confidence:{tempo:.9,section:.9}};
+  const a={music,capture:{}};
+  const run=(seconds,bpm)=>{
+    music.bpm=bpm;
+    for(let i=0;i<seconds*10;i++) t.update(.1,a);
+  };
+  run(32,96);
+  run(7,130);
+  assert.equal(t.number,1);
+  music.section='transition';
+  run(7,192);
+  music.section='groove';
+  run(5,130);
+  assert.equal(t.number,1);
+  run(2,130);
+  assert.equal(t.number,2);
+  a.capture.player={src:'local:1'};
+  run(40,120);
+  a.capture.sourceId=2;
+  run(2,120);
+  assert.equal(t.number,2);
+  a.capture.player.src='local:2';
+  run(1,120);
+  assert.equal(t.number,3);
+});
+
+test('el color del tema vuelve después del contraste sin pisar una paleta manual',()=>{
+  const {d,s,step,a}=fixture();
+  d.dispatch('mode','assist');
+  step();
+  const color=s.autoPalette;
+  a.structure.section='break';
+  for(let i=0;i<10;i++) step();
+  assert.ok(d.motif.away);
+  a.structure.section='groove';
+  for(let i=0;i<10;i++) step();
+  d.pickTargets(SCENE_COUNT,false,true);
+  assert.equal(s.autoPalette,color);
+  assert.equal(d.motif.away,false);
+  s.paletteMode='acid';
+  s.autoPalette=null;
+  d.motif.away=true;
+  d.pickTargets(SCENE_COUNT,false,true);
+  assert.equal(s.autoPalette,null);
+});
+
 test('señal perdida, recuperación, sobrecarga, respaldo y retorno a calidad normal',()=>{
   const {a,s,d,step,engine}=fixture();
   d.dispatch('mode','auto');
@@ -202,7 +276,7 @@ test('señal perdida, recuperación, sobrecarga, respaldo y retorno a calidad no
 });
 
 test('permisos, persistencia y migración de proyectos sin perfiles',()=>{
-  const data=profile('multi',{brightness:20,flash:-1,style:'toString',scenes:[4,4,81],
+  const data=profile('multi',{brightness:20,flash:-1,style:'toString',scenes:[4,4,81],drama:2,perTrack:true,
     effects:['strobe','mirror'],palettes:['mono','unknown']},Object.keys(PALETTES));
   assert.deepEqual(data.scenes,[4]);
   assert.deepEqual(data.effects,['mirror']);
@@ -215,6 +289,9 @@ test('permisos, persistencia y migración de proyectos sin perfiles',()=>{
   State.shows.profiles.custom.scenes=[];
   applyProject(project);
   assert.deepEqual(State.shows.profiles.custom.scenes,[4]);
+  assert.equal(State.shows.profiles.custom.drama,1);
+  assert.equal(State.shows.profiles.custom.perTrack,true);
+  assert.equal(profile('multi',{},['mono']).perTrack,false);
   delete project.shows;
   applyProject(project);
   assert.deepEqual(State.shows.profiles.custom.scenes,[4]);

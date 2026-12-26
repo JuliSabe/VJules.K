@@ -2,7 +2,7 @@
 
 Motor de visuales reactivo al audio para VJ en vivo, hecho con Three.js, shaders GLSL y Vite.
 
-> **Interfaz 3.9:** la cabecera alterna entre **LIVE** (actuación: Escenas, Director, Looks, Estilo, Texto, Show y Ajustes) y **STUDIO** (suma **Componer**, **FX** y los controles avanzados de escena). Las indicaciones de abajo usan las pestañas nuevas.
+> **LIVE** incluye Escenas, Componer, Director, Looks, Estilo, Texto, Show y Ajustes. **STUDIO** agrega FX, edición avanzada de composiciones y controles de escena. El navegador recuerda el modo elegido.
 
 ## Composición · Visual Engine 3.0
 
@@ -10,7 +10,7 @@ Motor de visuales reactivo al audio para VJ en vivo, hecho con Three.js, shaders
 
 [Probar Tinta magnética](http://localhost:5173/?fusion=1) · [Originales e híbridos con música](fusion.webm) · [Una composición, tres temas](tinta.webm) · [Guía y mediciones](fusion.md)
 
-En **STUDIO → Componer**, elegí una combinación o usá B como material de A. Para sostener una figura durante un tema, fijá **Sujeto** e iniciá AUTO. El panel empieza apagado en proyectos anteriores.
+En **LIVE → Componer**, elegí una combinación o abrí una composición guardada. Ajustá Presencia, Corriente, Luz rasante y Acercamiento. Podés fijar el sujeto, la materia o cada ruta, variar la obra y estabilizar su evolución. **STUDIO** conserva la misma composición al cambiar de modo y permite editar las ocho rutas, usar B como material de A y guardar o quitar entradas del banco. El panel empieza apagado en proyectos anteriores.
 
 ## Ensayo nocturno · Visual Engine 2.0
 
@@ -36,11 +36,15 @@ En **Escenas** seleccioná **Atlas de sal** (`J`), **Rosa de seda** (`Y`) o **De
 
 Si tenías un perfil guardado, marcá las nuevas obras en **Permisos, tiempos y seguridad** para habilitarlas en AUTO. Las listas de permisos existentes se respetan. [Guía de uso, biblioteca de componentes, mediciones y límites](visual.md).
 
-## Auto Director 2.0 · Inicio rápido
+## Auto Director · Inicio rápido
 
 1. En **Ajustes**, seleccioná la entrada de audio y el perfil gráfico. En una notebook con gráfica integrada empezá con **Eco**.
 2. En **Director**, elegí un **Perfil de show**. En **Dirección artística y controles** podés combinar, por ejemplo, música de cumbia y estética electrónica. Los cambios se guardan por perfil.
 3. Pulsá **Iniciar AUTO** o **A**. Para volver a Manual, pulsá **A** otra vez. El programa arranca en Manual incluso al abrir un proyecto guardado.
+
+En **Director**, regulá **Intensidad máxima**, **Evolución**, **Diversidad**, **Reactividad musical** y **Dramatismo**. Los cinco valores se guardan por perfil.
+
+Para mantener la figura mientras cambian la materia, el color y el movimiento, activá **Un sujeto por tema** en Autónomo. **Nuevo tema** marca el relevo y permite elegir otra escena. Usalo si mezclás al mismo BPM. El programa también reconoce otro archivo local y estima algunos cambios de tema en vivo [con estas condiciones](director.md#continuidad-por-tema). Si querés sostener la figura incluso entre temas, usá **Componer → Sujeto → Fijar** con la composición activa. La playlist y las selecciones manuales conservan prioridad.
 
 | Modo | Quién elige la escena | Qué controla el director |
 |---|---|---|
@@ -149,11 +153,11 @@ Abrí `http://localhost:5173`.
 
 ## Ajustes y presets
 
-El panel abre en modo **LIVE**, en la pestaña **Escenas**. La cabecera tiene el selector **LIVE / STUDIO**, **Salida ↗** y **−**; debajo están el estado de audio (tocalo para elegir una entrada), el espectro, BPM, FPS y la tira musical. Pasá a **STUDIO** para componer, usar FX o editar los controles avanzados de escena. Abajo siempre quedan **Flash**, **Blackout** y **Reset**. Usá **−** para minimizar el panel o `H` para ocultarlo por completo.
+El panel abre en **Escenas**. La cabecera tiene el selector **LIVE / STUDIO**, **Salida ↗** y **−**; debajo están el estado de audio (tocalo para elegir una entrada), el espectro, BPM, FPS y la tira musical. Abajo siempre quedan **Flash**, **Blackout** y **Reset**. Usá **−** para minimizar el panel o `H` para ocultarlo por completo.
 
 | Pestaña | Modo | Qué controla |
 |---|---|---|
-| **Componer** | STUDIO | Las seis composiciones híbridas de Visual Engine 3.0, sujeto, materiales, rutas, bloqueos y banco de composiciones. |
+| **Componer** | Ambos | Visual Engine 3.0, sujeto, materiales, rutas, bloqueos y banco de composiciones. |
 | **Escenas** | Ambos | Las 20 escenas con miniaturas, favoritas, tempo, transiciones, mezclador A/B y controles de Vaso Campeón, Patio Cumbiero, MaradonaRelief y Bandera. |
 | **Director** | Ambos | Auto Director, perfiles de show, ensayo nocturno y (en STUDIO) generación por escena. |
 | **Looks** | Ambos | Acciones en vivo, tres variantes de la escena, looks guardados y macros. |

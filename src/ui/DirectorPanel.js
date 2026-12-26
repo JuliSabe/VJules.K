@@ -7,7 +7,8 @@ import { FX_RACK } from '../config/settings.js';
 import { byScene } from '../generative/Composition.js';
 
 const modes={manual:'Manual',assist:'Asistido',auto:'Autónomo'};
-const keys=Object.keys(ranges);
+const liveKeys=['intensity','speed','creativity','response','drama'];
+const limits=Object.keys(ranges).filter(k=>!liveKeys.includes(k)&&k!=='coherence');
 const titles={scene:'Escena',palette:'Paleta',look:'Look completo',speed:'Velocidad',motion:'Movimiento',
   turb:'Turbulencia',psize:'Partículas',sat:'Saturación',bloomBase:'Bloom',abAmount:'Aberración'};
 const options=list=>Object.entries(list).map(([id,item])=>
@@ -22,22 +23,30 @@ const choices=(key,items)=>items.map(([value,label])=>
 const id=k=>document.getElementById(k);
 export function directorHTML(scenes,interval) {
   return `<section id="director">
-    <div class="section-label">Auto Director 2.0 <span id="dir-phase"></span></div>
+    <div class="section-label">Auto Director <span id="dir-phase"></span></div>
     <div class="live-pads">${Object.entries(modes).map(([k,v])=>`<button data-mode="${k}">${v}</button>`).join('')}</div>
     <label class="look-duration">Perfil de show<select id="show-profile">${options(shows)}</select></label>
     <div id="dir-status" class="hint"></div>
+    <div class="track-controls">
+      <label><input type="checkbox" id="dir-track"> Un sujeto por tema</label>
+      <button data-direct="track" title="Marcar el inicio de otro tema en la mezcla">Nuevo tema</button>
+    </div>
+    <div class="hint" id="track-status"></div>
+    <div class="btn-grid">${liveKeys.map(slider).join('')}</div>
+    <div class="live-pads"><button data-direct="next">Variar ahora</button>
+      <button data-direct="hold">Mantener</button><button data-direct="reduced">Bajar intensidad</button></div>
     <details class="adv-group"><summary>Dirección artística y controles</summary>
       <div class="mix-pair">
         <label class="control-row">Música<select data-dir="music">${options(rhythms)}</select></label>
         <label class="control-row">Estética<select data-dir="style">${options(styles)}</select></label>
       </div>
-      <div class="btn-grid">${keys.slice(0,5).map(slider).join('')}</div>
-      <div class="btn-grid">${[['next','Variar ahora'],['hold','Mantener'],['locked','Fijar universo'],
-        ['force','Forzar transición'],['impact','Impacto · I'],['reduced','Bajar intensidad'],['resume','Restaurar autonomía']]
+      ${slider('coherence')}
+      <div class="btn-grid">${[['locked','Fijar universo'],
+        ['force','Forzar transición'],['impact','Impacto · I'],['resume','Restaurar autonomía']]
         .map(([key,label])=>`<button data-direct="${key}">${label}</button>`).join('')}</div>
       <div class="hint">El perfil se guarda al editar. Restaurar autonomía libera bloqueos, detiene la playlist y cierra la mezcla manual.</div>
       <details class="adv-group"><summary>Permisos, tiempos y seguridad</summary>
-        ${interval}${keys.slice(5).map(slider).join('')}
+        ${interval}${limits.map(slider).join('')}
         <label><input id="dir-themes" type="checkbox"> Permitir escenas temáticas</label>
         <div class="hint">Escenas autorizadas por universo</div>
         ${[...new Set(catalog.map(row=>row[0]))].map(u=>`<div class="dir-check"><b>${u}</b>${choices('scenes',
@@ -65,6 +74,7 @@ export class DirectorPanel {
       this.changed();
     };
     id('dir-themes').onchange=e=>{ this.d.dispatch('configure',{themes:e.target.checked}); this.changed(); };
+    id('dir-track').onchange=e=>{ this.d.dispatch('configure',{perTrack:e.target.checked}); this.changed(); };
     id('dir-reset').onclick=()=>{
       const k=State.shows.selected;
       this.d.dispatch('configure',profile(k,null,Object.keys(PALETTES)));
@@ -104,6 +114,7 @@ export class DirectorPanel {
     const d=this.d,p=d.p;
     id('show-profile').value=State.shows.selected;
     id('dir-themes').checked=p.themes;
+    id('dir-track').checked=p.perTrack;
     for (const el of this.fields) {
       const k=el.dataset.dir;
       el.value=p[k];
@@ -137,7 +148,14 @@ export class DirectorPanel {
     const shape=spec && s.visual[spec.id].style!=='original'?d.sequences.get(i)?.from?.shape:null;
     const name=this.hud.engine.scenes[i].name.replace(/ GPU$/,'');
     const owner=this.hud.playlist.playing?'Playlist':s.sceneB>=0&&!s.mixAnimating?'Mezcla manual':
-      d.locked||!s.autoScenes||d.blocked('scene')?'Escena fija':'Selección libre';
+      d.pinned?'Sujeto fijo':d.locked||!s.autoScenes||d.blocked('scene')?'Escena fija':
+      d.p.perTrack?'Por tema':'Selección libre';
+    id('track-status').textContent=d.p.perTrack?
+      (d.pinned?'Fijado en Componer, incluso al cambiar de tema.':
+        d.mode!=='auto'?'Activá Autónomo para cambiar de sujeto entre temas.':
+        `Tema ${d.track.number} · ${d.track.reason??'Inicio'} · En mezclas continuas marcá el cambio con Nuevo tema.`):
+      'Activá «Un sujeto por tema» para que AUTO conserve la escena mientras evoluciona la composición.';
+    this.root.querySelector('[data-direct="track"]').disabled=!d.p.perTrack || d.mode!=='auto' || s.blackout || s.live.frozen;
     id('dir-phase').textContent=s.blackout?'Blackout':!s.auto?'Manual':d.hold?'Mantener':d.phase;
     id('dir-status').textContent=!s.auto?`${name} · Control manual. Asistido conserva la escena.`:
       `${name}${shape!=null?' · '+spec.shapes[shape]:''} · ${owner}\n`+
@@ -148,7 +166,7 @@ export class DirectorPanel {
     id('dir-log').textContent=[
       `Tempo: ${Math.round(d.music.confidence*100)} % · energía ${d.music.energy.toFixed(2)} · ${d.music.section}`,
       `Intensidad ${d.intensity.toFixed(2)} · ${report.fps} FPS · ${report.ms} ms · ${d.pressure?'ahorro':'normal'}`,
-      `Escena: ${owner} · revisión en ~${Math.ceil(d.nextScene??0)} s`,
+      `Escena: ${owner} · tema ${d.track.number} · ${d.track.reason??'Inicio'}`,
       `Último criterio: ${d.reason}`,
       `Dirección: ${s.auto?'movimiento, cámara generativa, paleta automática, looks, macros y FX':'inactiva'}`,
       `Decisiones: ${d.memory.writes} · ${spec?'semilla '+s.visual[spec.id].seed:'escena temática o clásica'}`,

@@ -55,9 +55,10 @@ export class FusionScore {
     const peak=section==='drop'||section==='climax';
     const energy=rest?.08:peak?.95:d?.intensity??this.frame.energy;
     let best=Infinity;
+    const diversity=d?.p?.creativity??.6;
     for(const r of recipes){
       const cost=Math.abs(energy-(.37*r.flow+.3*r.lines+.22*r.relief+.3*r.erosion))+
-        (this.history.includes(r.name)?1:0)+(this.target?.material===r.material?.32:0)+
+        (this.history.includes(r.name) ? .3+diversity : 0)+(this.target?.material===r.material?.32:0)+
         (r.subject===subject?-.32:0)+(rest?r.lines*.7-r.mist*.35:0)+
         (d?.pressure?r.flow:0)+(d?.memory?.fatigue('fusion',r.name,d.now)??0)*.35;
       if(cost<best){best=cost;this.next=r;}
@@ -96,10 +97,10 @@ export class FusionScore {
     }
     if(!auto)this.target=null;
     if(!d?.hold){
-      this.age+=dt;
+      this.age+=dt*(auto?d.p?.speed??1:1);
       v.time+=dt*(.23+.82*v.energy);
       if(auto&&gain>=.25&&!d.blocked?.('look')&&!d.state?.mixAnimating&&
-         ((drop&&this.age>5)||(this.age>11&&(phrase||section&&section!==this.section))||
+         ((drop&&this.age>5)||(this.age>11&&(phrase||e.boundary||section&&section!==this.section))||
           this.age>30&&Math.abs(v.energy-(this.previousEnergy??0))>.13)){
         this.choose(d,section,subject);
         this.previousEnergy=v.energy;

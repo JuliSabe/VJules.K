@@ -39,7 +39,7 @@ export class Controls {
     }
     const accents=d.ambient?s.macros:d.analyzer.structure?.blend?.(dt,s.macros,p.response)??s.macros;
     for (const k in s.macros) {
-      const amount=k==='energy'?v*.46:k==='drama'?v*.32:k==='air'?(1-v)*.21:v*.12;
+      const amount=k==='energy'?v*.46:k==='drama'?v*.64*p.drama:k==='air'?(1-v)*.21:v*.12;
       out.macros[k]=this.mix('macro.'+k,s.macros[k],Math.min(p.intensity,accents[k]+amount),d,dt);
     }
     for (const k of effects) {

@@ -82,6 +82,28 @@ function sequence(tempo,bpm,start,seconds,pattern) {
   return {beats,off,bars,phrases,maxError};
 }
 
+test('grave alineado sin ataque de banda ancha confirma una vez; ganancia y reloj solos no alcanzan',()=>{
+  const t=new TempoTracker({bpm:120});
+  const f={quality:1,status:'ok',power:new Float64Array(6)};
+  const hits=[];
+  for(let n=0;n<60*30;n++){
+    const i=Math.floor(n/30);
+    f.onset=f.kick=0;
+    f.power.fill(1);
+    f.pulseStrength=0;
+    if(n%30===0 || n%30===2){
+      if(i<40) f.power[1]=40;
+      else if(i<50) f.power.fill(40);
+      if(i<50) f.pulseStrength=.35;
+    }
+    t.update(1/60,{features:f},{audioActive:true,now:n/60});
+    if(t.rhythm.beat) hits.push(i);
+  }
+  assert.ok(hits.length>=20);
+  assert.equal(new Set(hits).size,hits.length);
+  assert.ok(hits.every(i=>i<40));
+});
+
 test('pulsos sin grave, subdivisiones y transición de 96 a 138 BPM',()=>{
   const tempo=new TempoTracker();
   const first=sequence(tempo,96,0,18,i=>i%2?[.55,0]:[1,.9]);

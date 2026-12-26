@@ -2,6 +2,22 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { TempoTracker } from '../src/audio/TempoTracker.js';
 import { advanceTimeline } from '../src/director/Timeline.js';
+import { PhraseTracker } from '../src/audio/PhraseTracker.js';
+
+test('cambio sostenido de arreglo sin inferir una frase repetida ni reaccionar al volumen',()=>{
+  for(const mode of ['arrangement','gain','single']){
+    const tracker=new PhraseTracker();
+    const events=[];
+    for(let n=0;n<32*30;n++){
+      const i=Math.floor(n/30);
+      const high=i>=16 && (mode!=='single'||i===16);
+      const power=Array.from({length:6},(_,b)=>high && (mode==='gain'||b>=3)?100:1);
+      assert.equal(tracker.sample({beats:n/30,bpm:120},{power}),false);
+      if(tracker.boundary>.6) events.push(i);
+    }
+    assert.equal(events.length,mode==='arrangement'?1:0,mode);
+  }
+});
 
 // El mismo bombo en todos los tiempos. El motivo de los agudos empieza
 // desplazado tres tiempos respecto del arranque del transporte.

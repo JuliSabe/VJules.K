@@ -67,6 +67,7 @@ export function rank(d,count) {
         d.analyzer.music && !peak && p.scenes.some(j=>!isTheme(j)))?'reserva temática':'';
     if (reason) { rows.push({i,reason}); continue; }
     const fatigue=memory.fatigue('scene',i,now)*2+
+      memory.fatigue('transition',`${s.curScene}:${i}`,now)*p.creativity+
       memory.fatigue('family',family,now)*.65+memory.fatigue('material',material,now)*.4+
       memory.fatigue('movement',movement,now)*.45+memory.fatigue('universe',universe,now)*.28;
     const same=universe===catalog[s.curScene][0];

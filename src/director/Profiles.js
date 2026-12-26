@@ -38,7 +38,8 @@ export const shows = {
 };
 for(const show of Object.values(shows)) show[5].push(...works.map((_,i)=>legacyCount+i));
 export const ranges = {
-  intensity:['Intensidad máxima',.1,1,.01], creativity:['Creatividad',0,1,.01],
+  intensity:['Intensidad máxima',.1,1,.01], creativity:['Diversidad',0,1,.01],
+  drama:['Dramatismo',0,1,.01],
   coherence:['Coherencia',0,1,.01], speed:['Evolución',.35,2,.05],
   response:['Reactividad musical',0,1,.01], minutes:['Minutos por escena',.5,10,.5],
   hours:['Horas de show',1,12,.5], brightness:['Brillo del escenario',.1,1,.01],
@@ -48,7 +49,8 @@ export const effects=FX_RACK.filter(d=>d.key!=='strobe').map(d=>d.key);
 const valid=(list,value)=>typeof value==='string' && Object.hasOwn(list,value);
 export function profile(id,data,palettes) {
   const [,music,style,intensity,speed,scenes]=shows[id];
-  const p={music,style,intensity,speed,creativity:.6,coherence:.7,response:.65,
+  const p={music,style,intensity,speed,creativity:.6,coherence:.7,response:.65,drama:.5,
+    perTrack:data?.perTrack===true,
     minutes:id==='ambient'?5:2,hours:8,brightness:.85,flash:.18,strobe:0};
   for (const k in ranges) {
     const [,min,max]=ranges[k];

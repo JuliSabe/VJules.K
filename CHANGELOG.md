@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.10.0 — 2026-12-26
+
+- **LIVE → Componer:** selección de obras y composiciones guardadas, sujeto, materia, bloqueos, cuatro rutas y evolución. STUDIO conserva las ocho rutas, la transferencia B y la edición del banco.
+- **Director:** cinco controles por perfil, memoria de transiciones y color, evolución por sección y opción **Un sujeto por tema** con marca manual para mezclas DJ.
+- **Audio:** confirmación de ataques graves alineados, continuidad de fase y diagnóstico independiente de cambios de arreglo y frases recurrentes.
+
 ## 3.9.0 — 2026-12-26
 
 - **Interfaz LIVE / STUDIO:** cabecera con cambio de modo, navegación reorganizada y paneles contextuales.

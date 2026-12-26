@@ -6,7 +6,7 @@ VJules.K turns a laptop into a visual instrument. It listens to live audio, read
 
 **Live demo:** [julisabe.github.io/VJules.K](https://julisabe.github.io/VJules.K/)
 
-[![Version](https://img.shields.io/badge/version-3.9.0-39c5bb?style=flat-square)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-3.10.0-39c5bb?style=flat-square)](CHANGELOG.md)
 [![Three.js](https://img.shields.io/badge/Three.js-r187-black?style=flat-square&logo=three.js)](https://threejs.org/)
 [![WebGL](https://img.shields.io/badge/WebGL-GLSL-5586a4?style=flat-square)](https://www.khronos.org/webgl/)
 [![Node](https://img.shields.io/badge/Node.js-20.19%2B%20%7C%2022.12%2B-339933?style=flat-square&logo=node.js&logoColor=white)](https://nodejs.org/)
@@ -57,7 +57,7 @@ npm install
 npm run dev
 ```
 
-Open `http://localhost:5173`, or try the [live browser demo](https://julisabe.github.io/VJules.K/). The panel starts in **LIVE** mode: choose a scene from the thumbnail grid, open **Director** for Auto Director and rehearsal, or switch to **STUDIO** for composition, FX and generation. Use the audio status button or **Ajustes** to select an audio input and performance profile, and **Salida ↗** to open the projector window.
+Open `http://localhost:5173`, or try the [live browser demo](https://julisabe.github.io/VJules.K/). In **LIVE**, choose a scene from the thumbnail grid, open **Componer** for live composition or **Director** for Auto Director and rehearsal. Switch to **STUDIO** for detailed editing, FX and generation. Use the audio status button or **Ajustes** to select an audio input and performance profile, and **Salida ↗** to open the projector window.
 
 | Script | Purpose |
 |---|---|
@@ -74,7 +74,7 @@ The interface and full manual are in Spanish. See [docs/manual.md](docs/manual.m
 
 ### 1 · Visual Engine 3.0 — modular composition
 
-Switch to **STUDIO → Componer**. Pick one of six hybrid works or mix any scene with another as material:
+Open **Componer** in either workspace. In LIVE you can recall saved compositions, lock a subject or material, vary the work and adjust presence, flow, light and zoom. STUDIO adds the remaining routes, bank editing and B as material. Six examples:
 
 | Work | Sources |
 |---|---|
@@ -105,6 +105,8 @@ The engine estimates tempo, beat phase, spectral bands, sections and phrase boun
 Details, tests and limits: [docs/audio.md](docs/audio.md) (Spanish).
 
 ### 3 · Auto Director and show profiles
+
+Adjust intensity, evolution speed, diversity, musical response and drama in **Director**. In autonomous mode, **Un sujeto por tema** keeps a subject while its treatment evolves. Use **Nuevo tema** to mark a DJ handoff, especially for tempo-matched mixes. Automatic handoffs use local file changes or sustained tempo changes with structural evidence. A subject pinned in **Componer** stays pinned across handoffs.
 
 | Mode | Who chooses scenes | What the director controls |
 |---|---|---|

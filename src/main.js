@@ -161,7 +161,6 @@ if(gallery!=null) {
   analyzer.sectionDemo=!study;
   document.getElementById('btn-hide-txt').click();
   if(recipe){
-    hud.setAppMode('studio', false);
     hud.showTab('tab-compose');
     document.getElementById('fusion').open=true;
     document.getElementById('rehearsal').open=true;

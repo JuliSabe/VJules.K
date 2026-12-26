@@ -3,7 +3,7 @@ import { materials,routes,recipes,applyRecipe,fusionConfig,stabilize } from '../
 const options=names=>names.map((name,i)=>`<option value="${i}">${name}</option>`).join('');
 const lock=(k,label)=>`<button type="button" data-pin="${k}" title="Fijar ${label} durante AUTO y variaciones">Fijar</button>`;
 export function fusionHTML(lab=false){
-  return `<details class="adv-group" id="fusion">
+  return `<details class="adv-group" id="fusion" ${lab?'':'open'}>
     <summary>Composición · Visual Engine 3.0</summary>
     <div class="btn-grid row"><button id="fusion-enable"></button><button id="fusion-vary">Variar</button>
     ${lab?'':'<button id="fusion-auto">Evolución AUTO</button>'}</div>
@@ -11,18 +11,18 @@ export function fusionHTML(lab=false){
     <div class="mix-pair row"><label>Sujeto<select id="fusion-subject"></select></label>${lock('subject','sujeto')}</div>
     <div class="mix-pair row"><label>Materia<select id="fusion-material">${options(materials)}</select></label>${lock('material','materia')}</div>
     <div class="hint" id="fusion-status"></div>
-    ${lab?'':`<details><summary>Usar otra visual como material</summary>
+    ${lab?'':`<div class="mix-pair"><select aria-label="Composiciones guardadas" id="fusion-bank"></select><button data-scope="studio" id="fusion-delete">Quitar</button></div>
+      <details data-scope="studio"><summary>Usar otra visual como material</summary>
       <label class="control-row">Fuente B<select id="fusion-source"></select></label>
       <label class="control-row">Transferencia<input id="fusion-fade" type="range" min="0" max="1" step=".01"></label>
       <button id="fusion-link">B sobre A</button>
       <div class="hint">El fader A/B controla la transferencia. Las transiciones automáticas conservan su mezcla habitual.</div>
     </details>`}
-    ${Object.entries(routes).map(([k,label])=>`<div class="fusion-row">
+    ${Object.entries(routes).map(([k,label])=>`<div class="fusion-row" ${lab||['amount','flow','light','zoom'].includes(k)?'':'data-scope="studio"'}>
       <label for="fusion-${k}">${label}</label><input id="fusion-${k}" data-route="${k}" data-learn="fusion.${k}" type="range" min="0" max="1" step=".01">
       <output></output>${lock(k,label)}</div>`).join('')}
-    ${lab?'':`<div class="mix-pair"><input id="fusion-name" type="text" maxlength="36" placeholder="Nombre de la composición"><button id="fusion-save">Guardar</button></div>
-      <div class="mix-pair"><select aria-label="Composiciones guardadas" id="fusion-bank"></select><button id="fusion-delete">Quitar</button></div>
-      <div class="hint">Fijar conserva ese componente. Iniciá AUTO para dirigir los demás. Las sesiones de ensayo no guardan al cerrar.</div>`}
+    ${lab?'':`<div class="mix-pair" data-scope="studio"><input id="fusion-name" type="text" maxlength="36" placeholder="Nombre de la composición"><button id="fusion-save">Guardar</button></div>
+      <div class="hint" data-scope="studio">Fijar conserva ese componente. Iniciá AUTO para dirigir los demás. Las sesiones de ensayo no guardan al cerrar.</div>`}
   </details>`;
 }
 const el=k=>document.getElementById('fusion-'+k);
@@ -110,6 +110,7 @@ export class FusionPanel {
         el('name').value=p.name;
         activate(p.scene,fusionConfig(p.config));
         mix(p.b,p.fade);this.sync();
+        e.target.value='';
       };
       el('delete').onclick=()=>{
         if(el('bank').value==='')return;
@@ -132,6 +133,8 @@ export class FusionPanel {
       el('fade').value=s.crossfade;
       if(this.bank!==s.fusions){
         this.bank=s.fusions;
+        el('bank').disabled=!s.fusions.length;
+        el('bank').parentElement.hidden=!s.fusions.length;
         el('bank').replaceChildren(new Option('Abrir composición…',''),...s.fusions.map((p,i)=>new Option(p.name,i)));
       }
     }

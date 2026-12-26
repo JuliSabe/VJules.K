@@ -69,7 +69,9 @@ export class TempoTracker {
     }
 
     const r=this.rhythm, f=analyzer?.features;
+    this.phrases.boundary=0;
     r.beat=r.offbeat=r.bar=r.phrase=false;
+    r.beatStrength=0;
     r.phraseConfidence=0;
     r.next=null;
     const kick = analyzer?.kick || 0;
@@ -124,20 +126,33 @@ export class TempoTracker {
     }
     if(r.n && now-r.times[r.n-1]>2.5) r.reset();
     const attack=f?f.onset:(kickTrig?1:0);
+    let bassAttack=0;
     if(f?.pulseStrength!=null) {
       const bass=f.power?Math.log(1e-6+f.power[0]+f.power[1]):0;
       const rise=invalid?0:Math.max(0,bass-(this.previousBass??bass));
       this.previousBass=invalid?null:bass;
       this.periodicity.sample(now,f.pulseStrength);
-      if(f.power) this.reinforced.sample(now,f.pulseStrength+.18*Math.min(4,rise));
+      if(f.power) {
+        this.reinforced.sample(now,f.pulseStrength+.18*Math.min(4,rise));
+        // Un cambio de ganancia común a graves y agudos no es un golpe.
+        const high=Math.log(1e-6+f.power[2]+f.power[3]+f.power[4]+f.power[5]);
+        const contrast=rise-Math.max(0,high-(this.previousHigh??high));
+        this.previousHigh=invalid?null:high;
+        if(contrast>.85 && f.pulseStrength>.12)
+          bassAttack=Math.min(1,.35+.22*contrast)*f.quality;
+      }
     }
     if(!invalid && attack>.45) r.push(now,attack,f?f.kick:kick);
     const age=r.n?now-r.times[r.n-1]:Infinity;
     // Conservar la curva de banda ancha en mezclas sin bombo regular.
     const wide=this.periodicity,bass=this.reinforced;
-    const p=bass.streak>=4 && bass.strength>wide.strength+.045 ? bass:wide;
+    const sustained=this.locked && bass.streak>=8 && bass.strength>=.16 &&
+      bass.contrast>.7 && Math.abs(bass.bpm-this.bpm)<2 &&
+      wide.strength>.09 && Math.abs(wide.bpm-bass.bpm)<2;
+    const p=sustained || bass.streak>=4 && bass.strength>wide.strength+.045 ? bass:wide;
     const fit=r.confidence*Math.exp(-Math.max(0,age-1.2)*2);
-    const periodic=Math.min(.94,p.strength*2.35)*Math.min(1,p.streak/4);
+    // Dos curvas coincidentes pueden sostener un tempo ya adquirido.
+    const periodic=Math.min(.94,p.strength*2.35+(sustained ? .25 : 0))*Math.min(1,p.streak/4);
     const agrees=Math.abs(p.bpm-r.bpm)<3;
     const conflict=!agrees && p.strength>.12 && r.regularity<.78;
     const continuity=Math.abs(p.bpm-this.bpm)<3 && p.streak>=5;
@@ -169,17 +184,22 @@ export class TempoTracker {
     this._sync();
     r.phaseConfidence=this.confidence*(1-Math.min(1,Math.abs(error)*2))*(curvePhase?p.contrast:1);
     if(r.phaseConfidence>=.62) r.next=now+(1-this.phase)*60/this.bpm;
-    if(attack>.45) {
+    const strength=Math.max(attack,bassAttack);
+    if(strength>.45) {
       const offset=Math.abs(pos-Math.round(pos));
-      r.beat=offset<.14 && r.phaseConfidence>=.6;
-      r.offbeat=offset>.36 && r.phaseConfidence>=.6;
-      r.syncopation+=.12*((offset>.2?1:0)-r.syncopation);
-      if(r.beat) r.pattern(r.weights[r.n-1],Math.round(this.beats));
+      const index=Math.round(this.beats);
+      r.beat=offset<.14 && r.phaseConfidence>=.6 && index!==r.lastIndex;
+      r.offbeat=attack>.45 && offset>.36 && r.phaseConfidence>=.6;
+      if(attack>.45) r.syncopation+=.12*((offset>.2?1:0)-r.syncopation);
+      if(r.beat) {
+        r.beatStrength=strength;
+        r.pattern(attack>.45?r.weights[r.n-1]:bassAttack,index);
+      }
     }
     // El detector de acentos puede llegar antes que la ventana espectral
     // del mismo pulso. Entregar un único evento a AUTO y a las dos escenas.
     if(r.phrase) this.phrases.last=Math.round(this.beats);
-    if(f?.power && r.phaseConfidence>.55 && this.phrases.sample(this,f)){
+    if(f?.power && this.phrases.sample(this,f) && r.phaseConfidence>.55){
       r.phrase=true;
       r.phraseConfidence=Math.max(r.phraseConfidence,this.phrases.confidence);
     }
