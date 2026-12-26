@@ -161,9 +161,12 @@ if(gallery!=null) {
   analyzer.sectionDemo=!study;
   document.getElementById('btn-hide-txt').click();
   if(recipe){
+    hud.setAppMode('studio', false);
+    hud.showTab('tab-compose');
     document.getElementById('fusion').open=true;
     document.getElementById('rehearsal').open=true;
   }else if(study) {
+    hud.showTab('tab-direction');
     document.getElementById('rehearsal').open=true;
     document.getElementById('art-studio').open=true;
   } else document.getElementById('btn-show-panel').click();

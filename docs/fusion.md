@@ -15,7 +15,7 @@
 
 ## Operación
 
-- Para conservar cambios, entrá al [show habitual](http://localhost:5173/). Los enlaces de ensayo omiten la persistencia. En **Escenas → Composición**, elegí una combinación y ajustá **Presencia**. **Variar** prueba otra configuración sobre el mismo sujeto. **Fijar** excluye el componente de las variaciones y de AUTO.
+- Para conservar cambios, entrá al [show habitual](http://localhost:5173/). Los enlaces de ensayo omiten la persistencia. En **STUDIO → Componer**, elegí una combinación y ajustá **Presencia**. **Variar** prueba otra configuración sobre el mismo sujeto. **Fijar** excluye el componente de las variaciones y de AUTO.
 - Con **Sujeto** fijo, iniciá AUTO y dejá la evolución habilitada. **Estabilizar** conserva las intensidades actuales y la materia dominante cuando hay dos en transición. **Evolucionar** vuelve a habilitar los cambios. La respuesta al audio continúa en ambos casos. Una playlist o una selección manual todavía puede cambiar la escena.
 - **Usar otra visual como material** conecta B a la superficie de A. El fader controla la transferencia. Desactivá **B sobre A** para volver a la mezcla normal. Las transiciones de escena usan la mezcla habitual.
 - **Guardar** conserva el sujeto, la configuración base, los bloqueos y la mezcla manual en un banco de 48 entradas. El mismo nombre reemplaza la anterior. Estabilizá antes de guardar una variación de AUTO. Para incluir paleta, efectos y demás ajustes guardá el proyecto. MIDI Learn admite los ocho deslizadores `fusion.*`.

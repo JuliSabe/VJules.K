@@ -8,7 +8,7 @@
 
 [Exilio](http://localhost:5173/?gallery=exilio) · [La esclusa](http://localhost:5173/?gallery=esclusa) · [Médula](http://localhost:5173/?gallery=medula) · [Contrafase](http://localhost:5173/?gallery=fase)
 
-Con `npm run dev`, esos enlaces abren el programa completo en ensayo. Se omiten los ajustes guardados, el autosave y el texto. En la [entrada habitual](http://localhost:5173/) el mismo panel está en **Escenas → Ensayo nocturno**. Los índices internos 16–19 se agregan al final. Los perfiles nuevos incluyen las cuatro obras; los perfiles previos conservan sus permisos.
+Con `npm run dev`, esos enlaces abren el programa completo en ensayo. Se omiten los ajustes guardados, el autosave y el texto. En la [entrada habitual](http://localhost:5173/) el mismo panel está en **Director → Ensayo nocturno**. Los índices internos 16–19 se agregan al final. Los perfiles nuevos incluyen las cuatro obras; los perfiles previos conservan sus permisos.
 
 ## Prueba de escucha
 

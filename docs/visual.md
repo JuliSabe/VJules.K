@@ -14,7 +14,7 @@ Con `npm run dev` hay tres vistas de ensayo que arrancan sin texto ni panel. Usa
 | 15 · Rosa de seda | [Y](http://localhost:5173/?gallery=bloom) | El grave abre la espiral de pétalos y los ataques se propagan por los bordes. |
 | 16 · Delta de tinta | [U](http://localhost:5173/?gallery=delta) | Las aves intercambian posición y velocidad. Las cordilleras se desplazan a distinta profundidad y dejan espacio al cielo. |
 
-Elegí una de las tres en **Escenas** y desplegá **Visual Engine 2.0**. En **Acento** podés dejar que la composición evolucione sola o destacar un componente específico. **Armonía** permite conservar el tratamiento propio, derivar una paleta análoga o complementaria, o pasar a monocromo. Para hacer una prueba de contraste, compará Delta con Migración y Monocroma contra Sello y la paleta `sumi`.
+Cuando la escena lo admite, desplegá **Visual Engine 2.0** en **Escenas**. En **Acento** podés dejar que la composición evolucione sola o destacar un componente específico. **Armonía** permite conservar el tratamiento propio, derivar una paleta análoga o complementaria, o pasar a monocromo. Para hacer una prueba de contraste, compará Delta con Migración y Monocroma contra Sello y la paleta `sumi`.
 
 **Mutar forma** solicita el próximo plano. Si hay una mutación en curso, espera a que termine. **Reiniciar obra** vuelve al inicio con la configuración actual. La semilla determina la secuencia inicial; con música, el historial de decisiones depende también de la interpretación y el tiempo de entrada. El período de 8–120 s se mide en el reloj de composición. AUTO puede acelerarlo, retardarlo o anticiparse en una frase. **Mantener** conserva el plano en AUTO; **G** congela la imagen. Con el movimiento manual desactivado se detiene la secuencia y se conservan las envolventes musicales.
 
@@ -52,7 +52,7 @@ El motor visual consume la interpretación de [Audio Engine](audio.md). No reest
 
 ### Mezcla, calidad y seguridad
 
-En **Escenas → Mezcla**, Marea desvía las coordenadas de ambas imágenes; Teselas fragmenta la superficie en celdas con desplazamiento y reconstrucción; Estratos utiliza la profundidad real de los dos render targets. Las transparencias que no escriben profundidad heredan la del fondo. Los objetos compatibles se transforman en el interior de la obra. El cruce entre obras diferentes se hace en el compositor. Una transición automática usa un modo compatible temporal y conserva la preferencia del operador.
+En **Escenas → Mezclador manual A/B**, Marea desvía las coordenadas de ambas imágenes; Teselas fragmenta la superficie en celdas con desplazamiento y reconstrucción; Estratos utiliza la profundidad real de los dos render targets. Las transparencias que no escriben profundidad heredan la del fondo. Los objetos compatibles se transforman en el interior de la obra. El cruce entre obras diferentes se hace en el compositor. Una transición automática usa un modo compatible temporal y conserva la preferencia del operador.
 
 | Técnica | Presupuesto y decisión |
 |---|---|

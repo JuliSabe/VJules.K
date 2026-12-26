@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.9.0 — 2026-12-26
+
+- **Interfaz LIVE / STUDIO:** cabecera con cambio de modo, navegación reorganizada y paneles contextuales.
+- **Escenas con miniaturas:** grilla visual de las 20 escenas, filtro de favoritas persistidas y contador.
+- **LIVE simplificado:** Escenas, Director, Looks, Estilo, Texto, Show y Ajustes; FX, Componer y generación quedan en STUDIO.
+- **Panel renovado:** grafito, turquesa desaturado y ámbar; controles, sliders y acordeones unificados; texto inicial vacío.
+- Primera parte de la evolución hacia VJules.K 4.0.
+
 ## 3.8.0 — 2026-12-24
 
 - **Visual Engine 3.0:** modular composition panel with six hybrid works (Tinta magnética, Flor líquida, Escultura estratificada, Arquitectura óptica, Erosión, Botánica topográfica), eight live routes, per-component locks, subject locking, **Variar**, **Estabilizar**, AUTO evolution, 48-slot bank, MIDI Learn and B-as-material transfer.

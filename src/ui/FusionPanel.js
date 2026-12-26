@@ -63,7 +63,7 @@ export class FusionPanel {
       if(e.target.value!=='')this.recipe(+e.target.value);
       e.target.value='';
     };
-    el('subject').innerHTML=options(subjects.map(s=>s.name));
+    el('subject').innerHTML=options(subjects.map(s=>s.name.replace(/ GPU$/,'')));
     el('subject').onchange=e=>activate(+e.target.value,state().fusion);
     el('material').onchange=e=>edit(c=>{c.enabled=true;c.material=+e.target.value;});
     el('enable').onclick=()=>edit(c=>{

@@ -3,7 +3,7 @@
 ## Preparar una fecha
 
 1. Seleccioná audio de línea/USB, sistema o micrófono. Verificá los medidores con una pista y con la sala en silencio. **DEMO** es una señal sintética cuando no hay captura.
-2. En **Escenas**, elegí Electrónica, Tropical / Cumbia, Cachengue, Multigénero, Eventos sociales, Ambiental o Personalizado. Cada uno tiene una configuración editable. Exportá un proyecto para conservar otra versión del mismo perfil.
+2. En **Director**, elegí Electrónica, Tropical / Cumbia, Cachengue, Multigénero, Eventos sociales, Ambiental o Personalizado. Cada uno tiene una configuración editable. Exportá un proyecto para conservar otra versión del mismo perfil.
 3. En **Dirección artística y controles**, elegí música y estética por separado. Por ejemplo, `cumbia` con `social` da prioridad a la percusión y los medios dentro de un lenguaje cromático más suave. El perfil musical es una decisión del operador. No hay identificación de instrumentos, tonalidad, voz ni clasificación automática de género.
 4. Revisá paletas, permisos temáticos, brillo, flash y estrobo. Los límites del director regulan la opacidad del escenario, el flash blanco y la cantidad del pase de estrobo. No miden luminancia física ni detectan todos los destellos de los shaders, videos o equipos externos. Probá el contenido completo antes de usarlo en público.
 5. Elegí **Asistido** para conservar la escena o pulsá **A** para iniciar **Autónomo** desde Manual. Abrí **Salida** y mantené la vista previa apagada. Si querés dirigir escenas con una playlist, iniciá la lista. En **Diagnóstico del director** se ven permisos, fatiga, confianza, presión gráfica, criterios y eventos recientes.

@@ -50,6 +50,30 @@ import {
 
 const METER_KEYS = ['sub', 'bass', 'lowMid', 'mid', 'highMid', 'air', 'tension'];
 
+const SCENE_ART = [
+  'radial-gradient(circle at 50% 42%, #b9fbff 0 6%, #3ec8ff 7% 16%, #1d4fb8 17% 28%, #0b1338 29% 100%), conic-gradient(from 20deg at 50% 50%, #00d5ff33, transparent 30%, #6b5cff33 60%, transparent 80%)',
+  'linear-gradient(145deg, #120021 0%, #2c0b4a 42%, #0a0614 100%), repeating-linear-gradient(90deg, transparent 0 18px, #ff2a8a55 18px 20px)',
+  'linear-gradient(180deg, #07152d 0%, #0d2d56 55%, #1a7cb8 100%), repeating-linear-gradient(90deg, transparent 0 14px, #67e8f955 14px 16px)',
+  'conic-gradient(from 45deg at 50% 50%, #0a1020, #c98b3f, #1a2338, #f0c27a, #0a1020), radial-gradient(circle, #ffffff44, transparent 60%)',
+  'linear-gradient(150deg, #17120e 0%, #3a2c20 48%, #0c0a08 100%), repeating-linear-gradient(0deg, transparent 0 6px, #e6b06e33 6px 7px)',
+  'linear-gradient(180deg, #061428 0%, #1a5ea8 46%, #f6c1a0 60%, #ff7c8a 68%, #0b1f3a 100%)',
+  'radial-gradient(circle at 70% 30%, #d9e8ff 0 2%, transparent 3%), radial-gradient(circle at 26% 62%, #9b7bff 0 3%, transparent 4%), linear-gradient(135deg, #050318 0%, #231a52 55%, #05040d 100%)',
+  'radial-gradient(circle at 50% 30%, #c7d2ff 0 18%, #4c5cff 32%, #0b0d2e 68%), linear-gradient(90deg, #0a0f2a, #20286b)',
+  'linear-gradient(180deg, #2b1608 0%, #b86b24 48%, #f1b65d 60%, #3d220f 62%, #140b06 100%)',
+  'linear-gradient(150deg, #0b3321 0%, #1e7d48 45%, #f4c64d 55%, #7d2030 100%)',
+  'linear-gradient(135deg, #0b1230 0%, #22306b 45%, #f29b4b 75%, #3b1b2e 100%), repeating-linear-gradient(90deg, transparent 0 26px, #ffd47a33 26px 34px)',
+  'linear-gradient(180deg, #2a0f4f 0%, #b7486c 45%, #f39a4d 62%, #191238 100%)',
+  'radial-gradient(circle at 50% 42%, #f1d8a1 0 16%, #a46a2c 24%, #28150a 52%, #080604 100%)',
+  'linear-gradient(150deg, #3a2a18 0%, #c79a54 42%, #e9d9b6 55%, #1f2c46 100%)',
+  'linear-gradient(140deg, #0b4a52 0%, #2cc0b4 38%, #f6e4da 58%, #2a1b32 100%)',
+  'linear-gradient(170deg, #0a0a1e 0%, #2b2f7a 48%, #6d47c9 70%, #0b0714 100%)',
+  'linear-gradient(140deg, #18181c 0%, #6e6458 45%, #e6d7c1 60%, #1a1c24 100%)',
+  'radial-gradient(circle at 62% 38%, #fff2d8 0 7%, #436e9a 22%, #131b2c 62%, #070a10 100%)',
+  'linear-gradient(150deg, #25170a 0%, #c07a2d 38%, #5eead4 62%, #0a1320 100%)',
+  'linear-gradient(135deg, #140d24 0%, #5f284f 40%, #f08a5a 62%, #f2dfc4 100%)'
+];
+
+
 const SHAPE_LABELS = {
   sine: 'Seno',
   tri: 'Triángulo',
@@ -120,7 +144,12 @@ export class Hud {
         this.syncMixerUI();
       }
     });
+    this.loadFavorites();
     this.bindEvents();
+    let savedMode = 'live';
+    try { savedMode = localStorage.getItem('vjulesk_ui_mode') || 'live'; } catch {}
+    this.setAppMode(savedMode, false);
+    this.syncFavorites();
     this.makeDraggable(this.vjText, () => {
       State.textPosition = 'custom';
       this.captureTextXY();
@@ -138,6 +167,69 @@ export class Hud {
         else this.applyTextPosition(State.textPosition);
       }, 120);
     });
+  }
+
+  setAppMode(mode, persist = true) {
+    const next = mode === 'studio' ? 'studio' : 'live';
+    this.appMode = next;
+    this.hud.dataset.mode = next;
+    this.hud.querySelectorAll('[data-app-mode]').forEach(btn => {
+      const active = btn.dataset.appMode === next;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-pressed', String(active));
+    });
+    const activeBtn = this.hud.querySelector('.tabs .tab-btn.active');
+    if (activeBtn && activeBtn.dataset.scope === 'studio' && next === 'live') this.showTab('tab-scenes');
+    if (next === 'live' && this.hud.querySelector('.tab-content.active')?.id === 'tab-fx') this.showTab('tab-scenes');
+    if (persist) try { localStorage.setItem('vjulesk_ui_mode', next); } catch {}
+  }
+
+  showTab(tab) {
+    const panel = document.getElementById(tab);
+    if (!panel) return;
+    const hiddenByMode = panel.dataset.scope === 'studio' && this.appMode !== 'studio';
+    if (hiddenByMode) return;
+    this.hud.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+    this.hud.querySelectorAll('.tabs .tab-btn').forEach(el => {
+      const active = el.dataset.tab === tab;
+      el.classList.toggle('active', active);
+      el.setAttribute('aria-pressed', String(active));
+    });
+    panel.classList.add('active');
+    panel.scrollTop = 0;
+  }
+
+  loadFavorites() {
+    try {
+      const saved = JSON.parse(localStorage.getItem('vjulesk_favs') || '[]');
+      this.favorites = new Set(Array.isArray(saved) ? saved.filter(Number.isInteger) : []);
+    } catch { this.favorites = new Set(); }
+  }
+
+  syncFavorites() {
+    const cards = this.hud.querySelectorAll('[data-scene-card]');
+    let visible = 0;
+    cards.forEach(card => {
+      const i = +card.dataset.sceneCard;
+      const fav = this.favorites.has(i);
+      card.classList.toggle('is-fav', fav);
+      const star = card.querySelector('[data-fav]');
+      if (star) {
+        star.classList.toggle('active', fav);
+        star.setAttribute('aria-pressed', String(fav));
+        star.title = fav ? 'Quitar de favoritas' : 'Marcar como favorita';
+      }
+      const show = this.favFilter !== 'fav' || fav;
+      card.hidden = !show;
+      if (show) visible++;
+    });
+    this.hud.querySelectorAll('[data-fav-filter]').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.favFilter === this.favFilter);
+    });
+    const empty = document.getElementById('fav-empty');
+    if (empty) empty.hidden = visible > 0;
+    const count = document.getElementById('scene-count');
+    if (count) count.textContent = this.favFilter === 'fav' ? visible + ' favoritas' : visible + ' escenas';
   }
 
   fmt(value) {
@@ -307,12 +399,32 @@ export class Hud {
         .map((s, i) => `<option value="${i}" ${i === State.sceneB ? 'selected' : ''}>${i + 1}. ${s.name}</option>`)
         .join('');
 
+    const sceneCards = this.engine.scenes.map((s, i) => {
+      const key = '1234567890QWE'[i] ?? workAt(i)?.key ?? '';
+      const name = s.name.replace(/ GPU$/, '');
+      return `<div class="scene-card" data-scene-card="${i}">
+        <button class="scene-pick" data-scene="${i}" data-learn="scene:${i}" aria-label="Escena ${i + 1}: ${name}">
+          <span class="scene-thumb" style="--art:${SCENE_ART[i % SCENE_ART.length]}">
+            <span class="scene-num">${String(i + 1).padStart(2, '0')}</span>
+            ${key ? `<kbd>${key}</kbd>` : ''}
+          </span>
+          <span class="scene-name">${name}</span>
+        </button>
+        <button class="scene-fav" data-fav="${i}" aria-label="Marcar ${name} como favorita" title="Favorito">★</button>
+      </div>`;
+    }).join('');
+
     this.hud.innerHTML = `
       <header class="console-head">
         <h2><svg viewBox="0 0 32 24" aria-hidden="true"><path d="M1 12h6l4-9 5 18 5-15 3 6h7"/></svg>VJules<span>.K</span></h2>
-        <button id="btn-out" title="Abrir salida para proyector">Salida ↗</button>
-        <button data-tab="tab-adv" title="Audio, rendimiento y MIDI">Ajustes</button>
-        <button id="btn-hide-panel" aria-label="Ocultar panel" title="Ocultar panel (H)">−</button>
+        <div class="mode-switch" role="group" aria-label="Modo de trabajo">
+          <button type="button" data-app-mode="live" class="active" aria-pressed="true" title="Controles de show en vivo">LIVE</button>
+          <button type="button" data-app-mode="studio" aria-pressed="false" title="Composición, dirección y ajustes avanzados">STUDIO</button>
+        </div>
+        <div class="head-actions">
+          <button id="btn-out" title="Abrir salida para proyector">Salida ↗</button>
+          <button id="btn-hide-panel" aria-label="Ocultar panel" title="Ocultar panel (H)">−</button>
+        </div>
       </header>
       <div class="console-status">
         <button data-tab="tab-adv" title="Elegir entrada de audio">Audio · <span id="audio-status">DEMO</span></button>
@@ -331,85 +443,41 @@ export class Hud {
       </div>
       <button id="btn-prev" style="display:none">Vista previa: OFF</button>
       <nav class="tabs" aria-label="Panel de control">
-        <button class="tab-btn active" data-tab="tab-scenes">Escenas</button>
-        <button class="tab-btn" data-tab="tab-looks">Looks</button>
-        <button class="tab-btn" data-tab="tab-basic">Estilo</button>
-        <button class="tab-btn" data-tab="tab-fx">FX</button>
-        <button class="tab-btn" data-tab="tab-text">Texto</button>
-        <button class="tab-btn" data-tab="tab-show">Show</button>
+        <button class="tab-btn" data-tab="tab-compose" data-scope="studio">Componer</button>
+        <button class="tab-btn active" data-tab="tab-scenes" data-scope="both">Escenas</button>
+        <button class="tab-btn" data-tab="tab-direction" data-scope="both">Director</button>
+        <button class="tab-btn" data-tab="tab-looks" data-scope="both">Looks</button>
+        <button class="tab-btn" data-tab="tab-basic" data-scope="both">Estilo</button>
+        <button class="tab-btn" data-tab="tab-fx" data-scope="studio">FX</button>
+        <button class="tab-btn" data-tab="tab-text" data-scope="both">Texto</button>
+        <button class="tab-btn" data-tab="tab-show" data-scope="both">Show</button>
+        <button class="tab-btn" data-tab="tab-adv" data-scope="both">Ajustes</button>
       </nav>
 
-      ${looksHTML(transitionOptions)}
-      <div id="tab-basic" class="tab-content">
-        <div class="section-label">Presets rápidos</div>
-        <div class="btn-grid preset-grid" id="preset-btns">
-          ${Object.entries(PRESETS).map(([id, preset]) => `
-            <button data-preset="${id}" class="${State.preset === id ? 'active' : ''}" title="${preset.hint || ''}">${preset.label}</button>
-          `).join('')}
+      <div id="tab-compose" class="tab-content" data-scope="studio">
+        <div class="panel-lead">
+          <strong>Composición modular</strong>
+          <span>Mezclá obras, sujetos y materiales. Ideal para preparar una pieza antes de salir en vivo.</span>
         </div>
-        <label class="control-row">Paleta<select id="pal-select">${palOptions}</select></label>
-        <div class="section-label">Reacción y movimiento</div>
-        ${quickRows}
-        <details class="adv-group"><summary>Color</summary>${colorRows}</details>
-        <details class="adv-group"><summary>Respuesta al audio</summary>${audioRows}</details>
-        <details class="adv-group"><summary>Cámara</summary>${motionRows}</details>
+        ${fusionHTML()}
       </div>
 
-      <div id="tab-scenes" class="tab-content active">
-        ${fusionHTML()}
-        <details class="adv-group" id="rehearsal">
-          <summary>Ensayo nocturno · música local</summary>
-          <input type="file" id="track-file" accept="audio/*" hidden>
-          <button id="choose-track" style="width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Elegir música local…</button>
-          <audio id="track" controls loop hidden style="width:100%"></audio>
-          <div class="btn-grid">${studies.map(w=>`<button data-study="${w.id}">${w.name}</button>`).join('')}</div>
-          <div class="btn-grid"><button id="original">Original</button><button id="night">Noche · AUTO</button></div>
-          <button id="dry" aria-pressed="false">Respuesta de la obra: activa</button>
-          <div class="hint">Para aislar la respuesta usá Manual. AUTO, el rack y las rutas siguen escuchando. Ajustá el tratamiento en Visual Engine.</div>
-        </details>
-        ${directorHTML(this.engine.scenes,this.sliderHTML(ALL_BY_KEY.get('autoEvery'),'param'))}
-        <div class="section-label">Escenas <span>Shift + clic: sin espera</span></div>
-        <div class="btn-grid" id="scene-btns">
-          ${this.engine.scenes.map((s, i) => `<button class="${i === State.curScene ? 'active' : ''}" data-scene="${i}" data-learn="scene:${i}">
-            <kbd>${'1234567890QWE'[i]??workAt(i)?.key??''}</kbd>${s.name.replace(/ GPU$/, '')}</button>`).join('')}
-          <button id="btn-mix-auto" title="Transición a la escena siguiente"><kbd>X</kbd>Siguiente →</button>
+      <div id="tab-scenes" class="tab-content active" data-scope="both">
+        <div class="section-label scene-heading">Escenas <span id="scene-count"></span></div>
+        <div class="scene-tools">
+          <div class="filter-pills" role="group" aria-label="Filtrar escenas">
+            <button type="button" data-fav-filter="all" class="active">Todas</button>
+            <button type="button" data-fav-filter="fav">★ Favoritas</button>
+          </div>
+          <span class="hint-inline">Shift + clic: sin espera</span>
         </div>
+        <div class="scene-grid" id="scene-btns">${sceneCards}</div>
+        <div id="fav-empty" class="hint empty-state" hidden>Todavía no marcaste favoritas. Tocá la estrella de una escena para tenerla a mano.</div>
+        <button id="btn-mix-auto" class="wide-action" title="Transición a la escena siguiente"><kbd>X</kbd> Siguiente escena →</button>
+
         ${studioHTML}
-        <details class="adv-group"><summary>Generación por escena</summary>
-          <label class="control-row">Editar sin lanzar
-            <select id="generator-id">${generators.map(s=>`<option value="${s.id}">${s.label}</option>`).join('')}</select>
-          </label>
-          ${Object.entries(waveSpec.parameters).map(([key,p])=>`
-            <label class="control-row"><span>${p.label}</span>${p.options ?
-              `<select data-gen="${key}">${p.options.map(k=>`<option value="${k}">${styles[k]?.label ?? 'Original'}</option>`).join('')}</select>` :
-              `<input type="number" data-gen="${key}" min="${p.min}" max="${p.max}" step="1">`}</label>`).join('')}
-          <button id="generator-reset">Reiniciar esta secuencia</button>
-          <label><input id="manual-motion" type="checkbox"> Reproducir secuencias en Manual</label>
-          <div class="hint">La paleta automática combina los colores del show con los del estilo. Elegí una paleta manual para fijarla.</div>
-        </details>
-        <details class="adv-group"><summary>MaradonaRelief · Luz y material</summary>
-          <label class="control-row">Paleta
-            <select data-relief="palette">
-              <option value="auto">Automática · según paleta o AUTO</option>
-              ${Object.entries(RELIEF_VARIANT_LABELS).map(([key, label]) => `<option value="${key}">${label}</option>`).join('')}
-            </select>
-          </label>
-          ${RELIEF_SLIDERS.map(d=>`<label class="control-row"><span>${d.label}: <b id="relief-${d.key}"></b></span>
-            <input type="range" data-relief="${d.key}" min="${d.min}" max="${d.max}" step="0.01"></label>`).join('')}
-          ${Object.entries(RELIEF_SOURCES).map(([key,label])=>`<label class="control-row">${label}<input type="text" data-relief="${key}" maxlength="2048" placeholder="URL opcional"></label>`).join('')}
-          <button id="relief-restore">Restaurar retrato incluido</button>
-          <div class="hint">Dejá el retrato o la profundidad en blanco para usar el busto procedural. El GLB tiene prioridad.</div>
-        </details>
-        <div class="section-label">Vaso Campeón <span>Modo · D</span></div>
-        <div class="btn-grid">
-          <button data-vaso="walk">Caminar</button>
-          <button data-vaso="dance">Bailar</button>
-        </div>
-        <div class="section-label">Patio Cumbiero <span>Nivel · − / +</span></div>
-        <div class="btn-grid" id="patio-levels">
-          ${PATIO_LEVELS.map((label,i)=>`<button data-patio="${i+1}">${i+1} · ${label}</button>`).join('')}
-        </div>
-        <div class="section-label">Transición</div>
+
+        <div class="section-label">Transición y tempo</div>
         <div class="mix-pair">
           <label>Duración<select id="transition-select">${transitionOptions}</select></label>
           <label>Mezcla<select id="transition-mode">${transitionModeOptions}</select></label>
@@ -419,6 +487,7 @@ export class Hud {
           <button id="btn-tap">Tap tempo <kbd>T</kbd></button>
           <button id="btn-bpm-auto">BPM automático</button>
         </div>
+
         <details class="adv-group"><summary>Mezclador manual A/B</summary>
         <div class="control-row" data-learn="crossfade">
           <span>Crossfader A/B: <b data-label="crossfade">${this.fmt(State.crossfade)}</b></span>
@@ -433,14 +502,86 @@ export class Hud {
           <button id="btn-mix-reset">↺ Cortar a A</button>
         </div>
         </details>
-        <details class="adv-group"><summary>Bandera · Casa Nocturna</summary>
-          <label class="control-row"><span><input type="checkbox" id="flag-visible"> Colgar en el tapial</span></label>
-          <label class="control-row">Texto de la bandera<input type="text" id="flag-text" maxlength="48" placeholder="Hasta 48 caracteres"></label>
-          <label class="control-row">Color de la tela<input type="color" id="flag-color"></label>
+
+        <details class="adv-group"><summary>Controles de escena</summary>
+          <div class="section-label">Vaso Campeón <span>D</span></div>
+          <div class="btn-grid">
+            <button data-vaso="walk">Caminar</button>
+            <button data-vaso="dance">Bailar</button>
+          </div>
+          <div class="section-label">Patio Cumbiero <span>− / +</span></div>
+          <div class="btn-grid" id="patio-levels">
+            ${PATIO_LEVELS.map((label, i) => `<button data-patio="${i + 1}">${i + 1} · ${label}</button>`).join('')}
+          </div>
+          <details class="adv-group"><summary>MaradonaRelief · Luz y material</summary>
+            <label class="control-row">Paleta
+              <select data-relief="palette">
+                <option value="auto">Automática · según paleta o AUTO</option>
+                ${Object.entries(RELIEF_VARIANT_LABELS).map(([key, label]) => `<option value="${key}">${label}</option>`).join('')}
+              </select>
+            </label>
+            ${RELIEF_SLIDERS.map(d => `<label class="control-row"><span>${d.label}: <b id="relief-${d.key}"></b></span>
+              <input type="range" data-relief="${d.key}" min="${d.min}" max="${d.max}" step="0.01"></label>`).join('')}
+            ${Object.entries(RELIEF_SOURCES).map(([key, label]) => `<label class="control-row">${label}<input type="text" data-relief="${key}" maxlength="2048" placeholder="URL opcional"></label>`).join('')}
+            <button id="relief-restore">Restaurar retrato incluido</button>
+            <div class="hint">Dejá el retrato o la profundidad en blanco para usar el busto procedural. El GLB tiene prioridad.</div>
+          </details>
+          <details class="adv-group"><summary>Bandera · Casa Nocturna</summary>
+            <label class="control-row"><span><input type="checkbox" id="flag-visible"> Colgar en el tapial</span></label>
+            <label class="control-row">Texto de la bandera<input type="text" id="flag-text" maxlength="48" placeholder="Hasta 48 caracteres"></label>
+            <label class="control-row">Color de la tela<input type="color" id="flag-color"></label>
+          </details>
         </details>
       </div>
 
-      <div id="tab-fx" class="tab-content">
+      <div id="tab-direction" class="tab-content" data-scope="both">
+        <div class="panel-lead">
+          <strong>Auto Director</strong>
+          <span>Perfiles de show, permisos y memoria. En LIVE dejá que dirija; en STUDIO afiná cada regla.</span>
+        </div>
+        ${directorHTML(this.engine.scenes, this.sliderHTML(ALL_BY_KEY.get('autoEvery'), 'param'))}
+        <details class="adv-group" id="rehearsal">
+          <summary>Ensayo nocturno · música local</summary>
+          <input type="file" id="track-file" accept="audio/*" hidden>
+          <button id="choose-track" style="width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Elegir música local…</button>
+          <audio id="track" controls loop hidden style="width:100%"></audio>
+          <div class="btn-grid">${studies.map(w => `<button data-study="${w.id}">${w.name}</button>`).join('')}</div>
+          <div class="btn-grid"><button id="original">Original</button><button id="night">Noche · AUTO</button></div>
+          <button id="dry" aria-pressed="false">Respuesta de la obra: activa</button>
+          <div class="hint">Para aislar la respuesta usá Manual. AUTO, el rack y las rutas siguen escuchando. Ajustá el tratamiento en Visual Engine.</div>
+        </details>
+        <details class="adv-group"><summary>Generación por escena</summary>
+          <label class="control-row">Editar sin lanzar
+            <select id="generator-id">${generators.map(s => `<option value="${s.id}">${s.label}</option>`).join('')}</select>
+          </label>
+          ${Object.entries(waveSpec.parameters).map(([key, p]) => `
+            <label class="control-row"><span>${p.label}</span>${p.options ?
+              `<select data-gen="${key}">${p.options.map(k => `<option value="${k}">${styles[k]?.label ?? 'Original'}</option>`).join('')}</select>` :
+              `<input type="number" data-gen="${key}" min="${p.min}" max="${p.max}" step="1">`}</label>`).join('')}
+          <button id="generator-reset">Reiniciar esta secuencia</button>
+          <label><input id="manual-motion" type="checkbox"> Reproducir secuencias en Manual</label>
+          <div class="hint">La paleta automática combina los colores del show con los del estilo. Elegí una paleta manual para fijarla.</div>
+        </details>
+      </div>
+
+      ${looksHTML(transitionOptions)}
+
+      <div id="tab-basic" class="tab-content" data-scope="both">
+        <div class="section-label">Presets rápidos</div>
+        <div class="btn-grid preset-grid" id="preset-btns">
+          ${Object.entries(PRESETS).map(([id, preset]) => `
+            <button data-preset="${id}" class="${State.preset === id ? 'active' : ''}" title="${preset.hint || ''}">${preset.label}</button>
+          `).join('')}
+        </div>
+        <label class="control-row">Paleta<select id="pal-select">${palOptions}</select></label>
+        <div class="section-label">Reacción y movimiento</div>
+        ${quickRows}
+        <details class="adv-group"><summary>Color</summary>${colorRows}</details>
+        <details class="adv-group"><summary>Respuesta al audio</summary>${audioRows}</details>
+        <details class="adv-group"><summary>Cámara</summary>${motionRows}</details>
+      </div>
+
+      <div id="tab-fx" class="tab-content" data-scope="studio">
         <div class="section-label">Rack de FX</div>
         <div class="fx-list">${this.fxRackHTML()}</div>
         <div class="hint">Cada efecto se prende moviendo su intensidad. Podés hacer MIDI Learn sobre los sliders.</div>
@@ -457,7 +598,7 @@ export class Hud {
         </details>
       </div>
 
-      <div id="tab-show" class="tab-content">
+      <div id="tab-show" class="tab-content" data-scope="both">
         <div class="section-label">Proyecto</div>
         <label class="control-row">Nombre<input type="text" id="project-name" maxlength="60"></label>
         <div class="btn-grid">
@@ -485,7 +626,7 @@ export class Hud {
         <div class="hint">La playlist controla las escenas mientras se reproduce. Cada entrada dura los compases indicados en 4/4.</div>
       </div>
 
-      <div id="tab-adv" class="tab-content">
+      <div id="tab-adv" class="tab-content" data-scope="both">
         <div class="section-label">Entrada de audio</div>
         <select id="dev-select" aria-label="Dispositivo de audio"><option value="">Dispositivo por defecto</option></select>
         <div class="btn-grid">
@@ -500,7 +641,7 @@ export class Hud {
         ${safetyHTML}
         <div class="section-label">Rendimiento <span id="quality-meter"></span></div>
         <label class="control-row">Perfil gráfico<select id="graphics-profile">
-          ${Object.entries(graphics).map(([k,p])=>`<option value="${k}">${p.label} · ${p.fps} FPS</option>`).join('')}
+          ${Object.entries(graphics).map(([k, p]) => `<option value="${k}">${p.label} · ${p.fps} FPS</option>`).join('')}
         </select></label>
         <div class="mix-pair">
           ${this.selectHTML(qualityDef)}
@@ -529,7 +670,7 @@ export class Hud {
         </div>
       </div>
 
-      <div id="tab-text" class="tab-content">
+      <div id="tab-text" class="tab-content" data-scope="both">
         <label class="control-row">Texto<input type="text" id="text-input"></label>
         <div class="btn-grid">
           <button id="btn-hide-txt">Ocultar texto</button>
@@ -612,17 +753,24 @@ export class Hud {
     document.getElementById('btn-hide-panel').addEventListener('click', () => togglePanel(true));
     this.hud.querySelectorAll('[data-tab]').forEach(btn => {
       btn.setAttribute('aria-controls', btn.dataset.tab);
-      btn.setAttribute('aria-pressed', String(btn.classList.contains('active')));
+      btn.addEventListener('click', () => this.showTab(btn.dataset.tab));
+    });
+    this.hud.querySelectorAll('[data-app-mode]').forEach(btn => {
+      btn.addEventListener('click', () => this.setAppMode(btn.dataset.appMode));
+    });
+    this.hud.querySelectorAll('[data-fav]').forEach(btn => {
+      btn.addEventListener('click', e => {
+        e.stopPropagation();
+        const i = +btn.dataset.fav;
+        if (this.favorites.has(i)) this.favorites.delete(i); else this.favorites.add(i);
+        try { localStorage.setItem('vjulesk_favs', JSON.stringify([...this.favorites])); } catch {}
+        this.syncFavorites();
+      });
+    });
+    this.hud.querySelectorAll('[data-fav-filter]').forEach(btn => {
       btn.addEventListener('click', () => {
-        this.hud.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
-        this.hud.querySelectorAll('[data-tab]').forEach(el => {
-          const active = el.dataset.tab === btn.dataset.tab;
-          el.classList.toggle('active', active);
-          el.setAttribute('aria-pressed', String(active));
-        });
-        const panel = document.getElementById(btn.dataset.tab);
-        panel.classList.add('active');
-        panel.scrollTop = 0;
+        this.favFilter = btn.dataset.favFilter;
+        this.syncFavorites();
       });
     });
 
@@ -1468,6 +1616,9 @@ export class Hud {
       b.classList.toggle('active', i === State.curScene);
       b.setAttribute('aria-pressed', String(i === State.curScene));
     });
+    this.hud.querySelectorAll('[data-scene-card]').forEach((card, i) => {
+      card.classList.toggle('active', i === State.curScene);
+    });
   }
 
   tapTempo() {
@@ -2074,6 +2225,7 @@ export class Hud {
         b.classList.toggle('pending', i === idx);
         if (i !== idx) delete b.dataset.countdown;
       });
+      this.hud.querySelectorAll('[data-scene-card]').forEach((card, i) => card.classList.toggle('pending', i === idx));
       this.pendingIdx = idx;
     }
     if (pending) {

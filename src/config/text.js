@@ -36,7 +36,7 @@ export const TEXT_POSITIONS = [
 ];
 
 export const DEFAULT_TEXT = {
-  content: 'ACID OCEAN',
+  content: '',
   font: "'Orbitron', sans-serif",
   colorMode: 'auto',
   color: '#00ffcc',

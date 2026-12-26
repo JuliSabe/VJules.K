@@ -6,7 +6,7 @@ VJules.K turns a laptop into a visual instrument. It listens to live audio, read
 
 **Live demo:** [julisabe.github.io/VJules.K](https://julisabe.github.io/VJules.K/)
 
-[![Version](https://img.shields.io/badge/version-3.8.0-39c5bb?style=flat-square)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-3.9.0-39c5bb?style=flat-square)](CHANGELOG.md)
 [![Three.js](https://img.shields.io/badge/Three.js-r187-black?style=flat-square&logo=three.js)](https://threejs.org/)
 [![WebGL](https://img.shields.io/badge/WebGL-GLSL-5586a4?style=flat-square)](https://www.khronos.org/webgl/)
 [![Node](https://img.shields.io/badge/Node.js-20.19%2B%20%7C%2022.12%2B-339933?style=flat-square&logo=node.js&logoColor=white)](https://nodejs.org/)
@@ -20,6 +20,7 @@ VJules.K turns a laptop into a visual instrument. It listens to live audio, read
 
 VJules.K is a browser-based live visual instrument. Instead of playing fixed clips, it builds images in real time from audio analysis, physical simulations, 3D scenes, shaders and a visual score. A show can run manually, in Assisted mode or under an autonomous director that chooses scenes and compositions while keeping musical control.
 
+- **LIVE / STUDIO workspace** — a focused live panel or the full studio workspace, with visual scene thumbnails, favorites and contextual controls.
 - **Visual Engine 3.0** — modular composition engine with six hybrid works, eight live routes, subject locking, variation and stabilization.
 - **20 GPU scenes** — 16:9 Three.js scenes with original shaders, including a night-session collection of five works shared with the visual laboratory.
 - **Audio Engine 2.0** — real input from system audio, microphone or line/USB interface; tempo, beat phase, sections and phrasing without canned reaction sequences.
@@ -56,7 +57,7 @@ npm install
 npm run dev
 ```
 
-Open `http://localhost:5173`, or try the [live browser demo](https://julisabe.github.io/VJules.K/). Use the **Escenas** tab to choose a scene, **Ajustes** to select an audio input and performance profile, and **Salida ↗** to open the projector window.
+Open `http://localhost:5173`, or try the [live browser demo](https://julisabe.github.io/VJules.K/). The panel starts in **LIVE** mode: choose a scene from the thumbnail grid, open **Director** for Auto Director and rehearsal, or switch to **STUDIO** for composition, FX and generation. Use the audio status button or **Ajustes** to select an audio input and performance profile, and **Salida ↗** to open the projector window.
 
 | Script | Purpose |
 |---|---|
@@ -73,7 +74,7 @@ The interface and full manual are in Spanish. See [docs/manual.md](docs/manual.m
 
 ### 1 · Visual Engine 3.0 — modular composition
 
-Open **Escenas → Composición**. Pick one of six hybrid works or mix any scene with another as material:
+Switch to **STUDIO → Componer**. Pick one of six hybrid works or mix any scene with another as material:
 
 | Work | Sources |
 |---|---|
