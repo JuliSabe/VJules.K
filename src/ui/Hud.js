@@ -3,7 +3,7 @@ import { waveSpec, generators, byScene } from '../generative/Composition.js';
 import { works,workAt,legacyCount,flashLimit } from '../visual/Works.js';
 import { studies } from '../visual/Studies.js';
 import { StudioPanel,studioHTML,safetyHTML } from './StudioPanel.js';
-import { FusionPanel,fusionHTML } from './FusionPanel.js';
+import { FusionPanel,fusionHTML,fusionModesHTML } from './FusionPanel.js';
 import { applyCommand } from '../generative/ShowControl.js';
 import { styles } from '../generative/styles.js';
 import { graphics } from '../config/graphics.js';
@@ -126,7 +126,7 @@ export class Hud {
     this.studioPanel=new StudioPanel();
     this.fusionPanel=new FusionPanel({
       subjects:this.engine.scenes.map((s,i)=>({name:s.name,id:workAt(i)?.id})),
-      state:()=>State,save:saveSettingsSoon,
+      state:()=>State,save:saveSettingsSoon,director:this.director,onMode:()=>this.direction.sync(),
       select:(i,c)=>{
         this.scheduler?.cancel();
         this.director.touch('scene',30);
@@ -457,8 +457,14 @@ export class Hud {
       </nav>
 
       <div id="tab-compose" class="tab-content" data-scope="both">
+        ${fusionModesHTML}
+        <div class="fusion-guide">
+          <strong>Composición desactivada</strong>
+          <p>Elegí <b>Manual</b> para combinar sujeto y materia, o <b>AUTO</b> para que el Director los haga evolucionar.</p>
+          <p>Al apagar, se conservan tus ajustes y bloqueos.</p>
+        </div>
         ${fusionHTML()}
-        <div class="hint" data-scope="live">Fijá el sujeto para mantenerlo en AUTO. En STUDIO podés editar las ocho rutas, usar B como material y guardar la composición.</div>
+        <div class="hint fusion-help" data-scope="live">Fijá el sujeto para mantenerlo en AUTO. En STUDIO podés editar las ocho rutas, usar B como material y guardar la composición.</div>
       </div>
 
       <div id="tab-scenes" class="tab-content active" data-scope="both">
@@ -2002,6 +2008,7 @@ export class Hud {
   }
 
   syncMusic() {
+    this.fusionPanel?.syncMode();
     const button = document.getElementById('btn-follow');
     button.classList.toggle('active', State.followMusic);
     button.setAttribute('aria-pressed', String(State.followMusic));
@@ -2153,7 +2160,8 @@ export class Hud {
     this.transportLast = now;
     this.direction.tick(now);
     this.studioPanel.tick(now);
-    if(this.fusionPanel.root.open && this.fusionPanel.root.parentElement.classList.contains('active'))this.fusionPanel.tick();
+    this.fusionPanel.syncMode();
+    if(State.fusion.enabled && this.fusionPanel.root.open && this.fusionPanel.root.parentElement.classList.contains('active'))this.fusionPanel.tick();
     this.updateMusic();
     updateAudioPanel(this.analyzer,now);
 

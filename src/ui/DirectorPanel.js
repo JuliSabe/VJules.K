@@ -5,6 +5,7 @@ import { styles } from '../generative/styles.js';
 import { locks } from '../director/Controls.js';
 import { FX_RACK } from '../config/settings.js';
 import { byScene } from '../generative/Composition.js';
+import { fusionModesHTML } from './FusionPanel.js';
 
 const modes={manual:'Manual',assist:'Asistido',auto:'Autónomo'};
 const liveKeys=['intensity','speed','creativity','response','drama'];
@@ -27,8 +28,9 @@ export function directorHTML(scenes,interval) {
     <div class="live-pads">${Object.entries(modes).map(([k,v])=>`<button data-mode="${k}">${v}</button>`).join('')}</div>
     <label class="look-duration">Perfil de show<select id="show-profile">${options(shows)}</select></label>
     <div id="dir-status" class="hint"></div>
+    ${fusionModesHTML}
     <div class="track-controls">
-      <label><input type="checkbox" id="dir-track"> Un sujeto por tema</label>
+      <label title="Conservar la escena mientras evoluciona el tratamiento"><input type="checkbox" id="dir-track"> Un sujeto por tema</label>
       <button data-direct="track" title="Marcar el inicio de otro tema en la mezcla">Nuevo tema</button>
     </div>
     <div class="hint" id="track-status"></div>
@@ -150,11 +152,12 @@ export class DirectorPanel {
     const owner=this.hud.playlist.playing?'Playlist':s.sceneB>=0&&!s.mixAnimating?'Mezcla manual':
       d.pinned?'Sujeto fijo':d.locked||!s.autoScenes||d.blocked('scene')?'Escena fija':
       d.p.perTrack?'Por tema':'Selección libre';
+    id('track-status').hidden=!d.p.perTrack;
     id('track-status').textContent=d.p.perTrack?
       (d.pinned?'Fijado en Componer, incluso al cambiar de tema.':
         d.mode!=='auto'?'Activá Autónomo para cambiar de sujeto entre temas.':
         `Tema ${d.track.number} · ${d.track.reason??'Inicio'} · En mezclas continuas marcá el cambio con Nuevo tema.`):
-      'Activá «Un sujeto por tema» para que AUTO conserve la escena mientras evoluciona la composición.';
+      '';
     this.root.querySelector('[data-direct="track"]').disabled=!d.p.perTrack || d.mode!=='auto' || s.blackout || s.live.frozen;
     id('dir-phase').textContent=s.blackout?'Blackout':!s.auto?'Manual':d.hold?'Mantener':d.phase;
     id('dir-status').textContent=!s.auto?`${name} · Control manual. Asistido conserva la escena.`:

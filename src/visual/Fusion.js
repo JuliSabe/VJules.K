@@ -25,11 +25,13 @@ export function fusionConfig(raw){
     material:Number.isInteger(raw?.material)&&materials[raw.material]?raw.material:0,
     locks:{}};
   for(const key of keys)c[key]=Number.isFinite(raw?.[key])?unit(raw[key]):key==='amount'?.85:0;
+  c.prepared=c.enabled || raw?.prepared===true;
   for(const k of ['subject','material',...keys])c.locks[k]=raw?.locks?.[k]===true;
   return c;
 }
 export function applyRecipe(c,r){
   c.enabled=true;
+  c.prepared=true;
   c.revision=(c.revision??0)+1;
   for(const k of ['material',...keys])if(!c.locks[k])c[k]=r[k];
 }
@@ -39,6 +41,37 @@ export function stabilize(c,v){
     if(!c.locks.material)c.material=v.weights.indexOf(Math.max(...v.weights));
   }
   c.evolve=false;
+}
+
+export function fusionMode(c){
+  return !c.enabled?'off':c.evolve?'auto':'manual';
+}
+
+// El selector del show manda sobre los looks y el banco. Sólo los proyectos
+// y snapshots completos restauran también el modo de operación.
+export function recallFusion(raw,current){
+  const next=fusionConfig(raw);
+  next.enabled=current.enabled;
+  next.evolve=current.evolve;
+  return next;
+}
+
+export function setFusionMode(state,mode,subject){
+  const c=state.fusion;
+  if(!['off','manual','auto'].includes(mode) || fusionMode(c)===mode)return;
+  if(mode==='off'){
+    c.prepared=true;
+    c.enabled=false;
+    state.fusionFrame=null;
+  }else{
+    if(!c.prepared && !c.material && !c.link && !keys.some(k=>k!=='amount' && c[k]))
+      applyRecipe(c,recipes.find(r=>r.subject===subject)??recipes[0]);
+    if(mode==='manual')stabilize(c,state.auto && state.fusionFrame?.directed?state.fusionFrame:null);
+    else c.evolve=true;
+    c.enabled=true;
+    c.prepared=true;
+  }
+  c.revision=(c.revision??0)+1;
 }
 export function savedFusions(data,count){
   return Array.isArray(data)?data.filter(p=>typeof p?.name==='string'&&Number.isInteger(p.scene)&&
@@ -81,14 +114,26 @@ export class FusionScore {
     d?.memory?.decision(d.now,{fusion:this.target.name,subject,section});
   }
   advance(dt,c,m,d,subject,dry=false){
-    if(!c?.enabled){this.target=null;this.age=0;this.active=false;return null;}
+    const requested=d?.fusionVariation===c && !!c;
+    if(d?.fusionVariation)d.fusionVariation=null;
+    if(!c?.enabled){
+      if(this.active){
+        this.target=null;
+        this.age=0;
+        this.active=false;
+        this.section=this.previousEnergy=undefined;
+        Object.assign(this.frame,{hit:0,side:0,energy:0,phrase:0,balance:0,swing:0});
+        d?.memory?.record({fusion:null},d.now);
+      }
+      return null;
+    }
     const v=this.frame, e=m.events,q=m.confidence,f=m.features;
+    const auto=d&&c.evolve;
     const gain=dry||['demo','interrupted'].includes(m.status)||m.section==='silence'?0:
-      unit((f.quality??0)*(d?.p?.response??1));
+      unit((f.quality??0)*(auto?d.p?.response??1:1));
     const section=gain&&q.section>=.6?m.section:'';
     const phrase=gain&&e.phrase&&q.phrase>.55;
     const drop=gain&&e.drop&&q.section>=.65;
-    const auto=d&&c.evolve;
     if(this.config!==c||this.version!==c.revision){
       this.age=0;
       this.target=null;
@@ -96,12 +141,13 @@ export class FusionScore {
       this.version=c.revision;
     }
     if(!auto)this.target=null;
-    if(!d?.hold){
+    if(!auto || !d.hold){
       this.age+=dt*(auto?d.p?.speed??1:1);
       v.time+=dt*(.23+.82*v.energy);
-      if(auto&&gain>=.25&&!d.blocked?.('look')&&!d.state?.mixAnimating&&
-         ((drop&&this.age>5)||(this.age>11&&(phrase||e.boundary||section&&section!==this.section))||
-          this.age>30&&Math.abs(v.energy-(this.previousEnergy??0))>.13)){
+      const musical=gain>=.25 && ((drop&&this.age>5) ||
+        (this.age>11&&(phrase||e.boundary||section&&section!==this.section)) ||
+        this.age>30&&Math.abs(v.energy-(this.previousEnergy??0))>.13);
+      if(auto && (requested || musical) && !d.blocked?.('look') && !d.state?.mixAnimating){
         this.choose(d,section,subject);
         this.previousEnergy=v.energy;
       }
@@ -116,6 +162,7 @@ export class FusionScore {
     v.balance+=(gain*balance-v.balance)*(1-Math.exp(-dt/1.35));
     v.swing+=(gain*(m.rhythm?.syncopation??0)*(q.tempo??0)-v.swing)*(1-Math.exp(-dt/2));
     const target=this.target??c;
+    v.directed=!!this.target;
     const speed=this.active&&dt>0?1-Math.exp(-dt/(this.target?2.7:.18)):1;
     for(const k of keys){
       const value=c.locks[k]||k==='amount'?c[k]:target[k];

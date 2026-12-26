@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.10.1 — 2026-12-26
+
+- **Visual Engine 3.0:** selector compartido entre Componer y Director. Apagado conserva los ajustes, Manual estabiliza el tratamiento y AUTO habilita la evolución musical.
+- **Director:** Variar ahora incluye la composición sólo en AUTO. Los looks y el banco respetan el modo elegido.
+
 ## 3.10.0 — 2026-12-26
 
 - **LIVE → Componer:** selección de obras y composiciones guardadas, sujeto, materia, bloqueos, cuatro rutas y evolución. STUDIO conserva las ocho rutas, la transferencia B y la edición del banco.

@@ -146,6 +146,7 @@ export class AutoDirector {
       if (s.live.frozen || s.mixAnimating || this.services.scheduler?.pending) return false;
       this.hold=false;
       if (action==='next') {
+        if(s.fusion?.enabled && s.fusion.evolve && !this.blocked('look')) this.fusionVariation=s.fusion;
         if(workAt(s.curScene)) s.visualCue=s.curScene;
         const spec=byScene.get(s.curScene);
         if (spec && s.visual[spec.id].style!=='original' && !this.blocked(spec.id)) {

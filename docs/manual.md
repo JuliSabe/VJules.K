@@ -6,6 +6,16 @@ Motor de visuales reactivo al audio para VJ en vivo, hecho con Three.js, shaders
 
 ## Composición · Visual Engine 3.0
 
+**Componer** y **Director** comparten el mismo selector en LIVE y STUDIO. El modo de composición es independiente del modo del Director.
+
+| Visual Engine 3.0 | Qué pasa en pantalla |
+|---|---|
+| **Apagado** | Se retira la composición y se guardan los ajustes. El Director puede seguir eligiendo escenas, looks y FX. Si usabas B como material, vuelve la mezcla A/B normal. |
+| **Manual** | Vos controlás materia y variaciones. La obra sigue reaccionando al audio. Pasar de AUTO a Manual estabiliza el tratamiento actual. |
+| **AUTO** | En Asistido o Autónomo, el Director puede variar la obra con música real. También podés pedir **Variar ahora**. Con el Director en Manual queda activa la composición base. |
+
+El punto en **Componer** indica Manual (ámbar) o AUTO (turquesa). Al apagarlo, los bloqueos de composición quedan guardados y dejan de condicionar al Director. Los looks y el banco respetan el selector. Al cargar proyectos o snapshots se recupera el modo guardado.
+
 ![Seis combinaciones en el show](fusion.webp)
 
 [Probar Tinta magnética](http://localhost:5173/?fusion=1) · [Originales e híbridos con música](fusion.webm) · [Una composición, tres temas](tinta.webm) · [Guía y mediciones](fusion.md)

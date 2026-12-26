@@ -5,7 +5,7 @@ import { macros, liveState } from '../config/performance.js';
 import { reliefConfig, RELIEF_SLIDERS } from '../config/relief.js';
 import { configuration, byScene } from '../generative/Composition.js';
 import { works,workAt,workConfig } from '../visual/Works.js';
-import { fusionConfig } from '../visual/Fusion.js';
+import { fusionConfig,recallFusion } from '../visual/Fusion.js';
 
 const variations = [
   ['Prisma', 'hielo', 'Núcleo', 'Refracción', 'acid'],
@@ -110,7 +110,7 @@ export class Looks {
     if (to.relief) State.relief.palette = to.relief.palette;
     const w=workAt(State.curScene);
     if(w && to.art) Object.assign(State.studio[w.id],workConfig(w,to.art));
-    if(to.fusion)State.fusion=fusionConfig(to.fusion);
+    if(to.fusion && State.fusion.enabled)State.fusion=recallFusion(to.fusion,State.fusion);
     const spec=byScene.get(State.curScene);
     if (spec && to[spec.id]) State[spec.id]=configuration(to[spec.id],spec);
     this.fade = { from, to, startColors, endColors, beats: TRANSITION_BEATS[State.transition] ?? 0, elapsed: 0 };

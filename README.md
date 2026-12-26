@@ -6,7 +6,7 @@ VJules.K turns a laptop into a visual instrument. It listens to live audio, read
 
 **Live demo:** [julisabe.github.io/VJules.K](https://julisabe.github.io/VJules.K/)
 
-[![Version](https://img.shields.io/badge/version-3.10.0-39c5bb?style=flat-square)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-3.10.1-39c5bb?style=flat-square)](CHANGELOG.md)
 [![Three.js](https://img.shields.io/badge/Three.js-r187-black?style=flat-square&logo=three.js)](https://threejs.org/)
 [![WebGL](https://img.shields.io/badge/WebGL-GLSL-5586a4?style=flat-square)](https://www.khronos.org/webgl/)
 [![Node](https://img.shields.io/badge/Node.js-20.19%2B%20%7C%2022.12%2B-339933?style=flat-square&logo=node.js&logoColor=white)](https://nodejs.org/)
@@ -74,7 +74,9 @@ The interface and full manual are in Spanish. See [docs/manual.md](docs/manual.m
 
 ### 1 · Visual Engine 3.0 — modular composition
 
-Open **Componer** in either workspace. In LIVE you can recall saved compositions, lock a subject or material, vary the work and adjust presence, flow, light and zoom. STUDIO adds the remaining routes, bank editing and B as material. Six examples:
+**Componer** and **Director** share a Visual Engine 3.0 selector. Choose **Apagado** to bypass composition while the director keeps running, **Manual** for audio-reactive composition under your control, or **AUTO** for musical evolution with the director in Assisted or Autonomous mode.
+
+In LIVE you can recall saved compositions, lock a subject or material, vary the work and adjust presence, flow, light and zoom. STUDIO adds the remaining routes, bank editing and B as material. Six examples:
 
 | Work | Sources |
 |---|---|
@@ -85,7 +87,7 @@ Open **Componer** in either workspace. In LIVE you can recall saved compositions
 | Erosión | Exilio × Médula |
 | Botánica topográfica | Calado × Rosa × Contrafase |
 
-Composition controls include subject selection, material, eight routes (`Presencia`, `Corriente`, `Trama`, `Estratos`, `Erosión`, `Bruma`, `Luz rasante`, `Acercamiento`), per-component locks, **Variar**, **Estabilizar**, AUTO evolution, a 48-slot bank and MIDI Learn. **Usar otra visual como material** feeds scene B onto the surface of A through the mixer. A fixed subject can hold one recognizable figure across a whole song while AUTO keeps evolving it.
+Composition controls include subject selection, material, eight routes (`Presencia`, `Corriente`, `Trama`, `Estratos`, `Erosión`, `Bruma`, `Luz rasante`, `Acercamiento`), per-component locks, **Variar**, a 48-slot bank and MIDI Learn. Switch from AUTO to Manual to stabilize the current treatment. **Usar otra visual como material** feeds scene B onto the surface of A through the mixer. A fixed subject can hold one recognizable figure across a whole song while AUTO keeps evolving it.
 
 - Guide and measurements: [docs/fusion.md](docs/fusion.md) (Spanish)
 - 30-minute accelerated simulation: 106 successive states, all six subjects and ten combinations exercised.

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { FusionScore,applyRecipe,fusionConfig,recipes,savedFusions,stabilize } from '../src/visual/Fusion.js';
+import { FusionScore,applyRecipe,fusionConfig,recipes,savedFusions,stabilize,fusionMode,setFusionMode,recallFusion } from '../src/visual/Fusion.js';
+import { Looks,captureLook } from '../src/core/Looks.js';
 import { FusionRuntime } from '../src/visual/FusionRuntime.js';
 import { portUniforms } from '../src/visual/FusionShader.js';
 import { State } from '../src/core/State.js';
@@ -8,6 +9,57 @@ import { serializeProject,applyProject } from '../src/core/Project.js';
 
 const song=()=>({section:'groove',status:'ok',events:{phrase:true},confidence:{section:.8,phrase:.9,kick:.7},
   features:{intensity:.55,quality:1}});
+
+test('Apagado corta el cuadro de composición, conserva ajustes y no detiene al Director',()=>{
+  const s={auto:true,fusion:fusionConfig()},score=new FusionScore(),d={intensity:.7};
+  const tick=()=>s.fusionFrame=score.advance(.1,s.fusion,song(),d,'bloom');
+  assert.equal(fusionMode(s.fusion),'off');
+  setFusionMode(s,'auto','bloom');
+  s.fusion.locks.subject=true;
+  for(let i=0;i<150;i++)tick();
+  assert.ok(score.target);
+  const flow=s.fusionFrame.flow;
+  setFusionMode(s,'manual');
+  assert.equal(s.fusion.flow,flow);
+  for(let i=0;i<150;i++)tick();
+  assert.equal(score.target,null);
+  assert.ok(s.fusionFrame.hit>0);
+  setFusionMode(s,'off');
+  assert.equal(s.fusionFrame,null);
+  assert.equal(s.auto,true);
+  for(let i=0;i<150;i++)assert.equal(tick(),null);
+  assert.equal(score.frame.hit,0);
+  s.fusion=fusionConfig(s.fusion);
+  setFusionMode(s,'auto');
+  assert.equal(s.fusion.flow,flow);
+  assert.ok(s.fusion.locks.subject);
+  d.fusionVariation=s.fusion;
+  tick();
+  assert.ok(score.target);
+  assert.equal(d.fusionVariation,null);
+});
+
+test('los looks y el banco no cambian el modo elegido ni reactivan una composición apagada',()=>{
+  const original=State.fusion;
+  try{
+    State.fusion=fusionConfig({enabled:true,flow:.8});
+    const look=captureLook('Dirigido');
+    State.fusion=fusionConfig({flow:.2});
+    new Looks().start(look,true);
+    assert.equal(fusionMode(State.fusion),'off');
+    assert.equal(State.fusion.flow,.2);
+    setFusionMode(State,'manual');
+    new Looks().start(look,true);
+    assert.equal(fusionMode(State.fusion),'manual');
+    assert.equal(State.fusion.flow,.8);
+    assert.equal(fusionMode(recallFusion(look.fusion,State.fusion)),'manual');
+    State.fusion=fusionConfig({enabled:true,amount:0});
+    setFusionMode(State,'off');
+    setFusionMode(State,'manual');
+    assert.equal(State.fusion.amount,0);
+    assert.equal(State.fusion.material,0);
+  }finally{State.fusion=original;}
+});
 
 test('el banco conserva A/B y bloqueos y rechaza índices y magnitudes inválidos',()=>{
   State.fusion=fusionConfig({locks:{flow:true},flow:.64});
