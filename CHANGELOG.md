@@ -1,0 +1,34 @@
+# Changelog
+
+## 3.8.0 — 2026-12-24
+
+- **Visual Engine 3.0:** modular composition panel with six hybrid works (Tinta magnética, Flor líquida, Escultura estratificada, Arquitectura óptica, Erosión, Botánica topográfica), eight live routes, per-component locks, subject locking, **Variar**, **Estabilizar**, AUTO evolution, 48-slot bank, MIDI Learn and B-as-material transfer.
+- **Auto Director modular:** director profiles and permissions integrated with composition, subject memory and per-scene generation.
+- **Generación por escena:** independent generation clocks, shape families and aesthetic styles for generative scenes.
+- **Laboratorio visual:** four night-session studies and Calado shared with the show; offline build includes assets.
+- Audio and composition documentation, comparison videos and the `docs/social-preview.jpg` cover.
+
+## 3.7.0 — 2026-12-21
+
+- Visual laboratory collection 01 and night-session integration of four works.
+
+## 3.6.0 — 2026-12-19
+
+- Audio Engine 2.0 with tempo, section and phrase detection, diagnostics and mic auto-calibration.
+
+## 3.5.0 — 2026-12-19
+
+- Project renamed to VJules.K.
+- Auto Director 2.0 with show profiles, memory and diagnostics.
+
+## 3.4.0 — 2026-12-18
+
+- Generative engine in four scenes, profiles and diagnostics.
+
+## 3.3.0 — 2026-12-17
+
+- Section detection adapting macros and AUTO to musical structure.
+
+## 3.2.0 — 2026-12-17
+
+- Saved looks per scene, macros and live MIDI controls.

@@ -1,8 +1,8 @@
 {
   "name": "vjules-k",
   "private": true,
-  "version": "3.3.0",
-  "description": "VJules.K: motor de visuales reactivo al audio para VJ en vivo.",
+  "version": "3.8.0",
+  "description": "VJules.K: real-time generative visual synthesizer for VJs, DJs and live music. Visual Engine 3.0, Audio Engine 2.0, Auto Director, MIDI and projection.",
   "license": "UNLICENSED",
   "type": "module",
   "engines": {
