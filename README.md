@@ -4,6 +4,8 @@
 
 VJules.K turns a laptop into a visual instrument. It listens to live audio, reads tempo, sections and spectral energy, and drives 20 GPU scenes plus a modular generative engine built with Three.js, WebGL and GLSL.
 
+**Live demo:** [julisabe.github.io/VJules.K](https://julisabe.github.io/VJules.K/)
+
 [![Version](https://img.shields.io/badge/version-3.8.0-39c5bb?style=flat-square)](CHANGELOG.md)
 [![Three.js](https://img.shields.io/badge/Three.js-r187-black?style=flat-square&logo=three.js)](https://threejs.org/)
 [![WebGL](https://img.shields.io/badge/WebGL-GLSL-5586a4?style=flat-square)](https://www.khronos.org/webgl/)
@@ -54,7 +56,7 @@ npm install
 npm run dev
 ```
 
-Open `http://localhost:5173`. Use the **Escenas** tab to choose a scene, **Ajustes** to select an audio input and performance profile, and **Salida ↗** to open the projector window.
+Open `http://localhost:5173`, or try the [live browser demo](https://julisabe.github.io/VJules.K/). Use the **Escenas** tab to choose a scene, **Ajustes** to select an audio input and performance profile, and **Salida ↗** to open the projector window.
 
 | Script | Purpose |
 |---|---|
