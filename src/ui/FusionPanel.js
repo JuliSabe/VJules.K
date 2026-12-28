@@ -1,4 +1,4 @@
-import { materials,routes,recipes,applyRecipe,fusionConfig,fusionMode,recallFusion,setFusionMode } from '../visual/Fusion.js';
+import { materials,routes,recipes,applyRecipe,fusionConfig,fusionMode,recallFusion,setFusionMode,stabilize } from '../visual/Fusion.js';
 
 const options=names=>names.map((name,i)=>`<option value="${i}">${name}</option>`).join('');
 const lock=(k,label)=>`<button type="button" data-pin="${k}" title="Fijar ${label} durante AUTO y variaciones">Fijar</button>`;
@@ -21,18 +21,18 @@ export function fusionHTML(lab=false){
     <div class="mix-pair row"><label>Sujeto<select id="fusion-subject"></select></label>${lock('subject','sujeto')}</div>
     <div class="mix-pair row"><label>Materia<select id="fusion-material">${options(materials)}</select></label>${lock('material','materia')}</div>
     <div class="hint" id="fusion-status"></div>
-    ${lab?'':`<div class="mix-pair"><select aria-label="Composiciones guardadas" id="fusion-bank"></select><button data-scope="studio" id="fusion-delete">Quitar</button></div>
-      <details data-scope="studio"><summary>Usar otra visual como material</summary>
+    ${lab?'':`<div class="mix-pair"><select aria-label="Composiciones guardadas" id="fusion-bank"></select><button id="fusion-delete">Quitar</button></div>`}
+    ${Object.entries(routes).map(([k,label])=>`<div class="fusion-row">
+      <label for="fusion-${k}">${label}</label><input id="fusion-${k}" data-route="${k}" data-learn="fusion.${k}" type="range" min="0" max="1" step=".01">
+      <output></output>${lock(k,label)}</div>`).join('')}
+    ${lab?'':`<details><summary>Usar otra visual como material</summary>
       <label class="control-row">Fuente B<select id="fusion-source"></select></label>
       <label class="control-row">Transferencia<input id="fusion-fade" type="range" min="0" max="1" step=".01"></label>
       <button id="fusion-link">B sobre A</button>
       <div class="hint">El fader A/B controla la transferencia. Las transiciones automáticas conservan su mezcla habitual.</div>
-    </details>`}
-    ${Object.entries(routes).map(([k,label])=>`<div class="fusion-row" ${lab||['amount','flow','light','zoom'].includes(k)?'':'data-scope="studio"'}>
-      <label for="fusion-${k}">${label}</label><input id="fusion-${k}" data-route="${k}" data-learn="fusion.${k}" type="range" min="0" max="1" step=".01">
-      <output></output>${lock(k,label)}</div>`).join('')}
-    ${lab?'':`<div class="mix-pair" data-scope="studio"><input id="fusion-name" type="text" maxlength="36" placeholder="Nombre de la composición"><button id="fusion-save">Guardar</button></div>
-      <div class="hint" data-scope="studio">Fijar conserva ese componente. Iniciá AUTO para dirigir los demás. Las sesiones de ensayo no guardan al cerrar.</div>`}
+    </details>
+    <div class="mix-pair"><input id="fusion-name" type="text" maxlength="36" placeholder="Nombre de la composición"><button id="fusion-save">Guardar</button></div>
+    <div class="hint">Fijá el sujeto, la materia o una ruta para conservarlos en AUTO. Las sesiones de ensayo no guardan al cerrar.</div>`}
   </details>`;
 }
 const el=k=>document.getElementById('fusion-'+k);
@@ -65,7 +65,6 @@ export class FusionPanel {
       const c=state().fusion;
       if(mix && !c.enabled)return;
       fn(c);
-      c.revision=(c.revision??0)+1;
       this.sync();save();
     };
     const activate=(i,c)=>{
@@ -123,6 +122,10 @@ export class FusionPanel {
       el('save').onclick=()=>{
         const s=state(),name=el('name').value.trim()||`${subjects[s.curScene].name} · ${s.fusions.length+1}`;
         const p={name,scene:s.curScene,config:fusionConfig(s.fusion),b:s.mixAnimating?-1:s.sceneB,fade:s.crossfade};
+        if(s.auto && s.fusionFrame?.directed){
+          stabilize(p.config,s.fusionFrame);
+          p.config.evolve=s.fusion.evolve;
+        }
         s.fusions=[p,...s.fusions.filter(a=>a.name!==name)].slice(0,48);
         edit(()=>{});el('bank').value='0';
       };

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { State, PALETTES } from '../src/core/State.js';
 import { AutoDirector } from '../src/core/AutoDirector.js';
 import { library, profile, rhythms } from '../src/director/Profiles.js';
-import { VisualMemory, rank } from '../src/director/Selection.js';
+import { VisualMemory, rank, transitionFor } from '../src/director/Selection.js';
 import { MusicReading, TrackReading } from '../src/director/Music.js';
 import { ShowControl } from '../src/generative/ShowControl.js';
 import { serializeProject, applyProject } from '../src/core/Project.js';
@@ -34,6 +34,24 @@ function fixture() {
   };
   return {s,a,d,choices,step,services,engine};
 }
+
+test('la transición dirigida usa la energía, la exposición y los modos compatibles',()=>{
+  const {d,s}=fixture();
+  d.intensity=.18;
+  s.transitionMode='screen';
+  assert.equal(transitionFor(d,5,14),'tide');
+  d.music.section='climax';
+  assert.equal(transitionFor(d,5,14),'shatter');
+  assert.equal(transitionFor(d,13,14),'tide');
+  assert.equal(transitionFor(d,13,15),'strata');
+  d.music.section='groove';
+  d.intensity=.41;
+  assert.equal(transitionFor(d,5,13),'strata');
+  d.memory.record({blend:'strata'},0);
+  assert.equal(transitionFor(d,5,13),'tide');
+  assert.equal(transitionFor(d,0,5),undefined);
+  assert.equal(s.transitionMode,'screen');
+});
 
 test('modos, blackout y prioridades de playlist, mezcla y cola manual',()=>{
   const {s,d,step,choices,services}=fixture();

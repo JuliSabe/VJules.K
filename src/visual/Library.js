@@ -88,12 +88,16 @@ export function backdrop(group,u,fragment) {
 export function frameCamera(camera,work,v) {
   const a=work.shots[v.previous], b=work.shots[v.shot], base=work.shots[0];
   const sample=i=>base[i]+v.travel*(a[i]+(b[i]-a[i])*v.pan-base[i]);
-  const yaw=sample(0),pitch=sample(1);
-  const r=sample(2)*Math.max(1,1.23/camera.aspect)*(1-.045*v.tide);
-  const track=a===b?0:sample(6)*Math.sin(v.pan*Math.PI)*v.travel;
-  const x=sample(4), y=sample(5)+v.tide*.3;
-  camera.position.set(x+Math.sin(yaw)*r*Math.cos(pitch)+track,y+r*Math.sin(pitch),r*Math.cos(yaw)*Math.cos(pitch));
+  const travel=v.travel, push=travel*(v.dolly??0);
+  const arc=a===b?0:Math.sin(v.pan*Math.PI)*travel;
+  const radius=sample(2)*Math.max(1,1.23/camera.aspect);
+  const yaw=sample(0)+arc*sample(6)/radius;
+  const pitch=sample(1)+.025*arc-.018*push;
+  const r=radius*(1-.104*push-.046*arc);
+  const x=sample(4), y=sample(5)+.012*radius*push;
+  camera.position.set(x+Math.sin(yaw)*r*Math.cos(pitch),y+r*Math.sin(pitch),r*Math.cos(yaw)*Math.cos(pitch));
   camera.lookAt(x,y,0);
-  camera.fov=sample(3)-v.phrase*.7*v.travel;
+  // Compensar parte del avance con la focal: cambia el fondo sin perder el sujeto.
+  camera.fov=sample(3)+2.1*push+1.3*arc;
   camera.updateProjectionMatrix();
 }

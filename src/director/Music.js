@@ -22,6 +22,7 @@ export class MusicReading {
     this.level+=((quiet?0:f.medium??this.energy)-this.level)*(1-Math.exp(-dt/6));
     this.confidence=quiet?0:confidence.tempo;
     this.bar=!!events.bar;
+    this.beat=status!=='demo' && !quiet && events.beat && confidence.beat>=.55;
     this.phrase=!!events.phrase;
     this.boundary=!quiet && !!events.boundary;
     this.drop=events.drop && !quiet;

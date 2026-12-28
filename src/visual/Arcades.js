@@ -1,5 +1,6 @@
 import * as T from 'three';
 import { shader,instanced } from './Library.js';
+import { finishMaterial } from './FusionShader.js';
 
 function arch() {
   const s=new T.Shape();
@@ -8,35 +9,49 @@ function arch() {
   s.lineTo(.55,0); s.lineTo(.55,1.42);
   s.absarc(0,1.42,.55,0,Math.PI,false);
   s.lineTo(-.55,0); s.closePath();
-  return new T.ExtrudeGeometry(s,{depth:.66,curveSegments:10,bevelEnabled:false}).translate(0,0,-.33);
+  return new T.ExtrudeGeometry(s,{depth:.62,curveSegments:10,bevelThickness:.02,
+    bevelSize:.014,bevelSegments:1}).translate(0,0,-.31);
 }
 
 export function arcades({group,u}) {
   const stone=shader(u,/* glsl */`
-    varying vec3 world,norm;
+    varying vec3 world,norm,local;
     varying float height;
     void main(){
       vec4 p=instanceMatrix*vec4(position,1.);
       height=position.y;
+      local=position;
+      p.xyz*=1.+.18*fxZoom;
+      p.y+=3.9*.18*fxZoom;
       world=p.xyz;
       norm=normalize(mat3(instanceMatrix)*normal);
       if(p.y< -3.9) p.x+=sin(p.y*56.+clockTime*2.)*.15;
       gl_Position=projectionMatrix*viewMatrix*p;
-    }`,/* glsl */`
-    varying vec3 world,norm;
+    }`,finishMaterial+/* glsl */`
+    varying vec3 world,norm,local;
     varying float height;
     void main(){
       vec3 n=normalize(norm);
-      vec3 sun=normalize(vec3(.84+.22*sin(clockTime*.12),.42,-.25+.34*drive));
+      vec3 sun=normalize(vec3(.84+.12*sin(clockTime*.06),.31+.23*lightness,-.4+.18*drive));
       float key=max(dot(n,sun),0.);
       float bounce=max(dot(n,vec3(-.25,-.6,.5)),0.);
-      float limestone=grain(vec2(world.x+.53*world.z,world.y)*vec2(4.,36.));
+      vec2 face=vec2(world.x+.53*world.z,world.y);
+      float limestone=grain(face*vec2(4.,36.));
       float occ=.65+.35*smoothstep(.0,.35,abs(height));
-      if(detail>.35) occ*=.8+.2*grain(world.xy*2.7+world.z);
+      if(detail>.35) {
+        float fissure=face.y*3.8+.07*grain(face*4.);
+        float width=max(.012,fwidth(fissure));
+        float joint=1.-smoothstep(.015,.015+width,abs(fract(fissure)-.5));
+        occ*=(.78+.25*grain(face*2.7))*(1.-.27*joint*(1.-smoothstep(.03,.25,width)));
+      }
       vec3 col=mix(ink,body,.22+.36*bounce)+key*mix(fire,paper,.52)+paper*.065*bounce;
       col*=occ*(.85+.23*limestone);
       col+=fire*.28*pow(max(0.,dot(reflect(-sun,n),normalize(cameraPosition-world))),12.);
-      col=mix(col,fire*.58+paper*.15,.52*smoothstep(1.,16.,-world.z));
+      // El acabado queda anclado a cada pieza, incluso en la copia sumergida.
+      vec2 st=vec2(.5+.42*local.x+.18*local.z,.23+.305*local.y);
+      col=coat(col,st,.34*height+.12*local.z,n,.76);
+      float haze=smoothstep(15.,32.,length(cameraPosition-world));
+      col=mix(col,fire*.48+paper*.21,.69*haze+.24*fxMist*(.25+.75*haze));
       if(world.y< -3.9) {
         float ripple=grain(vec2(world.x*2.,world.y*81.+clockTime));
         if(ripple<.22) discard;
@@ -51,7 +66,8 @@ export function arcades({group,u}) {
     void main(){p=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,`
     varying vec2 p;
     void main(){
-      float r=grain(p*vec2(.84,36.)+clockTime*.42);
+      vec2 ripple=p+1.8*currentAt(.5+.027*p);
+      float r=grain(ripple*vec2(.84,36.)+clockTime*.42);
       vec3 c=mix(ink,fire*.58+paper*.18,smoothstep(-21.,18.,p.y)*(.7+.46*r));
       c+=paper*.52*smoothstep(.78,1.,r)*exp(-abs(p.x-4.)*.4);
       gl_FragColor=vec4(c,1.);

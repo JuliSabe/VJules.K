@@ -50,30 +50,6 @@ import {
 
 const METER_KEYS = ['sub', 'bass', 'lowMid', 'mid', 'highMid', 'air', 'tension'];
 
-const SCENE_ART = [
-  'radial-gradient(circle at 50% 42%, #b9fbff 0 6%, #3ec8ff 7% 16%, #1d4fb8 17% 28%, #0b1338 29% 100%), conic-gradient(from 20deg at 50% 50%, #00d5ff33, transparent 30%, #6b5cff33 60%, transparent 80%)',
-  'linear-gradient(145deg, #120021 0%, #2c0b4a 42%, #0a0614 100%), repeating-linear-gradient(90deg, transparent 0 18px, #ff2a8a55 18px 20px)',
-  'linear-gradient(180deg, #07152d 0%, #0d2d56 55%, #1a7cb8 100%), repeating-linear-gradient(90deg, transparent 0 14px, #67e8f955 14px 16px)',
-  'conic-gradient(from 45deg at 50% 50%, #0a1020, #c98b3f, #1a2338, #f0c27a, #0a1020), radial-gradient(circle, #ffffff44, transparent 60%)',
-  'linear-gradient(150deg, #17120e 0%, #3a2c20 48%, #0c0a08 100%), repeating-linear-gradient(0deg, transparent 0 6px, #e6b06e33 6px 7px)',
-  'linear-gradient(180deg, #061428 0%, #1a5ea8 46%, #f6c1a0 60%, #ff7c8a 68%, #0b1f3a 100%)',
-  'radial-gradient(circle at 70% 30%, #d9e8ff 0 2%, transparent 3%), radial-gradient(circle at 26% 62%, #9b7bff 0 3%, transparent 4%), linear-gradient(135deg, #050318 0%, #231a52 55%, #05040d 100%)',
-  'radial-gradient(circle at 50% 30%, #c7d2ff 0 18%, #4c5cff 32%, #0b0d2e 68%), linear-gradient(90deg, #0a0f2a, #20286b)',
-  'linear-gradient(180deg, #2b1608 0%, #b86b24 48%, #f1b65d 60%, #3d220f 62%, #140b06 100%)',
-  'linear-gradient(150deg, #0b3321 0%, #1e7d48 45%, #f4c64d 55%, #7d2030 100%)',
-  'linear-gradient(135deg, #0b1230 0%, #22306b 45%, #f29b4b 75%, #3b1b2e 100%), repeating-linear-gradient(90deg, transparent 0 26px, #ffd47a33 26px 34px)',
-  'linear-gradient(180deg, #2a0f4f 0%, #b7486c 45%, #f39a4d 62%, #191238 100%)',
-  'radial-gradient(circle at 50% 42%, #f1d8a1 0 16%, #a46a2c 24%, #28150a 52%, #080604 100%)',
-  'linear-gradient(150deg, #3a2a18 0%, #c79a54 42%, #e9d9b6 55%, #1f2c46 100%)',
-  'linear-gradient(140deg, #0b4a52 0%, #2cc0b4 38%, #f6e4da 58%, #2a1b32 100%)',
-  'linear-gradient(170deg, #0a0a1e 0%, #2b2f7a 48%, #6d47c9 70%, #0b0714 100%)',
-  'linear-gradient(140deg, #18181c 0%, #6e6458 45%, #e6d7c1 60%, #1a1c24 100%)',
-  'radial-gradient(circle at 62% 38%, #fff2d8 0 7%, #436e9a 22%, #131b2c 62%, #070a10 100%)',
-  'linear-gradient(150deg, #25170a 0%, #c07a2d 38%, #5eead4 62%, #0a1320 100%)',
-  'linear-gradient(135deg, #140d24 0%, #5f284f 40%, #f08a5a 62%, #f2dfc4 100%)'
-];
-
-
 const SHAPE_LABELS = {
   sine: 'Seno',
   tri: 'Triángulo',
@@ -147,9 +123,6 @@ export class Hud {
     this.loadFavorites();
     this.favFilter='all';
     this.bindEvents();
-    let savedMode = 'live';
-    try { savedMode = localStorage.getItem('vjulesk_ui_mode') || 'live'; } catch {}
-    this.setAppMode(savedMode, false);
     this.showTab('tab-scenes');
     this.syncFavorites();
     this.makeDraggable(this.vjText, () => {
@@ -171,25 +144,10 @@ export class Hud {
     });
   }
 
-  setAppMode(mode, persist = true) {
-    const next = mode === 'studio' ? 'studio' : 'live';
-    this.appMode = next;
-    this.hud.dataset.mode = next;
-    this.hud.querySelectorAll('[data-app-mode]').forEach(btn => {
-      const active = btn.dataset.appMode === next;
-      btn.classList.toggle('active', active);
-      btn.setAttribute('aria-pressed', String(active));
-    });
-    const activeBtn = this.hud.querySelector('.tabs .tab-btn.active');
-    if (activeBtn && activeBtn.dataset.scope === 'studio' && next === 'live') this.showTab('tab-scenes');
-    if (persist) try { localStorage.setItem('vjulesk_ui_mode', next); } catch {}
-  }
-
   showTab(tab) {
     const panel = document.getElementById(tab);
     if (!panel) return;
-    const hiddenByMode = panel.dataset.scope === 'studio' && this.appMode !== 'studio';
-    if (hiddenByMode) return;
+    const reselect = panel.classList.contains('active');
     this.hud.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
     this.hud.querySelectorAll('.tabs .tab-btn').forEach(el => {
       const active = el.dataset.tab === tab;
@@ -197,7 +155,7 @@ export class Hud {
       el.setAttribute('aria-pressed', String(active));
     });
     panel.classList.add('active');
-    panel.scrollTop = 0;
+    if (reselect) panel.scrollTop = 0;
   }
 
   loadFavorites() {
@@ -406,7 +364,7 @@ export class Hud {
       const name = s.name.replace(/ GPU$/, '');
       return `<div class="scene-card" data-scene-card="${i}">
         <button class="scene-pick" data-scene="${i}" data-learn="scene:${i}" aria-label="Escena ${i + 1}: ${name}">
-          <span class="scene-thumb" style="--art:${SCENE_ART[i % SCENE_ART.length]}">
+          <span class="scene-thumb" style="background-position:${(i%4)*100/3}% ${Math.floor(i/4)*25}%">
             <span class="scene-num">${String(i + 1).padStart(2, '0')}</span>
             ${key ? `<kbd>${key}</kbd>` : ''}
           </span>
@@ -419,10 +377,7 @@ export class Hud {
     this.hud.innerHTML = `
       <header class="console-head">
         <h2><svg viewBox="0 0 32 24" aria-hidden="true"><path d="M1 12h6l4-9 5 18 5-15 3 6h7"/></svg>VJules<span>.K</span></h2>
-        <div class="mode-switch" role="group" aria-label="Modo de trabajo">
-          <button type="button" data-app-mode="live" class="active" aria-pressed="true" title="Controles de show en vivo">LIVE</button>
-          <button type="button" data-app-mode="studio" aria-pressed="false" title="Composición, dirección y ajustes avanzados">STUDIO</button>
-        </div>
+        <button id="current-scene" aria-controls="tab-scenes" title="Ubicar la escena actual"></button>
         <div class="head-actions">
           <button id="btn-out" title="Abrir salida para proyector">Salida ↗</button>
           <button id="btn-hide-panel" aria-label="Ocultar panel" title="Ocultar panel (H)">−</button>
@@ -445,18 +400,18 @@ export class Hud {
       </div>
       <button id="btn-prev" style="display:none">Vista previa: OFF</button>
       <nav class="tabs" aria-label="Panel de control">
-        <button class="tab-btn active" data-tab="tab-scenes" data-scope="both">Escenas</button>
-        <button class="tab-btn" data-tab="tab-compose" data-scope="both">Componer</button>
-        <button class="tab-btn" data-tab="tab-direction" data-scope="both">Director</button>
-        <button class="tab-btn" data-tab="tab-looks" data-scope="both">Looks</button>
-        <button class="tab-btn" data-tab="tab-basic" data-scope="both">Estilo</button>
-        <button class="tab-btn" data-tab="tab-fx" data-scope="studio">FX</button>
-        <button class="tab-btn" data-tab="tab-text" data-scope="both">Texto</button>
-        <button class="tab-btn" data-tab="tab-show" data-scope="both">Show</button>
-        <button class="tab-btn" data-tab="tab-adv" data-scope="both">Ajustes</button>
+        <button class="tab-btn active" data-tab="tab-scenes">Escenas</button>
+        <button class="tab-btn" data-tab="tab-compose">Componer</button>
+        <button class="tab-btn" data-tab="tab-direction">Director</button>
+        <button class="tab-btn" data-tab="tab-looks">Looks</button>
+        <button class="tab-btn" data-tab="tab-basic">Estilo</button>
+        <button class="tab-btn" data-tab="tab-fx">FX</button>
+        <button class="tab-btn" data-tab="tab-text">Texto</button>
+        <button class="tab-btn" data-tab="tab-show">Show</button>
+        <button class="tab-btn" data-tab="tab-adv">Ajustes</button>
       </nav>
 
-      <div id="tab-compose" class="tab-content" data-scope="both">
+      <div id="tab-compose" class="tab-content">
         ${fusionModesHTML}
         <div class="fusion-guide">
           <strong>Composición desactivada</strong>
@@ -464,17 +419,16 @@ export class Hud {
           <p>Al apagar, se conservan tus ajustes y bloqueos.</p>
         </div>
         ${fusionHTML()}
-        <div class="hint fusion-help" data-scope="live">Fijá el sujeto para mantenerlo en AUTO. En STUDIO podés editar las ocho rutas, usar B como material y guardar la composición.</div>
       </div>
 
-      <div id="tab-scenes" class="tab-content active" data-scope="both">
-        <div class="section-label scene-heading">Escenas <span id="scene-count"></span></div>
+      <div id="tab-scenes" class="tab-content active">
         <div class="scene-tools">
           <div class="filter-pills" role="group" aria-label="Filtrar escenas">
             <button type="button" data-fav-filter="all" class="active">Todas</button>
             <button type="button" data-fav-filter="fav">★ Favoritas</button>
           </div>
-          <span class="hint-inline">Shift + clic: sin espera</span>
+          <span id="scene-count"></span>
+          <button id="jump-mixer" aria-controls="scene-mixer">Mezclador A/B ↓</button>
         </div>
         <div class="scene-grid" id="scene-btns">${sceneCards}</div>
         <div id="fav-empty" class="hint empty-state" hidden>Todavía no marcaste favoritas. Tocá la estrella de una escena para tenerla a mano.</div>
@@ -493,7 +447,7 @@ export class Hud {
           <button id="btn-bpm-auto">BPM automático</button>
         </div>
 
-        <details class="adv-group"><summary>Mezclador manual A/B</summary>
+        <details class="adv-group" id="scene-mixer"><summary>Mezclador manual A/B</summary>
         <div class="control-row" data-learn="crossfade">
           <span>Crossfader A/B: <b data-label="crossfade">${this.fmt(State.crossfade)}</b></span>
           <input type="range" aria-label="Crossfader A/B" data-kind="mix" data-key="crossfade" data-learn="crossfade" min="0" max="1" step="0.01" value="${State.crossfade}">
@@ -518,7 +472,7 @@ export class Hud {
           <div class="btn-grid" id="patio-levels">
             ${PATIO_LEVELS.map((label, i) => `<button data-patio="${i + 1}">${i + 1} · ${label}</button>`).join('')}
           </div>
-          <details class="adv-group" data-scope="studio"><summary>MaradonaRelief · Luz y material</summary>
+          <details class="adv-group"><summary>MaradonaRelief · Luz y material</summary>
             <label class="control-row">Paleta
               <select data-relief="palette">
                 <option value="auto">Automática · según paleta o AUTO</option>
@@ -531,7 +485,7 @@ export class Hud {
             <button id="relief-restore">Restaurar retrato incluido</button>
             <div class="hint">Dejá el retrato o la profundidad en blanco para usar el busto procedural. El GLB tiene prioridad.</div>
           </details>
-          <details class="adv-group" data-scope="studio"><summary>Bandera · Casa Nocturna</summary>
+          <details class="adv-group"><summary>Bandera · Casa Nocturna</summary>
             <label class="control-row"><span><input type="checkbox" id="flag-visible"> Colgar en el tapial</span></label>
             <label class="control-row">Texto de la bandera<input type="text" id="flag-text" maxlength="48" placeholder="Hasta 48 caracteres"></label>
             <label class="control-row">Color de la tela<input type="color" id="flag-color"></label>
@@ -539,7 +493,7 @@ export class Hud {
         </details>
       </div>
 
-      <div id="tab-direction" class="tab-content" data-scope="both">
+      <div id="tab-direction" class="tab-content">
         ${directorHTML(this.engine.scenes, this.sliderHTML(ALL_BY_KEY.get('autoEvery'), 'param'))}
         <details class="adv-group" id="rehearsal">
           <summary>Ensayo nocturno · música local</summary>
@@ -551,7 +505,7 @@ export class Hud {
           <button id="dry" aria-pressed="false">Respuesta de la obra: activa</button>
           <div class="hint">Para aislar la respuesta usá Manual. AUTO, el rack y las rutas siguen escuchando. Ajustá el tratamiento en Visual Engine.</div>
         </details>
-        <details class="adv-group" data-scope="studio"><summary>Generación por escena</summary>
+        <details class="adv-group"><summary>Generación por escena</summary>
           <label class="control-row">Editar sin lanzar
             <select id="generator-id">${generators.map(s => `<option value="${s.id}">${s.label}</option>`).join('')}</select>
           </label>
@@ -567,7 +521,7 @@ export class Hud {
 
       ${looksHTML(transitionOptions)}
 
-      <div id="tab-basic" class="tab-content" data-scope="both">
+      <div id="tab-basic" class="tab-content">
         <div class="section-label">Presets rápidos</div>
         <div class="btn-grid preset-grid" id="preset-btns">
           ${Object.entries(PRESETS).map(([id, preset]) => `
@@ -582,7 +536,7 @@ export class Hud {
         <details class="adv-group"><summary>Cámara</summary>${motionRows}</details>
       </div>
 
-      <div id="tab-fx" class="tab-content" data-scope="studio">
+      <div id="tab-fx" class="tab-content">
         <div class="section-label">Rack de FX</div>
         <div class="fx-list">${this.fxRackHTML()}</div>
         <div class="hint">Cada efecto se prende moviendo su intensidad. Podés hacer MIDI Learn sobre los sliders.</div>
@@ -599,7 +553,7 @@ export class Hud {
         </details>
       </div>
 
-      <div id="tab-show" class="tab-content" data-scope="both">
+      <div id="tab-show" class="tab-content">
         <div class="section-label">Proyecto</div>
         <label class="control-row">Nombre<input type="text" id="project-name" maxlength="60"></label>
         <div class="btn-grid">
@@ -627,7 +581,7 @@ export class Hud {
         <div class="hint">La playlist controla las escenas mientras se reproduce. Cada entrada dura los compases indicados en 4/4.</div>
       </div>
 
-      <div id="tab-adv" class="tab-content" data-scope="both">
+      <div id="tab-adv" class="tab-content">
         <div class="section-label">Entrada de audio</div>
         <select id="dev-select" aria-label="Dispositivo de audio"><option value="">Dispositivo por defecto</option></select>
         <div class="btn-grid">
@@ -671,7 +625,7 @@ export class Hud {
         </div>
       </div>
 
-      <div id="tab-text" class="tab-content" data-scope="both">
+      <div id="tab-text" class="tab-content">
         <label class="control-row">Texto<input type="text" id="text-input"></label>
         <div class="btn-grid">
           <button id="btn-hide-txt">Ocultar texto</button>
@@ -756,8 +710,19 @@ export class Hud {
       btn.setAttribute('aria-controls', btn.dataset.tab);
       btn.addEventListener('click', () => this.showTab(btn.dataset.tab));
     });
-    this.hud.querySelectorAll('[data-app-mode]').forEach(btn => {
-      btn.addEventListener('click', () => this.setAppMode(btn.dataset.appMode));
+    document.getElementById('current-scene').addEventListener('click', () => {
+      this.showTab('tab-scenes');
+      const card = this.hud.querySelector(`[data-scene-card="${State.curScene}"]`);
+      if (card.hidden) {
+        this.favFilter = 'all';
+        this.syncFavorites();
+      }
+      card.scrollIntoView({block:'center'});
+    });
+    document.getElementById('jump-mixer').addEventListener('click', () => {
+      const mixer = document.getElementById('scene-mixer');
+      mixer.open = true;
+      mixer.scrollIntoView({block:'start'});
     });
     this.hud.querySelectorAll('[data-fav]').forEach(btn => {
       btn.addEventListener('click', e => {
@@ -1613,6 +1578,10 @@ export class Hud {
       b.classList.toggle('active', active);
       b.setAttribute('aria-pressed', String(active));
     });
+    const current = this.engine.scenes[State.curScene].name.replace(/ GPU$/, '');
+    const locator = document.getElementById('current-scene');
+    locator.textContent = `${String(State.curScene+1).padStart(2,'0')} · ${current}`;
+    locator.title = `Ubicar ${current} · Shift + clic en una escena para lanzarla sin espera`;
     this.hud.querySelectorAll('[data-scene]').forEach((b, i) => {
       b.classList.toggle('active', i === State.curScene);
       b.setAttribute('aria-pressed', String(i === State.curScene));

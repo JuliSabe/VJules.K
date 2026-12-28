@@ -450,7 +450,6 @@ export class MidiController {
     if(artDefs.get(target)?.fusion){
       const {key}=artDefs.get(target);
       State.fusion[key]=unit(value);
-      State.fusion.revision=(State.fusion.revision??0)+1;
       this.onParamChange?.(target,State.fusion[key]);
       return;
     }

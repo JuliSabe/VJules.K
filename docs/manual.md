@@ -2,11 +2,13 @@
 
 Motor de visuales reactivo al audio para VJ en vivo, hecho con Three.js, shaders GLSL y Vite.
 
-> **LIVE** incluye Escenas, Componer, Director, Looks, Estilo, Texto, Show y Ajustes. **STUDIO** agrega FX, edición avanzada de composiciones y controles de escena. El navegador recuerda el modo elegido.
+> Todas las herramientas están en la misma consola de actuación. Tocá el nombre de la escena en la cabecera para ubicarla en la grilla. **Mezclador A/B ↓** te lleva directo al fader.
+
+![Consola de actuación y Synth Ocean](console.jpg)
 
 ## Composición · Visual Engine 3.0
 
-**Componer** y **Director** comparten el mismo selector en LIVE y STUDIO. El modo de composición es independiente del modo del Director.
+**Componer** y **Director** comparten el mismo selector. El modo de composición es independiente del modo del Director.
 
 | Visual Engine 3.0 | Qué pasa en pantalla |
 |---|---|
@@ -20,7 +22,7 @@ El punto en **Componer** indica Manual (ámbar) o AUTO (turquesa). Al apagarlo, 
 
 [Probar Tinta magnética](http://localhost:5173/?fusion=1) · [Originales e híbridos con música](fusion.webm) · [Una composición, tres temas](tinta.webm) · [Guía y mediciones](fusion.md)
 
-En **LIVE → Componer**, elegí una combinación o abrí una composición guardada. Ajustá Presencia, Corriente, Luz rasante y Acercamiento. Podés fijar el sujeto, la materia o cada ruta, variar la obra y estabilizar su evolución. **STUDIO** conserva la misma composición al cambiar de modo y permite editar las ocho rutas, usar B como material de A y guardar o quitar entradas del banco. El panel empieza apagado en proyectos anteriores.
+En **Componer**, elegí una combinación o abrí una composición guardada. Ajustá Presencia, Corriente, Trama, Estratos, Erosión, Bruma, Luz rasante y Acercamiento. Podés fijar el sujeto, la materia o cada ruta, usar B como material de A y editar el banco. En AUTO, **Guardar** toma las intensidades actuales y la materia dominante sin interrumpir la evolución. El panel empieza apagado en proyectos anteriores.
 
 ## Ensayo nocturno · Visual Engine 2.0
 
@@ -42,7 +44,7 @@ Exilio, La esclusa, Médula, Contrafase y Calado se evalúan en una página inde
 
 ![Capturas de Atlas de sal, Rosa de seda y Delta de tinta](visual.webp)
 
-En **Escenas** seleccioná **Atlas de sal** (`J`), **Rosa de seda** (`Y`) o **Delta de tinta** (`U`). Cuando la escena lo admite, abrí **Visual Engine 2.0** debajo de la grilla para elegir el acento, la armonía, la semilla, la cámara y el ritmo de transformación. En **Ajustes → Límites visuales** podés acotar flash y estrobo y suavizar los cambios de luminancia del render.
+En **Escenas** seleccioná **Atlas de sal** (`J`), **Rosa de seda** (`Y`) o **Delta de tinta** (`U`). Cuando la escena lo admite, abrí **Editar obra** debajo de la grilla para elegir el acento, la armonía, la semilla, la cámara y el ritmo de transformación. En **Ajustes → Límites visuales** podés acotar flash y estrobo y suavizar los cambios de luminancia del render.
 
 Si tenías un perfil guardado, marcá las nuevas obras en **Permisos, tiempos y seguridad** para habilitarlas en AUTO. Las listas de permisos existentes se respetan. [Guía de uso, biblioteca de componentes, mediciones y límites](visual.md).
 
@@ -70,7 +72,7 @@ En **Permisos, tiempos y seguridad** podés limitar escenas por universo, temas,
 
 ## Generación por escena y rendimiento
 
-Abrí **Director → Generación por escena** (en modo **STUDIO**). Con **Editar sin lanzar** podés preparar otra escena sin cambiar la mezcla. Cada generador tiene su propia semilla, duración por forma (15–120 segundos) y estética: electrónica, cumbia, tropical, urbano, retro o eventos sociales. **Original** recupera la estructura clásica y se usa al importar proyectos que no tenían esa configuración.
+Abrí **Director → Generación por escena**. Con **Editar sin lanzar** podés preparar otra escena sin cambiar la mezcla. Cada generador tiene su propia semilla, duración por forma (15–120 segundos) y estética: electrónica, cumbia, tropical, urbano, retro o eventos sociales. **Original** recupera la estructura clásica y se usa al importar proyectos que no tenían esa configuración.
 
 | Escena | Formas |
 |---|---|
@@ -163,21 +165,21 @@ Abrí `http://localhost:5173`.
 
 ## Ajustes y presets
 
-El panel abre en **Escenas**. La cabecera tiene el selector **LIVE / STUDIO**, **Salida ↗** y **−**; debajo están el estado de audio (tocalo para elegir una entrada), el espectro, BPM, FPS y la tira musical. Abajo siempre quedan **Flash**, **Blackout** y **Reset**. Usá **−** para minimizar el panel o `H` para ocultarlo por completo.
+El panel abre en **Escenas**. La cabecera muestra la escena actual, **Salida ↗** y **−**; debajo están el estado de audio (tocalo para elegir una entrada), el espectro, BPM, FPS y la tira musical. Abajo siempre quedan **Flash**, **Blackout** y **Reset**. Tocá de nuevo la pestaña activa para volver al inicio. Usá **−** para minimizar el panel o `H` para ocultarlo por completo.
 
-| Pestaña | Modo | Qué controla |
-|---|---|---|
-| **Componer** | Ambos | Visual Engine 3.0, sujeto, materiales, rutas, bloqueos y banco de composiciones. |
-| **Escenas** | Ambos | Las 20 escenas con miniaturas, favoritas, tempo, transiciones, mezclador A/B y controles de Vaso Campeón, Patio Cumbiero, MaradonaRelief y Bandera. |
-| **Director** | Ambos | Auto Director, perfiles de show, ensayo nocturno y (en STUDIO) generación por escena. |
-| **Looks** | Ambos | Acciones en vivo, tres variantes de la escena, looks guardados y macros. |
-| **Estilo** | Ambos | Presets, paleta, movimiento, color, respuesta al audio y cámara. |
-| **FX** | STUDIO | Rack de efectos, bloom, aberración, inversión de colores y moduladores. |
-| **Texto** | Ambos | Contenido, visibilidad, rebote, estilo, posición, movimiento y logo. |
-| **Show** | Ambos | Proyectos JSON, autosave, snapshots y playlist. |
-| **Ajustes** | Ambos | Entrada de audio, límites visuales, perfiles gráficos, diagnóstico de render, MIDI y atajos. |
+| Pestaña | Qué controla |
+|---|---|
+| **Escenas** | Las 20 escenas, favoritas, tempo, transiciones, mezclador A/B y controles de cada obra. |
+| **Componer** | Visual Engine 3.0, sujeto, materiales, rutas, bloqueos y banco de composiciones. |
+| **Director** | Auto Director, perfiles de show, ensayo nocturno y generación por escena. |
+| **Looks** | Acciones en vivo, tres variantes de la escena, looks guardados y macros. |
+| **Estilo** | Presets, paleta, movimiento, color, respuesta al audio y cámara. |
+| **FX** | Rack de efectos, bloom, aberración, inversión de colores y moduladores. |
+| **Texto** | Contenido, visibilidad, rebote, estilo, posición, movimiento y logo. |
+| **Show** | Proyectos JSON, autosave, snapshots y playlist. |
+| **Ajustes** | Entrada de audio, límites visuales, perfiles gráficos, diagnóstico de render, MIDI y atajos. |
 
-En **Escenas** las tarjetas muestran una miniatura de cada escena, su número y tecla. La estrella marca favoritas y el filtro **★ Favoritas** deja sólo esas escenas; las favoritas se guardan en el navegador. **Controles de escena** agrupa Vaso Campeón, Patio Cumbiero, MaradonaRelief y Bandera. MaradonaRelief y Bandera se editan en **STUDIO**.
+En **Escenas** las tarjetas muestran una captura de referencia de cada escena, su número y tecla. La estrella marca favoritas y el filtro **★ Favoritas** deja sólo esas escenas; las favoritas se guardan en el navegador. Si tocás el nombre de una escena que el filtro oculta, la grilla vuelve a **Todas**. **Controles de escena** agrupa Vaso Campeón, Patio Cumbiero, MaradonaRelief y Bandera.
 
 ### Presets rápidos
 
@@ -256,11 +258,11 @@ Con **Micrófono**, dejá el ruido habitual de la sala y pausá la música duran
 
 Si no hay audio activo, el motor genera un patrón de demostración para que las escenas sigan en movimiento.
 
-En **STUDIO → Escenas → Controles de escena → Bandera · Casa Nocturna**, activá **Colgar en el tapial** para mostrar la tela sobre la pared de ladrillo. Podés elegir el color y escribir hasta 48 caracteres. El mensaje es independiente del texto general, se guarda con el proyecto y se sincroniza con el proyector.
+En **Escenas → Controles de escena → Bandera · Casa Nocturna**, activá **Colgar en el tapial** para mostrar la tela sobre la pared de ladrillo. Podés elegir el color y escribir hasta 48 caracteres. El mensaje es independiente del texto general, se guarda con el proyecto y se sincroniza con el proyector.
 
 ## 13 · MaradonaRelief
 
-Presioná `E` y abrí **STUDIO → Escenas → Controles de escena → MaradonaRelief · Luz y material**. Tiene tres variantes: `noche-celeste` (grafito y luz hielo), `oro-azteca` (arcilla oscura y ámbar) y `blanco-marfil` (piedra clara y contraluz marfil). Viven en la paleta global y en el selector **Estilo → Paleta**, así el modo **AUTO** puede elegirlas o alternarlas cuando pasa a MaradonaRelief; las paletas generales se traducen a la variante más afín (frías a celeste, cálidas a oro, neutras a marfil) para no romper el material. En el panel del relieve, **Automática · según paleta o AUTO** (por defecto) deja que manden la escena y el modo automático; elegir una variante allí fija ese acabado. Ajustá también profundidad, giro de luz (0 detiene la órbita), luz de borde y vetas doradas. Los graves expanden el relieve hasta un 3,2 %, los medios modulan la luz y el paralaje y los picos de energía encienden el kintsugi. Con música también aceleran el giro de luz y de las órbitas, el paralaje de cámara, el barrido topográfico, la deriva de la bruma y el avance, giro y turbulencia del polvo; en calma vuelven a su deriva lenta. Los ajustes se guardan con el proyecto y las fases animadas se envían al proyector.
+Presioná `E` y abrí **Escenas → Controles de escena → MaradonaRelief · Luz y material**. Tiene tres variantes: `noche-celeste` (grafito y luz hielo), `oro-azteca` (arcilla oscura y ámbar) y `blanco-marfil` (piedra clara y contraluz marfil). Viven en la paleta global y en el selector **Estilo → Paleta**, así el modo **AUTO** puede elegirlas o alternarlas cuando pasa a MaradonaRelief; las paletas generales se traducen a la variante más afín (frías a celeste, cálidas a oro, neutras a marfil) para no romper el material. En el panel del relieve, **Automática · según paleta o AUTO** (por defecto) deja que manden la escena y el modo automático; elegir una variante allí fija ese acabado. Ajustá también profundidad, giro de luz (0 detiene la órbita), luz de borde y vetas doradas. Los graves expanden el relieve hasta un 3,2 %, los medios modulan la luz y el paralaje y los picos de energía encienden el kintsugi. Con música también aceleran el giro de luz y de las órbitas, el paralaje de cámara, el barrido topográfico, la deriva de la bruma y el avance, giro y turbulencia del polvo; en calma vuelven a su deriva lenta. Los ajustes se guardan con el proyecto y las fases animadas se envían al proyector.
 
 El HTML offline incluye `maradona recortado.jpg` (720×1280) y `VidGuy_maradona recortado_depth.jpg` (432×768). Para cambiarlos, usá dos URL de imágenes alineadas con la misma proporción. El retrato define el encuadre y la silueta: al cargarlo se recorta el negro conectado al borde (tolerancia 14 en `SilhouetteMask.js`). El mapa de profundidad usa blanco para lo más cercano y admite fondo gris. **Microrelieve** regula el detalle del retrato y **Altura del eclipse** ubica el centro de los anillos desde la base (0,80 por defecto).
 
@@ -354,7 +356,7 @@ Cada efecto tiene un botón de encendido y un slider de intensidad 0–1; prende
 
 Los presets básicos también fijan una combinación de FX. El estado `fx` se guarda en ajustes, proyectos y se envía a la salida.
 
-### Moduladores (**STUDIO → FX → Moduladores**)
+### Moduladores (**FX → Moduladores**)
 
 Rutas que suman un offset (`Cantidad` de −3 a 3) al valor base de parámetros o FX:
 

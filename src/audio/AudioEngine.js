@@ -2,11 +2,14 @@ import { SpectrumAnalyzer } from './SpectrumAnalyzer.js';
 import { TempoTracker } from './TempoTracker.js';
 import { unit } from '../config/performance.js';
 import { rhythmicBalance } from './Features.js';
+import { Arrangement } from './Arrangement.js';
 
 // Vista reutilizada: los eventos duran un tick; "next" es tiempo de performance
 // en segundos. La fase del transporte sigue disponible aun sin detección.
 export class AudioEngine extends SpectrumAnalyzer {
   tempo=new TempoTracker();
+  arrangement=new Arrangement();
+  lastStructure=-Infinity;
   music={features:this.features, rhythm:this.tempo.rhythm, bands:this.bands,
     confidence:{}, events:{}, stats:{ms:0,maxMs:0,hz:0,gaps:0,beats:0,attacks:0,active:0,locked:0,phrases:0,boundaries:0}};
   ticks=0;
@@ -30,6 +33,8 @@ export class AudioEngine extends SpectrumAnalyzer {
       stats.beats=stats.attacks=stats.active=stats.locked=0;
       stats.phrases=stats.boundaries=0;
       stats.lastPhrase=null;
+      this.arrangement.reset();
+      this.lastStructure=-Infinity;
       this.lastBeat=null;
     }
     const r=t.rhythm;
@@ -57,9 +62,13 @@ export class AudioEngine extends SpectrumAnalyzer {
     events.offbeat=valid && (clock?f.onset>.45 && Math.abs(t.phase-.5)<.14:r.offbeat);
     events.bar=demo?events.clock && t.beat%4===0:confidence.meter>.52 && r.bar;
     events.phrase=demo?events.clock && t.beat%16===0:confidence.phrase>.55 && r.phrase;
-    confidence.boundary=!demo && valid && (clock || t.locked)
+    const aligned=!demo && valid && (clock || t.locked)
       ? Math.min(t.phrases.boundary,confidence.phase):0;
-    events.boundary=!events.phrase && confidence.boundary>.6;
+    const spectral=demo?0:this.arrangement.sample(dt,f);
+    confidence.boundary=Math.max(aligned,spectral);
+    // Un cambio puede aparecer primero en la rejilla y después en el espectro.
+    events.boundary=!events.phrase && confidence.boundary>.6 && now-this.lastStructure>=4;
+    if(events.boundary || events.phrase) this.lastStructure=now;
     if(events.boundary) stats.boundaries++;
     if(events.phrase && !demo){
       stats.phrases++;

@@ -91,7 +91,13 @@ const scenes = [
 
 await loadModel().catch(error=>console.warn('Exilio sin malla',error));
 const engine = new Engine(document.getElementById('canvas-container'), scenes);
-engine.setScene(gallery??5, { immediate: true });
+// La ventana de salida recibe su primera escena del control. Evitar mostrar
+// el océano por defecto antes de recibir la mezcla, especialmente en blackout.
+const waitForControl=State.isOutput && !!window.opener;
+if(!waitForControl){
+  engine.setScene(gallery??5, { immediate: true });
+  State.palCur.forEach((color,i)=>color.copy(State.palTgt[i]));
+}
 
 const tempo = analyzer.tempo;
 const modulators = new Modulators(State.modulators);
@@ -288,6 +294,7 @@ function animate() {
   }
 
   if (!State.isOutput && outputSync.outWin && !State.showPreview) return;
+  if (waitForControl && outputSync.lastPacket==null) return;
 
   const dt = Math.min(0.1, (now - prevRender) / 1000);
   prevRender = now;

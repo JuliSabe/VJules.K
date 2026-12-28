@@ -19,6 +19,10 @@ Activá **Un sujeto por tema** en **Director → Autónomo** para suspender el r
 
 La diversidad regula el peso del historial de escenas, transiciones y composiciones. Con coherencia ≥ 0,5 el director puede recuperar la paleta inicial de una obra al volver el ritmo después de una pausa, subida o clímax. La marca de tema renueva esa referencia y conserva el historial del show.
 
+Con Visual Engine en AUTO también puede recuperar la última combinación del pasaje rítmico y reinterpretar sus rutas con el audio actual. La referencia se renueva al cambiar de obra o tema. El Director espera 0,75 s para confirmar un cambio de sección de la composición, salvo en un drop. Si el tempo es confiable, la velocidad de mezcla se ajusta al BPM. **Mantener** detiene la interpolación dirigida; las envolventes siguen respondiendo. Al editar una ruta desde el panel o MIDI, tomás esa ruta hasta la próxima decisión. Para conservarla después, usá **Fijar**.
+
+En una transición automática entre obras se consideran los modos que ambas admiten. Si hay varias opciones, la energía favorece Marea en pasajes tranquilos, Estratos en los intermedios y Teselas en los más intensos. El historial reduce la repetición. El modo elegido a mano sigue disponible al terminar el cruce.
+
 ## Auditoría y responsabilidades
 
 En `7ed6bf7`, `AutoDirector` sorteaba la escena y escribía parámetros en `State.params`. `Looks` podía desactivar AUTO, `MusicStructure` sumaba macros y `Modulators` trabajaba sobre las bases. `ShowControl` avanzaba cuatro secuencias deterministas; el mezclador y `OutputSync` ya resolvían A/B y proyección. La nueva integración conserva esas responsabilidades gráficas y coordina la decisión en el control.

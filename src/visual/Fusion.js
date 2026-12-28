@@ -89,12 +89,20 @@ export class FusionScore {
     const energy=rest?.08:peak?.95:d?.intensity??this.frame.energy;
     let best=Infinity;
     const diversity=d?.p?.creativity??.6;
+    // Recuperar la materia del pasaje rítmico al salir del contraste.
+    // La luz y el movimiento se recalculan con la lectura actual.
+    const reprise=this.departed && section==='groove' && this.motif && (d?.p?.coherence??0)>=.5;
     for(const r of recipes){
+      if(reprise && r!==this.motif)continue;
       const cost=Math.abs(energy-(.37*r.flow+.3*r.lines+.22*r.relief+.3*r.erosion))+
         (this.history.includes(r.name) ? .3+diversity : 0)+(this.target?.material===r.material?.32:0)+
         (r.subject===subject?-.32:0)+(rest?r.lines*.7-r.mist*.35:0)+
         (d?.pressure?r.flow:0)+(d?.memory?.fatigue('fusion',r.name,d.now)??0)*.35;
       if(cost<best){best=cost;this.next=r;}
+    }
+    if(section==='groove'){
+      this.motif=this.next;
+      this.departed=false;
     }
     // El perfil aporta el punto de partida; combinar de forma independiente
     // el movimiento, la textura y la luz según el pasaje y la exposición.
@@ -109,9 +117,10 @@ export class FusionScore {
       zoom:unit(this.next.zoom+.16*energy-.1*this.next.flow)};
     this.history.unshift(this.target.name);
     this.history.length=Math.min(4,this.history.length);
+    this.base={...this.config};
     this.age=0;
     d?.memory?.record({fusion:this.target.name},d.now);
-    d?.memory?.decision(d.now,{fusion:this.target.name,subject,section});
+    d?.memory?.decision(d.now,{fusion:this.target.name,subject,section,reprise:!!reprise});
   }
   advance(dt,c,m,d,subject,dry=false){
     const requested=d?.fusionVariation===c && !!c;
@@ -122,6 +131,8 @@ export class FusionScore {
         this.age=0;
         this.active=false;
         this.section=this.previousEnergy=undefined;
+        this.motif=null;
+        this.departed=false;
         Object.assign(this.frame,{hit:0,side:0,energy:0,phrase:0,balance:0,swing:0});
         d?.memory?.record({fusion:null},d.now);
       }
@@ -129,29 +140,50 @@ export class FusionScore {
     }
     const v=this.frame, e=m.events,q=m.confidence,f=m.features;
     const auto=d&&c.evolve;
-    const gain=dry||['demo','interrupted'].includes(m.status)||m.section==='silence'?0:
+    const gain=dry||['demo','interrupted','calibrating'].includes(m.status)||m.section==='silence'?0:
       unit((f.quality??0)*(auto?d.p?.response??1:1));
-    const section=gain&&q.section>=.6?m.section:'';
+    const section=gain>0&&q.section>=.6?m.section:'';
     const phrase=gain&&e.phrase&&q.phrase>.55;
     const drop=gain&&e.drop&&q.section>=.65;
-    if(this.config!==c||this.version!==c.revision){
+    const reset=this.config!==c||this.version!==c.revision;
+    const scene=d?.state?.curScene;
+    if(reset || !auto || this.subject!==subject || this.scene!==scene || this.track!==d?.track?.number){
+      this.motif=null;
+      this.departed=false;
+      this.subject=subject;
+      this.scene=scene;
+      this.track=d?.track?.number;
+    }
+    if(reset){
       this.age=0;
       this.target=null;
+      this.section=this.candidate=section;
+      this.dwell=0;
+      this.previousEnergy=undefined;
       this.config=c;
       this.version=c.revision;
     }
     if(!auto)this.target=null;
     if(!auto || !d.hold){
-      this.age+=dt*(auto?d.p?.speed??1:1);
+      if(auto && gain>=.25)this.age+=dt*(d.p?.speed??1);
+      else if(!auto)this.age=0;
       v.time+=dt*(.23+.82*v.energy);
+      if(this.candidate!==section){this.candidate=section;this.dwell=0;}
+      this.dwell+=dt;
+      const changed=section && section!==this.section && (drop || this.dwell>=.75);
+      if(changed){
+        this.section=section;
+        if(this.motif && ['break','build','climax','drop'].includes(section))this.departed=true;
+      }
       const musical=gain>=.25 && ((drop&&this.age>5) ||
-        (this.age>11&&(phrase||e.boundary||section&&section!==this.section)) ||
+        (this.age>11&&(phrase||e.boundary||changed)) ||
         this.age>30&&Math.abs(v.energy-(this.previousEnergy??0))>.13);
       if(auto && (requested || musical) && !d.blocked?.('look') && !d.state?.mixAnimating){
-        this.choose(d,section,subject);
+        this.choose(d,drop?'drop':this.section,subject);
+        this.blend=q.tempo>=.65 && m.bpm>0?
+          Math.max(.8,Math.min(4,(drop?3:6)*60/m.bpm)):2.7;
         this.previousEnergy=v.energy;
       }
-      this.section=section;
     }
     v.hit=Math.max(v.hit*Math.exp(-dt/.18),gain*Math.max(q.kick||0,e.beat?q.beat||0:0,e.transient?(q.transient||0)*.65:0));
     v.side=Math.max(v.side*Math.exp(-dt/.33),gain*(e.offbeat?q.offbeat||0:0));
@@ -163,13 +195,19 @@ export class FusionScore {
     v.swing+=(gain*(m.rhythm?.syncopation??0)*(q.tempo??0)-v.swing)*(1-Math.exp(-dt/2));
     const target=this.target??c;
     v.directed=!!this.target;
-    const speed=this.active&&dt>0?1-Math.exp(-dt/(this.target?2.7:.18)):1;
+    const manual=this.active?1-Math.exp(-dt/.18):1;
+    const speed=!this.target?manual:d.hold?0:1-Math.exp(-dt/this.blend);
     for(const k of keys){
-      const value=c.locks[k]||k==='amount'?c[k]:target[k];
-      v[k]=(v[k]??value)+(value-(v[k]??value))*speed;
+      // Una edición de fader o MIDI sólo toma esa ruta hasta la próxima decisión.
+      if(this.target && c[k]!==this.base[k])this.base[k]=null;
+      const direct=!this.target || c.locks[k] || k==='amount' || this.base[k]===null;
+      const value=direct?c[k]:target[k];
+      v[k]=(v[k]??value)+(value-(v[k]??value))*(direct?manual:speed);
     }
-    const material=c.locks.material?c.material:target.material;
-    v.weights.forEach((x,i)=>v.weights[i]+=((i===material?1:0)-x)*speed);
+    if(this.target && c.material!==this.base.material)this.base.material=null;
+    const own=!this.target || c.locks.material || this.base.material===null;
+    const material=own?c.material:target.material;
+    v.weights.forEach((x,i)=>v.weights[i]+=((i===material?1:0)-x)*(own?manual:speed));
     v.name=this.target?.name??materials[material];
     v.link=c.link;
     this.active=true;

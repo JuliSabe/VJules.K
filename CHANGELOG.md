@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.11.0 — 2026-12-28
+
+- **Consola única:** nueve pestañas, capturas de las 20 escenas, acceso a la escena actual y al mezclador A/B. FX, generación, las ocho rutas y el banco quedan disponibles en el show.
+- **Salida:** al abrir la ventana de proyección, espera la mezcla del control antes de dibujar el primer cuadro.
+- **Auto Director:** elige transiciones por energía, compatibilidad e historial. Al regresar el ritmo puede recuperar la combinación del tema. Editar una ruta o fijar el sujeto conserva la evolución de las demás rutas.
+- **Audio:** detección complementaria de cambios sostenidos de timbre cuando se pierde el tempo. El conteo de frases sigue exigiendo recurrencia.
+- **Imagen:** cielo, espuma y reflejos de Synth Ocean, translucidez de Rosa de seda, piedra y composición nativa de Atlas de sal. Cámara con avance gradual y compensación de focal, materiales y transición Estratos revisados.
+
 ## 3.10.1 — 2026-12-26
 
 - **Visual Engine 3.0:** selector compartido entre Componer y Director. Apagado conserva los ajustes, Manual estabiliza el tratamiento y AUTO habilita la evolución musical.

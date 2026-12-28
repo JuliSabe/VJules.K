@@ -104,6 +104,49 @@ test('DEMO, silencio, ensayo seco y señal interrumpida no producen acentos ni d
   }
 });
 
+test('AUTO conserva las otras rutas al editar, fijar y pausar durante la mezcla',()=>{
+  const score=new FusionScore(),m=song(),c=fusionConfig({enabled:true});
+  const d={intensity:.6};
+  m.bpm=120;m.confidence.tempo=.9;m.events={};
+  const tick=()=>score.advance(.05,c,m,d,'bloom');
+  tick();
+  d.fusionVariation=c;
+  for(let i=0;i<25;i++)tick();
+  assert.equal(score.blend,3);
+  const before=score.target;
+  c.locks.subject=true;
+  c.flow=.73;
+  const start=score.frame.light;
+  for(let i=0;i<24;i++)tick();
+  assert.equal(score.target,before);
+  assert.ok(Math.abs(score.frame.flow-.73)<.002);
+  assert.ok(score.frame.light>start);
+  c.flow=0;
+  for(let i=0;i<24;i++)tick();
+  assert.ok(score.frame.flow<.002);
+  d.hold=true;
+  const light=score.frame.light;
+  for(let i=0;i<60;i++)tick();
+  assert.equal(score.frame.light,light);
+});
+
+test('AUTO filtra secciones fugaces y recupera el motivo sólo dentro del mismo tema',()=>{
+  const score=new FusionScore(),m=song(),c=fusionConfig({enabled:true});
+  const d={intensity:.6,track:{number:1},p:{coherence:.8},fusionVariation:c};
+  m.events={};
+  const advance=n=>{for(let i=0;i<n;i++)score.advance(.1,c,m,d,'bloom');};
+  advance(125);
+  const first=score.target.name;
+  m.section='break';advance(3);
+  assert.equal(score.history.length,1);
+  advance(120);
+  assert.notEqual(score.target.name,first);
+  m.section='groove';advance(12);
+  assert.equal(score.target.name,first);
+  d.track.number++;advance(1);
+  assert.equal(score.motif,null);
+});
+
 test('los dos consumidores leen la misma simulación y se desconectan al desactivar',()=>{
   const runtime=new FusionRuntime(),a=portUniforms(),b=portUniforms();
   const source={fluid:{value:{}},dye:{value:{}}};

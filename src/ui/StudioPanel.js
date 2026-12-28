@@ -12,7 +12,7 @@ function rows(schema,group) {
     </label>`).join('');
 }
 export const studioHTML=`<details class="adv-group" id="art-studio" hidden>
-  <summary id="art-title">Visual Engine 2.0</summary>
+  <summary id="art-title">Editar obra</summary>
   <div class="hint" id="art-description"></div>
   <div id="art-current" class="hint"></div>
   <div id="night-controls">
@@ -68,7 +68,7 @@ export class StudioPanel {
     if(w?.study) for(const [i,k] of ['cut','force'].entries())
       id('studio-'+k).previousSibling.textContent=w.labels[i];
     if(w) {
-      id('art-title').textContent=`Visual Engine 2.0 · ${w.name}`;
+      id('art-title').textContent=`Editar obra · ${w.name}`;
       id('art-description').textContent=w.description;
       if(this.work!==w) {
         this.work=w;

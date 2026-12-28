@@ -31,7 +31,9 @@ export function advanceTimeline(d,dt) {
   d.timer+=dt;
   d.age+=dt;
   if (s.mixAnimating || d.blocked('look')) return;
-  const due=d.timer>=interval && (m.phrase || (m.bar && d.timer>interval+4) || (m.confidence<.45 && d.timer>=interval*1.15)
+  // Sin métrica confirmada, preferir un ataque medido antes que agotar la espera.
+  const pulse=m.beat && d.timer>interval+6;
+  const due=d.timer>=interval && (m.phrase || (m.bar && d.timer>interval+4) || pulse || (m.confidence<.45 && d.timer>=interval*1.15)
     || d.timer>interval+12);
   const drop=m.drop && d.timer>=4 && d.now-d.lastDrop>18;
   if (drop) d.lastDrop=d.now;
@@ -43,6 +45,6 @@ export function advanceTimeline(d,dt) {
   if (d.targets && !drop && (m.candidate==='build' || (!due && !boundary && !develop))) return;
   const excluded=!p.scenes.includes(s.curScene) || (!p.themes && isTheme(s.curScene));
   const change=d.age>=duration && !drop && !calm &&
-    (structural || m.confidence<.45 || d.age>duration+16);
+    (structural || m.confidence<.45 || pulse && d.age>duration+6 || d.age>duration+16);
   return !d.pinned && (excluded || change && !p.perTrack)?'scene':'variation';
 }

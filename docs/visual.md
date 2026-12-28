@@ -14,7 +14,11 @@ Con `npm run dev` hay tres vistas de ensayo que arrancan sin texto ni panel. Usa
 | 15 · Rosa de seda | [Y](http://localhost:5173/?gallery=bloom) | El grave abre la espiral de pétalos y los ataques se propagan por los bordes. |
 | 16 · Delta de tinta | [U](http://localhost:5173/?gallery=delta) | Las aves intercambian posición y velocidad. Las cordilleras se desplazan a distinta profundidad y dejan espacio al cielo. |
 
-Cuando la escena lo admite, desplegá **Visual Engine 2.0** en **Escenas**. En **Acento** podés dejar que la composición evolucione sola o destacar un componente específico. **Armonía** permite conservar el tratamiento propio, derivar una paleta análoga o complementaria, o pasar a monocromo. Para hacer una prueba de contraste, compará Delta con Migración y Monocroma contra Sello y la paleta `sumi`.
+Cuando la escena lo admite, desplegá **Editar obra** en **Escenas**. En **Acento** podés dejar que la composición evolucione sola o destacar un componente específico. **Armonía** permite conservar el tratamiento propio, derivar una paleta análoga o complementaria, o pasar a monocromo. Para hacer una prueba de contraste, compará Delta con Migración y Monocroma contra Sello y la paleta `sumi`.
+
+En las obras con cámara 3D, **Movimiento de cámara** en cero fija posición y focal. Al subirlo, la cámara recorre un arco entre planos y sigue las subidas y descansos con un avance gradual. Con una referencia de tempo confiable, al vencer un plano se espera hasta dos segundos del reloj de composición por un ataque alineado.
+
+En **Atlas de sal** la materia sigue las piezas de piedra y sus reflejos. En **Rosa de seda** la luz atraviesa los bordes de los pétalos. En **Synth Ocean** el cielo y el mar comparten una dirección de luz y el reflejo usa la posición de la cámara. **Estratos** combina la profundidad y la luminancia para ordenar el cruce de siluetas, incluso cuando una capa es plana.
 
 **Mutar forma** solicita el próximo plano. Si hay una mutación en curso, espera a que termine. **Reiniciar obra** vuelve al inicio con la configuración actual. La semilla determina la secuencia inicial; con música, el historial de decisiones depende también de la interpretación y el tiempo de entrada. El período de 8–120 s se mide en el reloj de composición. AUTO puede acelerarlo, retardarlo o anticiparse en una frase. **Mantener** conserva el plano en AUTO; **G** congela la imagen. Con el movimiento manual desactivado se detiene la secuencia y se conservan las envolventes musicales.
 

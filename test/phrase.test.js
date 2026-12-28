@@ -3,6 +3,23 @@ import assert from 'node:assert/strict';
 import { TempoTracker } from '../src/audio/TempoTracker.js';
 import { advanceTimeline } from '../src/director/Timeline.js';
 import { PhraseTracker } from '../src/audio/PhraseTracker.js';
+import { Arrangement } from '../src/audio/Arrangement.js';
+
+test('contraste sin rejilla: exige persistencia, ignora ganancia, golpes sueltos y cortes',()=>{
+  for(const mode of ['arrangement','gain','accent','gap','silence']){
+    const a=new Arrangement(),events=[];
+    for(let i=0;i<400;i++){
+      const after=i>=200;
+      const change=after && (mode!=='accent'||i<210);
+      const power=[1,1,1,1,1,1].map((x,b)=>change && (b>2 || mode==='gain')?100:x);
+      const status=mode==='gap' && i===200?'interrupted':'ok';
+      const quality=mode==='silence' && i>=190 && i<220?0:1;
+      if(a.sample(.02,{power,status,quality})>.6)events.push(i);
+    }
+    if(mode==='arrangement')assert.ok(events.length && events[0]>=279);
+    else assert.deepEqual(events,[],mode);
+  }
+});
 
 test('cambio sostenido de arreglo sin inferir una frase repetida ni reaccionar al volumen',()=>{
   for(const mode of ['arrangement','gain','single']){

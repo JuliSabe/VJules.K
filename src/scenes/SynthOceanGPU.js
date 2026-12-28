@@ -26,11 +26,28 @@ const surface = /* glsl */ `
   }
 `;
 
+// El cielo y su reflejo comparten horizonte y dirección de luz en el mundo.
+const dusk = /* glsl */ `
+  vec3 sunDir(){ return normalize(vec3(.32,.155,-1.)); }
+  vec3 airColor(vec3 ray){
+    float h=clamp(ray.y,0.,1.);
+    vec3 haze=mix(uC2,uC3,.66)*.54;
+    vec3 zenith=mix(uC0,uC1,.15);
+    vec3 sky=mix(haze,zenith,1.-exp(-5.7*h));
+    sky+=.12*uC2*exp(-abs(h-.09)*14.);
+    return sky+.28*uC3*pow(max(0.,dot(ray,sunDir())),22.);
+  }
+`;
+
 export class SynthOceanGPU extends GenerativeScene {
   constructor() {
     super(oceanSpec,
       [[0,0,0],[0,14,3],[-10,6,4],[10,6,4]]);
     this.detail=160;
+    this.bloomPulse=0;
+    this.bloomScale=.16;
+    this.rgbSplit=.12;
+    this.cameraMotion=.45;
     this.camBase.set(0, 4.2, 22);
     this.camLook.set(0, 3, -30);
   }
@@ -57,7 +74,6 @@ export class SynthOceanGPU extends GenerativeScene {
         uAir: { value: 0 },
         uSub: { value: 0 },
         uKick: { value: 0 },
-        uCam: { value: new THREE.Vector3() },
         uC0: { value: new THREE.Color() },
         uC1: { value: new THREE.Color() },
         uC2: { value: new THREE.Color() },
@@ -95,30 +111,30 @@ export class SynthOceanGPU extends GenerativeScene {
       `,
       fragmentShader: /* glsl */ `
         uniform float uTime, uSub, uKick;
-        uniform vec3 uCam, uC0, uC1, uC2, uC3;
+        uniform vec3 uC0, uC1, uC2, uC3;
         varying vec3 vW, vN;
         varying float vH;
         ${GLSL_NOISE_3D}
+        ${dusk}
 
         void main() {
-          vec3 V = normalize(uCam - vW);
-          vec3 N = normalize(vN);
+          vec3 V = normalize(cameraPosition - vW);
+          float distanceToEye=length(cameraPosition-vW);
+          float nearField=1.-smoothstep(15.,78.,distanceToEye);
+          float foamNoise = snoise3(vec3(vW.xz * vec2(.71,1.45), uTime * .52));
+          vec3 N = normalize(vN+nearField*vec3(.054*foamNoise,0.,.053*sin(vW.z*3.+foamNoise*3.-uTime)));
           vec3 R = reflect(-V, N);
-          vec3 L = normalize(vec3(0.0, 0.14, -1.0));
-
-          float fr = pow(1.0 - max(dot(N, V), 0.0), 3.0);
-          vec3 col = mix(uC0 * 0.6, uC1 * 0.55, clamp(vH * 0.45 + 0.4, 0.0, 1.0));
-          vec3 sky = mix(uC2, uC0 * 1.5, clamp(R.y * 2.0, 0.0, 1.0));
-          col = mix(col, sky, fr * 0.85);
-
-          col += pow(max(dot(R, L), 0.0), 90.0) * mix(uC2, uC3, 0.5) * 2.5
-               + pow(max(dot(R, L), 0.0), 10.0) * uC2 * 0.35;
-
-          float foamNoise = snoise3(vec3(vW.xz * 0.6, uTime * 0.7)) * 0.5 + 0.5;
-          float crest = smoothstep(0.85, 1.65, vH + foamNoise * 0.7);
-          col += crest * uC3 * (0.5 + uKick * 0.9);
-          col += uC1 * uSub * 0.22;
-          col = mix(col, uC0 * 0.6 + uC2 * 0.08, smoothstep(35.0, 95.0, length(uCam - vW)));
+          vec3 L = sunDir();
+          float fr=.035+.85*pow(1.-clamp(dot(N,V),0.,1.),4.);
+          float crest=smoothstep(.55,2.4,vH);
+          float scatter=crest*(.14+.48*max(0.,dot(-V,L)));
+          vec3 col=uC0*.76+uC1*(.075+.09*uSub+scatter);
+          col=mix(col,airColor(R),fr*smoothstep(-.3,.12,R.y));
+          float spec=max(dot(R,L),0.);
+          col+=uC3*(pow(spec,340.)*.86+.13*pow(spec,36.));
+          float foam=crest*smoothstep(.32,.69,foamNoise-.32*abs(N.x));
+          col+=foam*mix(uC1,uC3,.72)*(.4+.23*uKick);
+          col=mix(col,airColor(-V)*.82,smoothstep(38.,135.,distanceToEye));
           gl_FragColor = vec4(col, 1.0);
         }
       `
@@ -132,31 +148,39 @@ export class SynthOceanGPU extends GenerativeScene {
     this.ocean=ocean;
 
     this.sunMat = new THREE.ShaderMaterial({
-      uniforms: {
-        uSub: { value: 0 },
-        uC2: { value: new THREE.Color() },
-        uC3: { value: new THREE.Color() }
-      },
-      transparent: true,
+      uniforms: this.oceanMat.uniforms,
       depthWrite: false,
-      vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+      vertexShader: `varying vec3 direction;
+        void main(){
+          vec2 scale=vec2(projectionMatrix[0][0],projectionMatrix[1][1]);
+          direction=vec3(position.xy/scale,-1.)*mat3(viewMatrix);
+          gl_Position=vec4(position.xy,1.,1.);
+        }`,
       fragmentShader: /* glsl */ `
-        uniform float uSub;
-        uniform vec3 uC2, uC3;
-        varying vec2 vUv;
+        uniform float uTime,uSub;
+        uniform vec3 uC0,uC1,uC2,uC3;
+        varying vec3 direction;
+        ${dusk}
+        ${GLSL_NOISE_3D}
         void main() {
-          vec2 c = vUv - 0.5;
-          float r = length(c);
-          float disc = smoothstep(0.5, 0.49, r);
-          float cut = step(vUv.y, 0.5) * step(fract(vUv.y * 16.0), (0.5 - vUv.y) * 1.7);
-          vec3 col = mix(uC2, uC3, smoothstep(0.1, 0.9, vUv.y)) * (1.0 + uSub * 0.55);
-          float glow = exp(-r * 5.0) * 0.55 * (1.0 + uSub);
-          gl_FragColor = vec4(col * disc * (1.0 - cut) + uC2 * glow, max(disc * (1.0 - cut), glow));
+          vec3 ray=normalize(direction);
+          vec3 col=airColor(ray);
+          float r=length(ray-sunDir());
+          float disc=1.-smoothstep(.106,.109,r);
+          col=mix(col,mix(uC3,vec3(1.,.84,.63),.57)*(1.+.09*uSub),disc);
+          vec3 q=vec3(ray.x*3.+uTime*.013,ray.y*19.,ray.z*4.);
+          float cloud=snoise3(q)+.42*snoise3(q*2.23);
+          float veil=smoothstep(-.12,.77,cloud)*smoothstep(.01,.15,ray.y);
+          col=mix(col,mix(uC0,uC3,.22),veil*(.37-.18*disc));
+          float coast=.044+.029*snoise3(vec3(ray.x*6.,1.,1.))+.012*snoise3(vec3(ray.x*19.,1.,2.));
+          col=mix(col,mix(uC0,uC2,.19),.7*(1.-smoothstep(coast-.006,coast,ray.y))*smoothstep(-.04,.025,ray.y));
+          gl_FragColor=vec4(col,1.);
         }
       `
     });
-    const sun = new THREE.Mesh(new THREE.PlaneGeometry(42, 42), this.sunMat);
-    sun.position.set(0, 12, -70);
+    const sun = new THREE.Mesh(new THREE.PlaneGeometry(2,2), this.sunMat);
+    sun.frustumCulled=false;
+    sun.renderOrder=-100;
 
     // 25.000 partículas de bruma/espuma marina en GPU
     const pGeo = particleBox(25000,601,[-47.5,0,-75],[95,8,90],.8);
@@ -193,7 +217,7 @@ export class SynthOceanGPU extends GenerativeScene {
 
           vec4 mv = modelViewMatrix * vec4(p, 1.0);
           gl_PointSize = (12.0 + uKick * 14.0) * uSize * aSeed.y / -mv.z;
-          vAlpha = smoothstep(85.0, 12.0, -mv.z) * (0.35 + uAir * 0.45);
+          vAlpha = (1.-smoothstep(12.,85.,-mv.z))*(.085+.19*uAir);
           vMix = aSeed.z;
           gl_Position = projectionMatrix * mv;
         }
@@ -204,7 +228,7 @@ export class SynthOceanGPU extends GenerativeScene {
         void main() {
           float r = length(gl_PointCoord - 0.5);
           if (r > 0.5) discard;
-          float g = pow(smoothstep(0.5, 0.0, r), 1.8);
+          float g = pow(1.-smoothstep(0.,.5,r), 1.8);
           gl_FragColor = vec4(mix(uC2, uC3, vMix) * g * 1.4, g * vAlpha);
         }
       `
@@ -226,12 +250,7 @@ export class SynthOceanGPU extends GenerativeScene {
     u.uAir.value = bands.air * sens;
     u.uSub.value = bands.sub * sens;
     u.uKick.value = kick * state.params.punch;
-    u.uCam.value.set(this.camBase.x, this.camBase.y, this.camBase.z);
     u.uC0.value.copy(state.colors[0]);
-
-    this.sunMat.uniforms.uSub.value = Math.max(bands.sub * sens, kick);
-    this.sunMat.uniforms.uC2.value.copy(u.uC2.value);
-    this.sunMat.uniforms.uC3.value.copy(u.uC3.value);
 
     const su = this.sprayMat.uniforms;
     su.cheap.value=cheap;

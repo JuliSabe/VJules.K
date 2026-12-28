@@ -28,6 +28,8 @@ export function directorHTML(scenes,interval) {
     <div class="live-pads">${Object.entries(modes).map(([k,v])=>`<button data-mode="${k}">${v}</button>`).join('')}</div>
     <label class="look-duration">Perfil de show<select id="show-profile">${options(shows)}</select></label>
     <div id="dir-status" class="hint"></div>
+    <div class="live-pads"><button data-direct="next">Variar ahora</button>
+      <button data-direct="hold">Mantener</button><button data-direct="reduced">Bajar intensidad</button></div>
     ${fusionModesHTML}
     <div class="track-controls">
       <label title="Conservar la escena mientras evoluciona el tratamiento"><input type="checkbox" id="dir-track"> Un sujeto por tema</label>
@@ -35,8 +37,6 @@ export function directorHTML(scenes,interval) {
     </div>
     <div class="hint" id="track-status"></div>
     <div class="btn-grid">${liveKeys.map(slider).join('')}</div>
-    <div class="live-pads"><button data-direct="next">Variar ahora</button>
-      <button data-direct="hold">Mantener</button><button data-direct="reduced">Bajar intensidad</button></div>
     <details class="adv-group"><summary>Dirección artística y controles</summary>
       <div class="mix-pair">
         <label class="control-row">Música<select data-dir="music">${options(rhythms)}</select></label>

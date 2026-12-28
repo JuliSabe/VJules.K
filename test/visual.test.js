@@ -8,7 +8,7 @@ import { serializeProject,applyProject } from '../src/core/Project.js';
 import { sanitizePlaylist,SCENE_COUNT } from '../src/core/Playlist.js';
 import { Artwork,layers } from '../src/visual/Artwork.js';
 import { splitSheet } from '../src/visual/Organism.js';
-import { harmonize,uniforms } from '../src/visual/Library.js';
+import { harmonize,uniforms,frameCamera } from '../src/visual/Library.js';
 import { PerspectiveCamera } from 'three';
 import { LuminancePass } from '../src/core/Passes.js';
 import { flashLimit } from '../src/visual/Works.js';
@@ -22,6 +22,20 @@ function signal() {
     bands:{sub:.4,bass:.6,lowMid:.7,mid:.6,highMid:.8,air:.3},rhythm:{syncopation:.4},
     confidence:{section:.8,phase:1,tempo:1,transient:1,phrase:1},events:{},section:'groove',time:1,next:1.02};
 }
+
+test('movimiento de cámara en cero fija la posición y la focal incluso durante una subida',()=>{
+  const cam=new PerspectiveCamera(60,16/9,.1,1000),w=works[1],v=new Score(w,w.seed).view;
+  v.travel=0;
+  frameCamera(cam,w,v);
+  const position=cam.position.clone(),fov=cam.fov;
+  Object.assign(v,{previous:0,shot:2,pan:.45,tide:.9,dolly:1,phrase:1});
+  frameCamera(cam,w,v);
+  assert.ok(position.equals(cam.position));
+  assert.equal(cam.fov,fov);
+  v.travel=1;
+  frameCamera(cam,w,v);
+  assert.ok(!position.equals(cam.position));
+});
 
 test('las nuevas obras entran en proyectos, perfiles sin temáticas y playlists',()=>{
   assert.equal(catalog.length,SCENE_COUNT);

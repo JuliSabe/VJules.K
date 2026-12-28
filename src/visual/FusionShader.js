@@ -55,10 +55,18 @@ vec3 coat(vec3 src,vec2 uv,float h,vec3 n,float mask){
   dye=mix(dye,vec3(.88,.86,.68),smoothstep(.51,.76,pool));
   dye=mix(dye,vec3(.013,.052,.11),smoothstep(.76,.92,pool));
   dye+=seam*vec3(.98,.47,.105);
+  float grazing=pow(1.-clamp(abs(n.z),0.,1.),3.);
+  vec3 reflected=reflect(vec3(0.,0.,-1.),n);
+  float strip=1.-smoothstep(.024,.19,abs(reflected.y+.28*reflected.x-.4));
   vec3 ivory=mix(vec3(.08,.14,.23),vec3(1.,.91,.76),value);
-  vec3 copper=vec3(.95,.32,.089)*(.18+lit)+glint*vec3(1.,.76,.48);
+  ivory+=vec3(.73,.84,1.)*(.16*grazing+.32*glint);
+  float brush=uv.y*1290.+sin(uv.x*21.+h*4.)*2.;
+  float fiber=sin(brush)*(1.-smoothstep(.7,3.,fwidth(brush)));
+  vec3 copper=vec3(.87,.27,.073)*(.14+lit)*(.96+.04*fiber)
+    +vec3(1.,.66,.34)*(.65*glint+.42*strip+.18*grazing);
   vec3 paperStock=mix(vec3(.023,.094,.13),vec3(.92,.71,.43),smoothstep(.05,.67,value));
-  vec3 glass=vec3(.015,.027,.069)+vec3(.33,.58,.73)*pow(1.-clamp(n.z,0.,1.),2.)+glint;
+  paperStock*=.95+.05*fiber;
+  vec3 glass=vec3(.015,.027,.069)+vec3(.33,.58,.73)*(grazing+.25*strip)+.73*glint;
   vec3 m=fxWeight[1]*dye+fxWeight[2]*ivory+fxWeight[3]*copper+fxWeight[4]*paperStock+fxWeight[5]*glass;
   vec3 c=src*fxWeight[0]+m*(.14+.64*value+.35*lit);
   if(fxLink>.001){

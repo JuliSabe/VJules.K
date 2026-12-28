@@ -11,7 +11,10 @@ export function abyss({group,u}) {
       float rays=strata(vec2((p.x+.3)/(1.36-p.y)*7.+t,p.y*.48-t));
       float lum=exp(-2.8*length(p-vec2(-.27,.58)));
       float veil=disc(p-vec2(.05,-.08),.29,.34);
-      vec3 water=ink*1.24+body*(lum*(rays*.38+.21)+veil*.15);
+      float shaft=exp(-3.7*abs(p.x-.47*p.y+.28));
+      vec3 water=ink*1.52+body*(lum*(rays*.38+.21)+veil*.15);
+      water+=mix(body,paper,.48)*(.036+.23*shaft*(.35+rays)*(.62+p.y));
+      water+=fire*.058*exp(-3.6*length(p-vec2(.45,-.23)));
       gl_FragColor=vec4(water+fxMist*vec3(.12,.19,.28)*lum*(.3+rays),1.);
     }`);
 }
@@ -87,16 +90,24 @@ void main(){
   vec3 n=normalize(cross(dFdx(world),dFdy(world)));
   float facing=abs(dot(n,view));
   float rim=pow(max(0.,1.-facing),2.);
-  vec3 l=normalize(vec3(-.72,.8,.46+lightness));
-  float diffuse=.26+.77*max(0.,dot(n,l));
+  vec3 l=normalize(vec3(-.85,.75,.38+.55*lightness));
+  float diffuse=.2+.88*max(0.,dot(n,l));
   float lip=exp(-abs(1.-st.y)*23.);
   float silk=grain(vec2(st.x*135.+sin(st.y*5.+st.x*8.),st.y*9.));
   float exposure=smoothstep(.28,1.,st.y);
   vec3 col=mix(body*.65,fire,.61*exposure+.26*lip);
   col*=(.12+diffuse)*(.34+.83*exposure)*(.88+.19*silk);
+  // Luz transmitida por los bordes y venas que nacen en la base del pétalo.
+  float thin=smoothstep(.56,1.,st.y)*(.54+.46*abs(st.x));
+  float through=pow(max(0.,dot(-n,l)),2.)*thin;
+  float vein=st.x*42.+sin(5.*st.y+st.x*6.)+2.1*st.y;
+  float rib=pow(.5+.5*cos(vein),9.)*(1.-smoothstep(.8,3.,fwidth(vein)));
+  col+=mix(fire,paper,.33)*(.59*through+.065*thin)*(.82+.18*silk);
+  col*=1.-.17*rib*exposure;
+  col+=mix(paper,body,.32)*.15*rim*thin;
   col+=paper*.09*pow(max(dot(n,normalize(l+view)),0.),18.)*exposure;
   col+=mix(fire,paper,.31)*(rim*.37+lip*(.13+.07*accent+.16*high))*exposure;
-  col*=.54+.5*smoothstep(-.85,.73,world.z);
+  col*=.46+.62*smoothstep(-.85,.73,world.z);
   vec2 petalUV=.5+world.xy*.082+.045*vec2(st.x,st.y);
   vec3 skin=coat(col,petalUV,.67*st.y+.14*world.z+.09*st.x,n,1.);
   skin*=mix(1.,.31+.89*exposure,fxAmount);

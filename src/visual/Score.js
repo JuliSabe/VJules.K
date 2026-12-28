@@ -19,7 +19,7 @@ export class Score {
     if(work.budget.agents) this.flock=new Flock(work.budget.agents,seed);
     this.speed=new Float32Array(32);
     this.view={seed,time:0,form:0,from:0,to:0,morph:0,shot:0,previous:0,pan:0,
-      accent:0,addition:0,light:0,drive:.35,register:0,bass:0,mid:0,treble:0,
+      accent:0,addition:0,light:0,dolly:0,drive:.35,register:0,bass:0,mid:0,treble:0,
       strike:0,sync:0,anticipation:0,phrase:0,tide:0,complexity:.8,travel:1,pigment:1,
       wave:new Float32Array(32),birds:this.flock?.data};
     this.choose(null);
@@ -104,15 +104,22 @@ export class Score {
     v.time+=dt*state.visual.params.speed*(motion+.21*v.sync);
     this.physics(dt);
     if(rate<=0 || d?.hold) return;
+    // La cámara sigue la envolvente larga. Un golpe aislado no cambia de plano.
+    const live=!state.dryRun && m.status!=='demo' && m.status!=='interrupted' && gain>0;
+    const push=quiet?-.45:building?.65:section==='drop'||section==='climax'?1:0;
+    v.dolly=follow(v.dolly,live?Math.max(-1,Math.min(1,gain*(push+.55*v.tide))):0,dt,2.4);
     this.seconds+=step;
     const due=this.seconds>=c.period;
-    const phrase=e.phrase && q.phrase>.55 && this.seconds>c.period*.65;
+    const phrase=live && e.phrase && q.phrase>.55 && this.seconds>c.period*.65;
+    const boundary=live && e.boundary && q.boundary>.6 && this.seconds>c.period*.75;
+    const onPulse=live && q.tempo>=.65 && !quiet && this.seconds<c.period+2;
     if(this.seconds>=this.duration && !state.mixAnimating && !d?.blocked('look') &&
-       (this.pending || phrase && gain>0 || due && (!building || this.seconds>c.period*1.5)))
+       (this.pending || phrase || boundary ||
+        due && (!onPulse || e.beat && q.beat>.55) && (!building || this.seconds>c.period*1.5)))
       this.choose(d,gain>0?m:null);
     const p=this.duration?unit(this.seconds/this.duration):1;
     v.morph=smooth(p);
-    v.pan=smooth(smooth(p));
+    v.pan=p*p*p*(10+p*(6*p-15));
     v.form=v.from+(v.to-v.from)*v.morph;
   }
 }

@@ -41,6 +41,14 @@ Se conserva ese análisis y se compara la autocorrelación de banda ancha con ot
 
 AUTO puede aprovechar una frase una vez vencida la escena aunque el último look sea reciente. Continúan los límites de subida, pausa, mezcla y control manual. En diagnóstico, el contador y la última detección permanecen visibles aunque el evento sólo dure un tick.
 
+### Cambios de arreglo sin pulso estable · 3.11
+
+`Arrangement` acumula la proporción de potencia de cada banda en ventanas de unos 0,8 s. Compara las últimas dos con las cuatro anteriores. Exige que el desplazamiento persista en la misma dirección en cada banda que participa, descuenta la dispersión previa y pide al menos tres bandas con contraste. Las interrupciones y los huecos de señal de más de 0,25 s borran la referencia. Se necesitan unos 4,8 s para formar el historial inicial.
+
+El motor combina esta lectura con el detector alineado al pulso. Deja al menos cuatro segundos después de una frase o cambio antes de anunciar otro cambio de arreglo. Un filtro de DJ también puede generar contraste. La lectura espectral por sí sola nunca anuncia un beat ni una frase.
+
+En una reproducción de 181 s de *Sale hacer lío* en Chrome a 960×540 con Rosa de seda fija, se registraron 130 beats, 93 ataques de banda ancha, 4 posibles cambios de arreglo y una posible frase de 16 pulsos (confianza 0,57; umbral 0,55). La mediana fue de 60 FPS. Las corridas en tiempo real varían con el muestreo. Sin anotaciones humanas no se puede medir la precisión de esas marcas.
+
 ### Lectura de graves y cambios de arreglo · 3.10
 
 En automático, el crecimiento relativo de graves con novedad espectral puede confirmar un beat alineado aunque el ataque de banda ancha sea débil. Se descuenta el aumento común a las demás bandas y se acepta como máximo un beat por índice. El reloj solo nunca confirma un ataque. Los contadores de ataques de banda ancha y beats miden eventos distintos.

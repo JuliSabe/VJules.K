@@ -6,7 +6,7 @@ VJules.K turns a laptop into a visual instrument. It listens to live audio, read
 
 **Live demo:** [julisabe.github.io/VJules.K](https://julisabe.github.io/VJules.K/)
 
-[![Version](https://img.shields.io/badge/version-3.10.1-39c5bb?style=flat-square)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-3.11.0-39c5bb?style=flat-square)](CHANGELOG.md)
 [![Three.js](https://img.shields.io/badge/Three.js-r187-black?style=flat-square&logo=three.js)](https://threejs.org/)
 [![WebGL](https://img.shields.io/badge/WebGL-GLSL-5586a4?style=flat-square)](https://www.khronos.org/webgl/)
 [![Node](https://img.shields.io/badge/Node.js-20.19%2B%20%7C%2022.12%2B-339933?style=flat-square&logo=node.js&logoColor=white)](https://nodejs.org/)
@@ -20,8 +20,8 @@ VJules.K turns a laptop into a visual instrument. It listens to live audio, read
 
 VJules.K is a browser-based live visual instrument. Instead of playing fixed clips, it builds images in real time from audio analysis, physical simulations, 3D scenes, shaders and a visual score. A show can run manually, in Assisted mode or under an autonomous director that chooses scenes and compositions while keeping musical control.
 
-- **LIVE / STUDIO workspace** — a focused live panel or the full studio workspace, with visual scene thumbnails, favorites and contextual controls.
-- **Visual Engine 3.0** — modular composition engine with six hybrid works, eight live routes, subject locking, variation and stabilization.
+- **One performance console** — all nine tabs are always available. Find the current scene from the header, browse rendered thumbnails and jump to the A/B mixer.
+- **Visual Engine 3.0** — modular composition engine with seven works using native materials, eight live routes, subject locking, variation and stabilization.
 - **20 GPU scenes** — 16:9 Three.js scenes with original shaders, including a night-session collection of five works shared with the visual laboratory.
 - **Audio Engine 2.0** — real input from system audio, microphone or line/USB interface; tempo, beat phase, sections and phrasing without canned reaction sequences.
 - **Auto Director** — show profiles, permissions, memory, per-scene generation clocks and structural decisions.
@@ -34,7 +34,7 @@ VJules.K is a browser-based live visual instrument. Instead of playing fixed cli
 | ![Tinta magnética, Flor líquida, Escultura estratificada and more](docs/fusion.webp) | ![Rosa de seda, Calado, Médula and Contrafase](docs/calado.webp) |
 | Magnetic ink, liquid flower, stratified sculpture, optical architecture, erosion and topographic botany. | Rosa de seda, Calado, Médula and Contrafase sharing materials and simulations with the laboratory. |
 
-| Visual Engine 2.0 studies | Night-session studio |
+| Visual Engine 2.0 studies | Night-session works |
 |---|---|
 | ![Atlas de sal, Rosa de seda and Delta de tinta](docs/visual.webp) | ![Night-session composition captures](docs/noche.webp) |
 | Generative forms with configurable accent, harmony, seed, camera and transformation rhythm. | Contrast, depth and composition across the night-session works. |
@@ -57,7 +57,9 @@ npm install
 npm run dev
 ```
 
-Open `http://localhost:5173`, or try the [live browser demo](https://julisabe.github.io/VJules.K/). In **LIVE**, choose a scene from the thumbnail grid, open **Componer** for live composition or **Director** for Auto Director and rehearsal. Switch to **STUDIO** for detailed editing, FX and generation. Use the audio status button or **Ajustes** to select an audio input and performance profile, and **Salida ↗** to open the projector window.
+Open `http://localhost:5173`, or try the [live browser demo](https://julisabe.github.io/VJules.K/). Pick a scene in **Escenas**, open **Componer** for composition, **Director** for direction and generation, or **FX** for effects and modulation. Use the audio status button or **Ajustes** to select an audio input and performance profile, and **Salida ↗** to open the projector window.
+
+![Performance console with scene thumbnails and Synth Ocean](docs/console.jpg)
 
 | Script | Purpose |
 |---|---|
@@ -76,7 +78,7 @@ The interface and full manual are in Spanish. See [docs/manual.md](docs/manual.m
 
 **Componer** and **Director** share a Visual Engine 3.0 selector. Choose **Apagado** to bypass composition while the director keeps running, **Manual** for audio-reactive composition under your control, or **AUTO** for musical evolution with the director in Assisted or Autonomous mode.
 
-In LIVE you can recall saved compositions, lock a subject or material, vary the work and adjust presence, flow, light and zoom. STUDIO adds the remaining routes, bank editing and B as material. Six examples:
+**Componer** gives you all eight routes, subject and material locks, the composition bank and B as a material source. During AUTO, adjusting a route by hand or MIDI leaves the other routes running. Six examples:
 
 | Work | Sources |
 |---|---|

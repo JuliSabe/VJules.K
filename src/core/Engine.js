@@ -581,7 +581,8 @@ export class Engine {
     const bloom = Math.min(3, State.visual.bloomBase + drama * .48 + air * .36 + impact * .6 + burst * .85);
     this.bloomPass.strength = bloom + THREE.MathUtils.lerp(
       active.bloomPulse ?? pulse, sceneB?.bloomPulse ?? pulse, blend);
-    this.bloomPass.strength*=THREE.MathUtils.lerp(active.work?.bloom??1,sceneB?.work?.bloom??1,blend);
+    this.bloomPass.strength*=THREE.MathUtils.lerp(active.work?.bloom??active.bloomScale??1,
+      sceneB?.work?.bloom??sceneB?.bloomScale??1,blend);
     this.bloomPass.enabled = profile.bloom && !(State.autoQuality && this.adaptive.bloomOff);
 
     this.updateRack(time);

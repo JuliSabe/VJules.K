@@ -52,6 +52,24 @@ export function identity(index) {
   return {scene:index,universe,family,movement,material};
 }
 
+// Mantener una transición compatible con ambas obras y reservar la ruptura
+// en teselas para pasajes enérgicos. El mezclador manual conserva su modo.
+export function transitionFor(d,from,to) {
+  const out=workAt(from),incoming=workAt(to);
+  const modes=(incoming??out)?.transitions.filter(mode=>!out || out.transitions.includes(mode));
+  if(!modes?.length)return;
+  const peak=d.music.drop || d.music.section==='climax';
+  const drive=peak?1:d.intensity;
+  const levels={tide:.26,strata:.54,shatter:.97};
+  let best=Infinity,chosen;
+  for(const mode of modes){
+    const score=Math.abs(levels[mode]-drive)+
+      .46*d.p.creativity*d.memory.fatigue('blend',mode,d.now);
+    if(score<best){best=score;chosen=mode;}
+  }
+  return chosen;
+}
+
 export function rank(d,count) {
   const {p,now,memory,music,pressure,state:s}=d;
   const rows=[];

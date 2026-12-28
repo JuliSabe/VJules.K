@@ -170,7 +170,7 @@ button:disabled { opacity: .55; cursor: not-allowed; }
 }
 
 /* ─────────────────────────────────────────────────────────────
-   VJules.K 3.9 · interfaz LIVE / STUDIO
+   VJules.K · consola de actuación
    Capa de presentación: grafito, turquesa desaturado y ámbar.
    ───────────────────────────────────────────────────────────── */
 :root {
@@ -242,31 +242,18 @@ body {
 }
 #hud .console-head h2 span { color: var(--ui-amber); }
 #hud .console-head h2 svg { width: 24px; margin: 0; stroke: var(--ui-accent); stroke-width: 2.4; }
-.mode-switch {
-  display: flex;
-  gap: 2px;
-  margin-left: auto;
-  padding: 2px;
-  background: #080c11;
-  border: 1px solid var(--ui-line);
-  border-radius: 8px;
+#hud #current-scene {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--ui-accent);
+  background: var(--ui-accent-soft);
+  padding: 6px;
+  font-size: 10px;
 }
-.mode-switch button {
-  padding: 5px 8px !important;
-  border: 0 !important;
-  background: transparent !important;
-  color: var(--ui-faint) !important;
-  font-size: 9.5px !important;
-  font-weight: 700 !important;
-  letter-spacing: .11em;
-  border-radius: 6px !important;
-}
-.mode-switch button:hover { color: var(--ui-text) !important; }
-.mode-switch button.active {
-  background: var(--ui-accent) !important;
-  color: var(--ui-accent-ink) !important;
-}
-.head-actions { display: flex; align-items: center; gap: 4px; }
+.head-actions { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
 #hud #btn-out {
   padding: 6px 8px;
   font-size: 10.5px;
@@ -345,7 +332,7 @@ body {
 /* Navegación */
 #hud .tabs {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 3px;
   padding: 7px 9px;
   border-bottom: 1px solid var(--ui-line);
@@ -366,10 +353,7 @@ body {
   background: var(--ui-accent-soft);
   border-color: rgba(79, 209, 197, .22);
 }
-#hud[data-mode="studio"] .tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-#hud[data-mode="studio"] [data-scope="live"],
-#hud #fusion [hidden],
-#hud[data-mode="live"] [data-scope="studio"] { display: none !important; }
+#hud #fusion [hidden] { display: none !important; }
 
 /* Contenido general */
 #hud .tab-content {
@@ -482,7 +466,7 @@ body {
 #hud details.adv-group .adv-group { margin-inline: 0; background: #0a0f14; }
 
 /* Escenas con miniaturas */
-#hud .scene-heading { margin-top: 0; }
+#hud #scene-count { color: var(--ui-muted); font-size: 10px; }
 #hud .scene-tools { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 #hud .filter-pills {
   display: inline-flex;
@@ -502,10 +486,10 @@ body {
 }
 #hud .filter-pills button:hover { color: var(--ui-text); background: var(--ui-card); }
 #hud .filter-pills button.active { color: var(--ui-accent); background: var(--ui-accent-soft); }
-#hud .hint-inline { font-size: 9px; color: var(--ui-faint); white-space: nowrap; }
+#hud #jump-mixer { font-size: 10px; padding: 6px 8px; color: var(--ui-accent); }
 #hud #scene-btns.scene-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
   gap: 7px;
 }
 #hud .scene-card {
@@ -546,24 +530,10 @@ body {
 #hud .scene-thumb {
   position: relative;
   display: block;
-  aspect-ratio: 16 / 8.4;
-  background: var(--art), #0a0d12;
-  background-size: cover;
-  background-position: center;
+  aspect-ratio: 16 / 9;
+  background: #0a0d12 url('./ui/scenes.webp') no-repeat;
+  background-size: 400% 500%;
   overflow: hidden;
-}
-#hud .scene-thumb::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(120% 90% at 50% 0%, rgba(255, 255, 255, .14), transparent 55%);
-  mix-blend-mode: screen;
-}
-#hud .scene-thumb::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(180deg, rgba(5, 8, 12, .05) 20%, rgba(5, 8, 12, .58) 100%);
 }
 #hud .scene-num {
   position: absolute;
@@ -593,7 +563,7 @@ body {
 }
 #hud .scene-name {
   display: block;
-  padding: 7px 22px 8px 8px;
+  padding: 7px 23px 8px 6px;
   font: 600 10.5px/1.2 'Inter', sans-serif;
   color: #d7dfe5;
   white-space: nowrap;
@@ -603,7 +573,7 @@ body {
 #hud .scene-card.active .scene-name { color: var(--ui-accent); }
 #hud #scene-btns button.scene-fav {
   position: absolute;
-  right: 4px;
+  right: 1px;
   bottom: 4px;
   z-index: 2;
   display: grid;
@@ -741,7 +711,6 @@ body {
 #hud .fusion-guide p { margin-top: 8px; color: #aab9c6; }
 #hud .fusion-guide b { color: var(--ui-text); }
 #hud #tab-compose:not([data-engine="off"]) .fusion-guide,
-#hud #tab-compose[data-engine="off"] .fusion-help,
 #hud #fusion[hidden] { display:none; }
 #hud #fusion { margin: 0; }
 #hud #fusion > summary { font-size: 11px; }
@@ -756,22 +725,19 @@ body {
 #hud #fusion details > summary { padding: 4px 0; }
 #hud #fusion-status { font-size: 10px; margin: 4px 10px; }
 
-/* Refuerzo de ocultamiento por modo */
-#hud[data-mode="live"] #generation,
-#hud[data-mode="live"] #art-studio { display: none !important; }
-
 @media (max-width: 430px) {
   #hud { top: 6px; left: 6px; width: calc(100vw - 12px); max-height: calc(100dvh - 12px); border-radius: 12px; }
   #hud .console-head { padding: 9px 10px 7px; }
   #hud .console-head h2 { font-size: 13.5px; }
   #hud .console-head h2 svg { width: 20px; }
-  .mode-switch button { padding: 5px 6px !important; font-size: 9px !important; }
   #hud .tabs { padding: 6px 8px; }
   #hud .tab-content { padding: 10px; }
-  #hud .scene-tools .hint-inline { display: none; }
   #hud .console-head, #hud .console-status, #hud .live-actions, #hud .music-strip { padding-inline: 10px; }
   #hud { --accent: var(--ui-accent); }
   #vj-text { font-size: 3rem; }
+}
+@media (max-width: 360px) {
+  #hud #scene-count { display:none; }
 }
 @media (max-height: 560px) {
   #hud .console-head { padding-block: 7px 5px; }

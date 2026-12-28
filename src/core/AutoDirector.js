@@ -2,7 +2,7 @@ import { State, PALETTES } from './State.js';
 import { factoryLooks } from './Looks.js';
 import { randomStream, byScene, Sequence } from '../generative/Composition.js';
 import { MusicReading, TrackReading } from '../director/Music.js';
-import { VisualMemory, identity, composition, rank, paletteFor, prepare } from '../director/Selection.js';
+import { VisualMemory, identity, composition, rank, paletteFor, prepare, transitionFor } from '../director/Selection.js';
 import { Controls, locks } from '../director/Controls.js';
 import { PerformanceGuard } from '../director/Performance.js';
 import { advanceTimeline } from '../director/Timeline.js';
@@ -242,10 +242,11 @@ export class AutoDirector {
         i=choice;
         prepare(this,i);
         const beats=this.pressure?0:this.forced?1:this.intensity>.68?2:4;
-        const out=workAt(previous),incoming=workAt(i);
-        const modes=(incoming??out)?.transitions.filter(mode=>!out || out.transitions.includes(mode));
-        const mode=modes?.length?modes[Math.floor(this.rand()*modes.length)]:undefined;
-        try { this.onSceneChange?.(i,{beats,immediate:beats===0,mode}); }
+        const mode=beats?transitionFor(this,previous,i):undefined;
+        try {
+          this.onSceneChange?.(i,{beats,immediate:beats===0,mode});
+          this.memory.record({blend:mode??null},this.now);
+        }
         catch (err) {
           this.failed.add(i);
           this.note(`Escena ${i+1} descartada: ${String(err).slice(0,100)}`);

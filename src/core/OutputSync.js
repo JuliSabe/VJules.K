@@ -255,7 +255,6 @@ export class OutputSync {
 
   receiveState(d) {
     if (!d?.b) return;
-    this.lastPacket=performance.now();
     if (typeof d.blk==='boolean') {
       State.blackout=d.blk;
       this.blackoutEl?.classList.toggle('on',d.blk);
@@ -322,6 +321,7 @@ export class OutputSync {
       this.onRemoteSceneChange(d.c);
     }
     if (Array.isArray(d.pal)) d.pal.forEach((h, i) => State.palTgt[i]?.set(h));
+    this.lastPacket=performance.now();
     if (typeof d.palKey === 'string' && PALETTES[d.palKey]) State.paletteKey = d.palKey;
     if (d.fx && typeof d.fx === 'object') {
       const fx = defaultFxRack();

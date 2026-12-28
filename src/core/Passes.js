@@ -128,10 +128,15 @@ const MIX_FRAGMENT = ports+finishMaterial+/* glsl */ `
       }else{
         float nearA=clamp((1.-texture2D(depthA,uv).x)*90.,0.,1.);
         float nearB=clamp((1.-texture2D(depthB,uv).x)*90.,0.,1.);
-        float d=.22+.34*uv.y+.23*nearA-.2*nearB+.13*length(uv-.5);
-        float x=smoothstep(d-.15,d+.15,1.4*m-.2);
-        vec2 flow=(uv-.5)*envelope*.14;
-        col=mix(readLayer(tA,depthA,uv-flow*nearA,legacyA),readLayer(tB,depthB,uv+flow*nearB,legacyB),x);
+        // Retener las siluetas cercanas de A y descubrir antes las de B.
+        // La luminancia aporta relieve también en obras sin profundidad escrita.
+        vec3 luma=vec3(.26,.64,.10);
+        float reliefA=max(nearA,.58*sqrt(clamp(dot(a,luma),0.,1.)));
+        float reliefB=max(nearB,.58*sqrt(clamp(dot(b,luma),0.,1.)));
+        float d=.5+.26*(reliefA-reliefB)+.21*(uv.y-.5)+.08*(uv.x-.5);
+        float x=smoothstep(d-.2,d+.2,1.24*m-.12);
+        vec2 flow=(uv-.5)*envelope*.083;
+        col=mix(readLayer(tA,depthA,uv-flow*reliefA,legacyA),readLayer(tB,depthB,uv+flow*reliefB,legacyB),x);
       }
     } else if (uMode > 0.5 && uMode < 1.5) {
       // Aditivo
