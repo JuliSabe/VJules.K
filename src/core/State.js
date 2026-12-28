@@ -28,7 +28,7 @@ export const PALETTES = {
   patio: ['#081519', '#356064', '#d69358', '#ffe4ae'],
 };
 
-export const SCENE_PALETTES = ['neon', 'cyber', 'oceano', 'atardecer', workAt(4).palette, 'synthwave', 'cyber', 'anyma', 'arrakis', 'campeon', 'fuegos', 'patio', 'noche-celeste',...works.map(w=>w.palette)];
+export const SCENE_PALETTES = ['neon', 'cyber', 'oceano', 'atardecer', workAt(4).palette, 'synthwave', workAt(6).palette, 'anyma', 'arrakis', 'campeon', 'fuegos', 'patio', 'noche-celeste',...works.map(w=>w.palette)];
 
 export const PATIO_LEVELS = ['Llegada', 'Balanceo', 'Baile', 'Fiesta'];
 export function patioLevel(value) {

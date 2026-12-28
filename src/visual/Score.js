@@ -29,13 +29,18 @@ export class Score {
     v.addition=v.accent;
     this.duration=0; // El primer plano ya está compuesto; no descontar tiempo de exposición.
   }
-  choose(d,m) {
+  choose(d,m,rate=1) {
     const w=this.work,v=this.view;
     const goal=d?.intensity??v.drive;
+    const section=m && m.confidence.section>=.6?m.section:'';
+    const rest=section==='break'||section==='silence';
+    const peak=section==='climax'||section==='drop';
+    const framing=d && (rest || peak) && !d.reduced;
+    const distance=framing?(rest?0:1):goal;
     let cost=Infinity,choice;
     for(let f=0;f<w.forms.length;f++) for(let s=0;s<w.shots.length;s++) {
       const key=`${f}/${s}`;
-      const bias=Math.abs(s/Math.max(1,w.shots.length-1)-goal);
+      const bias=Math.abs(s/Math.max(1,w.shots.length-1)-distance)*(framing?3:1);
       const fatigue=d?.memory.fatigue('composition',w.id+'/'+key,d.now)??0;
       const score=(v.to===f?5:0)+(v.shot===s?2:0)+
         (this.history.includes(key)?3:0)+bias+fatigue+this.rand()*(.25+(d?.p.creativity??.6));
@@ -44,13 +49,21 @@ export class Score {
     this.history.push(choice.key);
     if(this.history.length>6) this.history.shift();
     v.from=v.to; v.to=choice.f; v.previous=v.shot; v.shot=choice.s;
-    const section=m && m.confidence.section>=.6?m.section:'';
     const target=section==='break'?0:section==='climax'||section==='drop'?2:v.sync>.22?1:-1;
     v.accent=target>=0 && target<w.accents.length?target:
       (v.accent+1+(this.rand()>.6?1:0))%w.accents.length;
     this.seconds=0;
     this.pending=false;
     this.duration=4+6*(1-goal);
+    this.elapsed=0;
+    // Fijar el tiempo de viaje al salir. El reloj del Director sigue decidiendo
+    // la exposición, pero un cambio de velocidad no estira un plano medido.
+    this.measured=!!d && m?.confidence.tempo>=.65 && m.bpm>=60 && m.bpm<=210;
+    if(this.measured){
+      const four=240/m.bpm;
+      const seconds=this.duration/Math.max(.75,rate);
+      this.duration=four*Math.max(1,Math.min(6,Math.round(seconds/four)));
+    }
     if(d) {
       const record={shape:w.forms[v.to],camera:`${w.id}/${v.shot}`,composition:w.id+'/'+choice.key,
         mutation:w.accents[v.accent]};
@@ -105,19 +118,20 @@ export class Score {
     this.physics(dt);
     if(rate<=0 || d?.hold) return;
     // La cámara sigue la envolvente larga. Un golpe aislado no cambia de plano.
-    const live=!state.dryRun && m.status!=='demo' && m.status!=='interrupted' && gain>0;
+    const live=!state.dryRun && m.status!=='demo' && m.status!=='interrupted' && f.quality>=.25 && gain>0;
     const push=quiet?-.45:building?.65:section==='drop'||section==='climax'?1:0;
     v.dolly=follow(v.dolly,live?Math.max(-1,Math.min(1,gain*(push+.55*v.tide))):0,dt,2.4);
     this.seconds+=step;
+    this.elapsed+=this.measured?dt:step;
     const due=this.seconds>=c.period;
     const phrase=live && e.phrase && q.phrase>.55 && this.seconds>c.period*.65;
     const boundary=live && e.boundary && q.boundary>.6 && this.seconds>c.period*.75;
     const onPulse=live && q.tempo>=.65 && !quiet && this.seconds<c.period+2;
-    if(this.seconds>=this.duration && !state.mixAnimating && !d?.blocked('look') &&
+    if(this.elapsed>=this.duration && !state.mixAnimating && !d?.blocked('look') &&
        (this.pending || phrase || boundary ||
         due && (!onPulse || e.beat && q.beat>.55) && (!building || this.seconds>c.period*1.5)))
-      this.choose(d,gain>0?m:null);
-    const p=this.duration?unit(this.seconds/this.duration):1;
+      this.choose(d,live?m:null,rate);
+    const p=this.duration?unit(this.elapsed/this.duration):1;
     v.morph=smooth(p);
     v.pan=p*p*p*(10+p*(6*p-15));
     v.form=v.from+(v.to-v.from)*v.morph;

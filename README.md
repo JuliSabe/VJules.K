@@ -6,7 +6,7 @@ VJules.K turns a laptop into a visual instrument. It listens to live audio, read
 
 **Live demo:** [julisabe.github.io/VJules.K](https://julisabe.github.io/VJules.K/)
 
-[![Version](https://img.shields.io/badge/version-3.11.0-39c5bb?style=flat-square)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-3.12.0-39c5bb?style=flat-square)](CHANGELOG.md)
 [![Three.js](https://img.shields.io/badge/Three.js-r187-black?style=flat-square&logo=three.js)](https://threejs.org/)
 [![WebGL](https://img.shields.io/badge/WebGL-GLSL-5586a4?style=flat-square)](https://www.khronos.org/webgl/)
 [![Node](https://img.shields.io/badge/Node.js-20.19%2B%20%7C%2022.12%2B-339933?style=flat-square&logo=node.js&logoColor=white)](https://nodejs.org/)
@@ -21,7 +21,7 @@ VJules.K turns a laptop into a visual instrument. It listens to live audio, read
 VJules.K is a browser-based live visual instrument. Instead of playing fixed clips, it builds images in real time from audio analysis, physical simulations, 3D scenes, shaders and a visual score. A show can run manually, in Assisted mode or under an autonomous director that chooses scenes and compositions while keeping musical control.
 
 - **One performance console** — all nine tabs are always available. Find the current scene from the header, browse rendered thumbnails and jump to the A/B mixer.
-- **Visual Engine 3.0** — modular composition engine with seven works using native materials, eight live routes, subject locking, variation and stabilization.
+- **Visual Engine 3.0** — modular composition engine with eight works using native materials, eight live routes, subject locking, variation and stabilization. [Try Star Voyage](https://julisabe.github.io/VJules.K/?gallery=orbit).
 - **20 GPU scenes** — 16:9 Three.js scenes with original shaders, including a night-session collection of five works shared with the visual laboratory.
 - **Audio Engine 2.0** — real input from system audio, microphone or line/USB interface; tempo, beat phase, sections and phrasing without canned reaction sequences.
 - **Auto Director** — show profiles, permissions, memory, per-scene generation clocks and structural decisions.

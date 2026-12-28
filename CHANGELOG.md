@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.12.0 — 2026-12-28
+
+- **Star Voyage (7):** el viaje entre partículas ahora rodea un planeta con nubes, anillos y sombras mutuas. Se mantienen la posición en proyectos y las asignaciones MIDI. Cambian la imagen y la paleta de fábrica.
+- **Editar obra:** cuatro estados de iluminación, tres encuadres y acentos para nubes, anillos y atmósfera. La composición de materiales se aplica sobre el planeta.
+- **Auto Director:** la sección musical influye en el encuadre. Con tempo confiable, la duración del movimiento se fija al iniciar el recorrido, aunque cambie la velocidad del Director.
+
 ## 3.11.0 — 2026-12-28
 
 - **Consola única:** nueve pestañas, capturas de las 20 escenas, acceso a la escena actual y al mezclador A/B. FX, generación, las ocho rutas y el banco quedan disponibles en el show.

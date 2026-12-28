@@ -2,7 +2,7 @@ import { uniforms } from './Library.js';
 import { noiseMap } from './Surface.js';
 import { fluidSimulation } from './Medula.js';
 
-export const nativeSubjects=new Set(['medula','fase','calado','bloom','exilio','esclusa','atlas']);
+export const nativeSubjects=new Set(['medula','fase','calado','bloom','exilio','esclusa','atlas','orbit']);
 
 // Una simulación por contexto. Con Médula presente se leen directamente
 // sus buffers después de la proyección de velocidad y la advección.

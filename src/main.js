@@ -13,7 +13,6 @@ import { NeonHighwayGPU } from './scenes/NeonHighwayGPU.js';
 import { WaveMatrixGPU } from './scenes/WaveMatrixGPU.js';
 import { TorusKnotGPU } from './scenes/TorusKnotGPU.js';
 import { SynthOceanGPU } from './scenes/SynthOceanGPU.js';
-import { StarVoyageGPU } from './scenes/StarVoyageGPU.js';
 import { Hud } from './ui/Hud.js';
 import { AnymaTitanGPU } from './scenes/AnymaTitanGPU.js';
 import { DuneWormGPU } from './scenes/DuneWormGPU.js';
@@ -79,7 +78,7 @@ const scenes = [
   new TorusKnotGPU(),
   new StudyArtwork(workAt(4)),
   new SynthOceanGPU(),
-  new StarVoyageGPU(),
+  new Artwork(workAt(6)),
   new AnymaTitanGPU(),
   new DuneWormGPU(),
   new VasoGPU(),

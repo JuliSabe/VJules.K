@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { State } from '../src/core/State.js';
 import { catalog,profile } from '../src/director/Profiles.js';
 import { VisualClock,Score } from '../src/visual/Score.js';
-import { works,studio,limits,isTheme,legacyCount } from '../src/visual/Works.js';
+import { works,studio,limits,isTheme,legacyCount,workAt,indexOfWork } from '../src/visual/Works.js';
 import { serializeProject,applyProject } from '../src/core/Project.js';
 import { sanitizePlaylist,SCENE_COUNT } from '../src/core/Playlist.js';
 import { Artwork,layers } from '../src/visual/Artwork.js';
@@ -22,6 +22,63 @@ function signal() {
     bands:{sub:.4,bass:.6,lowMid:.7,mid:.6,highMid:.8,air:.3},rhythm:{syncopation:.4},
     confidence:{section:.8,phase:1,tempo:1,transient:1,phrase:1},events:{},section:'groove',time:1,next:1.02};
 }
+
+test('Star Voyage conserva la tecla 7 y el presupuesto cambia sin reconstruir el planeta',()=>{
+  const w=workAt(6),a=new Artwork(w);
+  assert.equal(indexOfWork('orbit'),6);
+  assert.equal(a.index,6);
+  a.init();
+  const stars=a.group.children.find(o=>o.isPoints).geometry;
+  const state={...State,artFrames:{}};
+  a.budget(.2);
+  a.update({state,aspect:16/9});
+  const low=stars.drawRange.count;
+  a.budget(1);
+  a.update({state,aspect:16/9});
+  assert.ok(low>0 && low<stars.drawRange.count && stars.drawRange.count<=w.budget.points);
+  a.dispose();
+  assert.equal(a.group.children.length,0);
+});
+
+test('AUTO encuadra por sección y conserva la duración medida al cambiar de velocidad',()=>{
+  const m={...signal(),bpm:120,section:'break'},w=workAt(6),c=studio().orbit;
+  const d=new AutoDirector({music:m});
+  const s=d.state=Object.assign(Object.create(State),{curScene:6,mixAnimating:false,directorRate:1,auto:true});
+  d.intensity=.5;
+  const a=new Score(w,c.seed);
+  a.view.shot=1;
+  a.pending=true;
+  a.advance(.1,m,c,s,d);
+  assert.equal(a.view.shot,0);
+  assert.equal(a.duration,8);
+  s.directorRate=2;
+  for(let i=0;i<40;i++)a.advance(.1,m,c,s,d);
+  assert.ok(Math.abs(a.view.pan-.5)<.001);
+  d.hold=true;
+  const pan=a.view.pan;
+  a.advance(.1,m,c,s,d);
+  assert.equal(a.view.pan,pan);
+  d.hold=false;
+  m.section='climax';
+  m.confidence.tempo=.3;
+  a.pending=true;
+  for(let i=0;i<42;i++)a.advance(.1,m,c,s,d);
+  assert.equal(a.view.shot,2);
+  assert.equal(a.duration,7);
+});
+
+test('un BPM disponible en demo o con señal insuficiente no sincroniza la cámara',()=>{
+  for(const [status,quality] of [['demo',1],['interrupted',1],['active',.2]]){
+    const m={...signal(),status,bpm:120};
+    m.features.quality=quality;
+    const a=new Score(workAt(6),701),d=new AutoDirector({music:m});
+    d.state=Object.assign(Object.create(State),{curScene:6,mixAnimating:false,directorRate:1,auto:true});
+    a.pending=true;
+    a.advance(.1,m,studio().orbit,d.state,d);
+    assert.equal(a.history.length,2);
+    assert.equal(a.measured,false);
+  }
+});
 
 test('movimiento de cámara en cero fija la posición y la focal incluso durante una subida',()=>{
   const cam=new PerspectiveCamera(60,16/9,.1,1000),w=works[1],v=new Score(w,w.seed).view;

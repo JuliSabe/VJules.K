@@ -14,7 +14,7 @@ const variations = [
   ['Seda', 'mono', 'Órbita', 'Vórtice', 'neon'],
   workAt(4).looks,
   ['Abisal', 'oceano', 'Horizonte', 'Tormenta', 'cyber'],
-  ['Nebulosa', 'orbital', 'Travesía', 'Salto', 'hielo'],
+  workAt(6).looks,
   ['Mármol', 'mono', 'Despertar', 'Coloso', 'fuego'],
   ['Espejismo', 'hielo', 'Dunas', 'Tempestad', 'fuego'],
   ['Previa', 'oceano', 'Tribuna', 'Festejo', 'atardecer'],

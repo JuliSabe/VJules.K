@@ -36,7 +36,16 @@ export const works = [
 
 export const legacyCount=13;
 export const isTheme=i=>i>=7 && i<legacyCount;
-const replacements=studies.filter(w=>w.slot!=null);
+const replacements=[...studies.filter(w=>w.slot!=null),{
+  id:'orbit',slot:6,name:'Star Voyage GPU',bloom:.09,
+  identity:['Viaje','Planeta','Órbita','Hielo',.52,2],
+  description:'Un gigante gaseoso cruza la luz. Los anillos proyectan su sombra sobre las nubes.',
+  layers:['orbit'],effects:['zoomBlur'],transitions:['strata','tide'],
+  forms:['Alba','Equinoccio','Solsticio','Eclipse'],accents:['Nubes','Anillos','Atmósfera'],
+  shots:[[-.16,.1,16,42,1.8,.25,1],[.11,.24,12,45,-1.3,.1,1],[.55,.06,8.3,49,1.45,.65,-.7]],
+  palette:'orbital',variants:['orbital','ocre','indigo','mono'],looks:['Nebulosa','ocre','Travesía','Salto','hielo'],
+  voice:{bass:.72,mid:.62,treble:.56},budget:{points:18000},seed:701
+}];
 export const workAt=i=>i>=legacyCount?works[i-legacyCount]:replacements.find(w=>w.slot===i);
 export function indexOfWork(id) {
   const i=works.findIndex(w=>w.id===id);

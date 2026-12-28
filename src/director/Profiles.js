@@ -18,7 +18,7 @@ export const catalog = [
   ['Abstracto','Curva','Órbita','Metal',.57,1],
   workAt(4).identity,
   ['Elementos','Campo','Ondas','Agua',.21,2],
-  ['Viaje','Corredor','Avance','Partículas',.62,1],
+  workAt(6).identity,
   ['Cine','Figura','Impacto','Metal',.87,3],
   ['Cine','Figura','Avance','Arena',.76,3],
   ['Fiesta','Figura','Baile','Metal',.73,2],

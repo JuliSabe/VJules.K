@@ -3,10 +3,11 @@ import { harmonize,uniforms,frameCamera } from './Library.js';
 import { horizon,ridges,flock } from './Landscape.js';
 import { abyss,membranes,spores } from './Organism.js';
 import { arcades } from './Arcades.js';
+import { orbit } from './Orbit.js';
 import { Score } from './Score.js';
 import { legacyCount } from './Works.js';
 
-export const layers={horizon,ridges,flock,abyss,membranes,spores,arcades};
+export const layers={horizon,ridges,flock,abyss,membranes,spores,arcades,orbit};
 
 export class Artwork extends BaseScene {
   constructor(work,index) {
@@ -45,7 +46,7 @@ export class Artwork extends BaseScene {
     u.lightness.value=v.light;
     u.wave.value=v.wave;
     harmonize(u,state.colors,v);
-    for(const update of this.components) update(v,this.detail);
+    for(const update of this.components) update(v,this.detail,state);
   }
   directCamera(camera) { frameCamera(camera,this.work,this.view); }
   dispose() {

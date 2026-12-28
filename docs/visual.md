@@ -6,13 +6,18 @@ Las escenas 17 a 20 se describen en [Ensayo nocturno](noche.md), con comparació
 
 ## Primera sesión
 
-Con `npm run dev` hay tres vistas de ensayo que arrancan sin texto ni panel. Usan el patrón DEMO, sin pedir permisos de captura. `H` muestra los controles. En estas vistas se omiten la carga de preferencias, el guardado automático de ajustes y el autosave del proyecto. Para preparar un show usá la [interfaz habitual](http://localhost:5173/).
+Con `npm run dev` hay cuatro vistas de ensayo que arrancan sin texto ni panel. Usan el patrón DEMO, sin pedir permisos de captura. `H` muestra los controles. En estas vistas se omiten la carga de preferencias, el guardado automático de ajustes y el autosave del proyecto. Para preparar un show usá la [interfaz habitual](http://localhost:5173/).
 
 | Obra | Ensayo | Qué observar |
 |---|---|---|
+| 7 · Star Voyage | [7](http://localhost:5173/?gallery=orbit) | El grave ilumina las nubes y los anillos. Los ataques destacan el polvo y las estrellas. |
 | 14 · Atlas de sal | [J](http://localhost:5173/?gallery=atlas) | Los vanos se subdividen y se separan del agua. Seguí los cambios de altura y cómo la cámara descubre pasarelas detrás de los arcos. |
 | 15 · Rosa de seda | [Y](http://localhost:5173/?gallery=bloom) | El grave abre la espiral de pétalos y los ataques se propagan por los bordes. |
 | 16 · Delta de tinta | [U](http://localhost:5173/?gallery=delta) | Las aves intercambian posición y velocidad. Las cordilleras se desplazan a distinta profundidad y dejan espacio al cielo. |
+
+![Star Voyage en el render en tiempo real](orbit.jpg)
+
+Desde 3.12, los proyectos que usan la escena 7 muestran el planeta con anillos. En **Escenas → Editar obra**, elegí **Anillos** como acento y bajá **Movimiento de cámara** a cero para ver cómo se desplaza la sombra sin cambiar el encuadre. **Complejidad** regula la cantidad de estrellas. Para ensayar con tu música, abrí la consola habitual y presioná `7`.
 
 Cuando la escena lo admite, desplegá **Editar obra** en **Escenas**. En **Acento** podés dejar que la composición evolucione sola o destacar un componente específico. **Armonía** permite conservar el tratamiento propio, derivar una paleta análoga o complementaria, o pasar a monocromo. Para hacer una prueba de contraste, compará Delta con Migración y Monocroma contra Sello y la paleta `sumi`.
 

@@ -94,3 +94,9 @@ http://localhost:4173/?soak=28800&profile=eco&director=multi&panel=1
 El informe de `soak` mide el render **local**. Mantené la pestaña visible y la vista previa activa durante este ensayo. Para medir la proyección sin duplicar carga, hacé una segunda corrida en la aplicación normal con la previa apagada y leé **Ajustes → Diagnóstico de render**. Usá 1280×720 o 1920×1080 en 16:9, alimentación de red y el mismo navegador, controlador y plan de energía. Repetí con Rekordbox activo y registrá cortes de audio, temperatura, RAM y memoria GPU con las herramientas del equipo.
 
 Al finalizar, esperá `body[data-soak="done"]` y exportá `copy(JSON.stringify(window.vjulesSoak))` desde DevTools. Revisá `steady`, `slow`, `peakMs`, `errors`, `director` y `samples`. En este modo los ciclos son ventanas de muestreo: las escenas las elige el director. El crecimiento inicial de cachés al estrenar escenas puede disparar `growth`; compará la misma escena, perfil y resolución tras calentar todo el catálogo. Para aislar recursos usá además la [rotación fija del repertorio](generacion.md).
+
+## Cámara y tempo · 3.12
+
+En AUTO, al elegir el próximo plano, un descanso favorece una vista abierta y un clímax o drop favorece un acercamiento. Esta preferencia requiere confianza de sección de al menos 0,6 y se desactiva con **Bajar intensidad**. El historial y los límites de la obra también influyen.
+
+Con audio activo, tempo de 60 a 210 BPM y confianza de al menos 0,65, el recorrido dura entre uno y seis grupos de cuatro pulsos. Se calcula una vez al salir del plano. **Mantener** pausa el movimiento y al soltarlo se completa el recorrido pendiente. La agrupación sirve para calcular la duración y no implica que se haya detectado un compás de cuatro tiempos.
